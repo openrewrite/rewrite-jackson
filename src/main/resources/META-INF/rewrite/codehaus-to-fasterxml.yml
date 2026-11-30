@@ -1664,17 +1664,4 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaDeserializers$PeriodDeserializer
       newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.deser.PeriodDeserializer
-  - org.openrewrite.java.dependencies.AddDependency:
-      groupId: com.fasterxml.jackson.datatype
-      artifactId: jackson-datatype-joda
-      version: 2.x
-      onlyIfUsing: org.codehaus.jackson.map.ext.JodaSerializers$*
-      familyPattern: com.fasterxml.jackson*
-      acceptTransitive: true
-  - org.openrewrite.java.dependencies.AddDependency:
-      groupId: com.fasterxml.jackson.datatype
-      artifactId: jackson-datatype-joda
-      version: 2.x
-      onlyIfUsing: org.codehaus.jackson.map.ext.JodaDeserializers$*
-      familyPattern: com.fasterxml.jackson*
-      acceptTransitive: true
+  - org.openrewrite.java.jackson.codehaus.AddJacksonDatatypeJodaDependency

@@ -482,4 +482,100 @@ class MigrateJodaSerializersTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void addedModuleTakesTheJackson2VersionThatDependencyManagementSets() {
+        rewriteRun(
+          spec -> spec.typeValidationOptions(TypeValidation.none()),
+          mavenProject("my-app",
+            srcMainJava(
+              //language=java
+              java(
+                """
+                  import org.codehaus.jackson.map.annotate.JsonSerialize;
+                  import org.codehaus.jackson.map.ext.JodaSerializers.DateTimeSerializer;
+                  import org.joda.time.DateTime;
+
+                  class Classified {
+                      @JsonSerialize(using = DateTimeSerializer.class)
+                      private DateTime created;
+                  }
+                  """,
+                """
+                  import com.fasterxml.jackson.datatype.joda.ser.DateTimeSerializer;
+                  import org.codehaus.jackson.map.annotate.JsonSerialize;
+                  import org.joda.time.DateTime;
+
+                  class Classified {
+                      @JsonSerialize(using = DateTimeSerializer.class)
+                      private DateTime created;
+                  }
+                  """
+              )
+            ),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <properties>
+                        <fasterxml.jackson.version>2.10.0</fasterxml.jackson.version>
+                    </properties>
+                    <dependencyManagement>
+                        <dependencies>
+                            <dependency>
+                                <groupId>com.fasterxml.jackson.core</groupId>
+                                <artifactId>jackson-databind</artifactId>
+                                <version>${fasterxml.jackson.version}</version>
+                            </dependency>
+                        </dependencies>
+                    </dependencyManagement>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <properties>
+                        <fasterxml.jackson.version>2.10.0</fasterxml.jackson.version>
+                    </properties>
+                    <dependencyManagement>
+                        <dependencies>
+                            <dependency>
+                                <groupId>com.fasterxml.jackson.core</groupId>
+                                <artifactId>jackson-databind</artifactId>
+                                <version>${fasterxml.jackson.version}</version>
+                            </dependency>
+                        </dependencies>
+                    </dependencyManagement>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.datatype</groupId>
+                            <artifactId>jackson-datatype-joda</artifactId>
+                            <version>${fasterxml.jackson.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
 }

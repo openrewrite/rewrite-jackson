@@ -1482,6 +1482,24 @@ public class CodehausDependencyToFasterXML extends Recipe {
                         }
                     }
                 }
+                if (others == null && annotations == null) {
+                    // No direct, versioned Jackson 2 artifact: a version that dependencyManagement gives one, as the
+                    // POM or its parent writes it (such as ${fasterxml.jackson.version}), or as an imported BOM resolves it
+                    for (ResolvedManagedDependency managed : maven.getPom().getDependencyManagement()) {
+                        if (!isJackson2(managed.getGroupId(), managed.getArtifactId()) || managed.getVersion() == null) {
+                            continue;
+                        }
+                        String written = managed.getRequestedBom() == null && managed.getRequested() != null &&
+                                         managed.getRequested().getVersion() != null ?
+                                managed.getRequested().getVersion() : managed.getVersion();
+                        String[] found = {asWritten ? written : managed.getVersion(), managed.getVersion()};
+                        if ("jackson-annotations".equals(managed.getArtifactId())) {
+                            annotations = newer(annotations, found);
+                        } else {
+                            others = newer(others, found);
+                        }
+                    }
+                }
             }
             GradleProject gradle = sourceFile.getMarkers().findFirst(GradleProject.class).orElse(null);
             if (gradle != null) {
