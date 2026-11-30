@@ -2548,6 +2548,114 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void packagingReplacesJackson1ThatOnlyAModuleOfTheBuildBrings() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML("2.12.x")),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>parent</artifactId>
+                  <version>1</version>
+                  <packaging>pom</packaging>
+                  <modules>
+                      <module>common</module>
+                      <module>sink</module>
+                  </modules>
+              </project>
+              """
+          ),
+          mavenProject("common",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <modelVersion>4.0.0</modelVersion>
+                    <artifactId>common</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(pom -> {
+                  assertThat(pom).contains("<artifactId>jackson-databind</artifactId>").doesNotContain("org.codehaus.jackson");
+                  return pom;
+              })
+            )
+          ),
+          mavenProject("sink",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <modelVersion>4.0.0</modelVersion>
+                    <artifactId>sink</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.mycompany.app</groupId>
+                            <artifactId>common</artifactId>
+                            <version>1</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                    <build>
+                        <plugins>
+                            <plugin>
+                                <groupId>org.apache.maven.plugins</groupId>
+                                <artifactId>maven-shade-plugin</artifactId>
+                                <version>3.2.4</version>
+                                <configuration>
+                                    <artifactSet>
+                                        <includes>
+                                            <include>com.mycompany.app:common</include>
+                                            <include>org.codehaus.jackson:jackson-mapper-asl</include>
+                                        </includes>
+                                    </artifactSet>
+                                    <relocations>
+                                        <relocation>
+                                            <pattern>org.codehaus.jackson</pattern>
+                                            <shadedPattern>com.mycompany.shaded.jackson</shadedPattern>
+                                        </relocation>
+                                    </relocations>
+                                </configuration>
+                            </plugin>
+                        </plugins>
+                    </build>
+                </project>
+                """,
+              spec -> spec.after(pom -> {
+                  assertThat(pom)
+                    .doesNotContain("org.codehaus.jackson")
+                    .contains("<include>com.fasterxml.jackson.core:jackson-databind</include>")
+                    .contains("<pattern>com.fasterxml.jackson</pattern>");
+                  return pom;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
     void groupPatternAlsoSelectsTheCompanionCounterpartsGroups() {
         rewriteRun(
           spec -> spec.recipe(new CodehausDependencyToFasterXML("2.12.x")),

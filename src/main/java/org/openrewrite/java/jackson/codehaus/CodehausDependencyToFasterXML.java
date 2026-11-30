@@ -549,7 +549,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
                                             groups.add(artifact[1]);
                                         }
                                     }
-                                } else if (bringsJackson1(d, visited)) {
+                                } else if (bringsJackson1(d, swappedInBuild(maven), visited)) {
                                     keepingJackson1.add(directory);
                                 }
                             }
@@ -601,7 +601,8 @@ public class CodehausDependencyToFasterXML extends Recipe {
                 ResolvedPom without = resolved.withRequested(requested.withDependencies(kept)).resolve(ctx, downloader);
                 Set<ResolvedDependency> visited = Collections.newSetFromMap(new IdentityHashMap<>());
                 for (ResolvedDependency d : without.resolveDependencies(Scope.Runtime, downloader, ctx)) {
-                    if (d.getDepth() == 0 && !CODEHAUS.equals(d.getGroupId()) && bringsJackson1(d, visited)) {
+                    if (d.getDepth() == 0 && !CODEHAUS.equals(d.getGroupId()) &&
+                        bringsJackson1(d, swappedInBuild(maven), visited)) {
                         return true;
                     }
                 }
@@ -620,12 +621,37 @@ public class CodehausDependencyToFasterXML extends Recipe {
             return false;
         }
 
-        private static boolean bringsJackson1(ResolvedDependency dependency, Set<ResolvedDependency> visited) {
+        /**
+         * The Jackson 1 artifacts each module of the build declares, by the module's {@code groupId:artifactId}.
+         * The migration swaps them too, so they don't reach a module that depends on one of those modules.
+         */
+        private static Map<String, Set<String>> swappedInBuild(MavenResolutionResult maven) {
+            Map<String, Set<String>> swapped = new HashMap<>();
+            for (Pom pom : maven.getProjectPoms().values()) {
+                Set<String> declared = new HashSet<>();
+                for (org.openrewrite.maven.tree.Dependency d : pom.getDependencies()) {
+                    if (CODEHAUS.equals(d.getGroupId())) {
+                        declared.add(d.getArtifactId());
+                    }
+                }
+                swapped.put(pom.getGroupId() + ":" + pom.getArtifactId(), declared);
+            }
+            return swapped;
+        }
+
+        /**
+         * Whether a Jackson 1 artifact reaches the classpath through the dependency, other than one a module of the
+         * build declares, which the migration swaps.
+         */
+        private static boolean bringsJackson1(ResolvedDependency dependency, Map<String, Set<String>> swappedInBuild,
+                                              Set<ResolvedDependency> visited) {
+            Set<String> swapped = swappedInBuild.getOrDefault(dependency.getGroupId() + ":" + dependency.getArtifactId(), emptySet());
             for (ResolvedDependency d : dependency.getDependencies()) {
                 if (CODEHAUS.equals(d.getGroupId())) {
-                    return true;
-                }
-                if (visited.add(d) && bringsJackson1(d, visited)) {
+                    if (!swapped.contains(d.getArtifactId())) {
+                        return true;
+                    }
+                } else if (visited.add(d) && bringsJackson1(d, swappedInBuild, visited)) {
                     return true;
                 }
             }
