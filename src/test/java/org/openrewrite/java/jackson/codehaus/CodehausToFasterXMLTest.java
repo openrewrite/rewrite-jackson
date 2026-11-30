@@ -1234,4 +1234,46 @@ class CodehausToFasterXMLTest implements RewriteTest {
             );
         }
     }
+
+    @Test
+    void discardedWithSerializationInclusionBecomesJackson2MapperSetting() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.AnnotationIntrospector;
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+              import org.codehaus.jackson.xc.JaxbAnnotationIntrospector;
+
+              class Sink {
+                  private static ObjectMapper mapper = new ObjectMapper();
+
+                  static {
+                      AnnotationIntrospector introspector = new JaxbAnnotationIntrospector();
+                      mapper.setAnnotationIntrospector(introspector);
+                      mapper.getSerializationConfig()
+                        .withSerializationInclusion(JsonSerialize.Inclusion.NON_NULL);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.annotation.JsonInclude;
+              import com.fasterxml.jackson.databind.AnnotationIntrospector;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.module.jaxb.JaxbAnnotationIntrospector;
+
+              class Sink {
+                  private static ObjectMapper mapper = new ObjectMapper();
+
+                  static {
+                      AnnotationIntrospector introspector = new JaxbAnnotationIntrospector();
+                      mapper.setAnnotationIntrospector(introspector);
+                      mapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
+                  }
+              }
+              """
+          )
+        );
+    }
 }
