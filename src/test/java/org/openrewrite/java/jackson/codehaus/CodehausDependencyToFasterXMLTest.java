@@ -2870,4 +2870,45 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void moduleManagedOnItsOwnDoesNotDecideTheVersion() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML("2.x")),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <dependencyManagement>
+                      <dependencies>
+                          <dependency>
+                              <groupId>com.fasterxml.jackson.datatype</groupId>
+                              <artifactId>jackson-datatype-joda</artifactId>
+                              <version>2.1.5</version>
+                          </dependency>
+                      </dependencies>
+                  </dependencyManagement>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.codehaus.jackson</groupId>
+                          <artifactId>jackson-xc</artifactId>
+                          <version>1.9.13</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """,
+            spec -> spec.after(pom -> {
+                assertThat(pom)
+                  .contains("<artifactId>jackson-module-jaxb-annotations</artifactId>")
+                  .doesNotContain("2.1.5</version>\n        </dependency>\n    </dependencies>\n</project>")
+                  .containsPattern("<artifactId>jackson-module-jaxb-annotations</artifactId>\\s*<version>2\\.(1\\d|[2-9]\\d)\\.\\d+</version>");
+                return pom;
+            })
+          )
+        );
+    }
 }

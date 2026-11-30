@@ -1483,10 +1483,12 @@ public class CodehausDependencyToFasterXML extends Recipe {
                     }
                 }
                 if (others == null && annotations == null) {
-                    // No direct, versioned Jackson 2 artifact: a version that dependencyManagement gives one, as the
-                    // POM or its parent writes it (such as ${fasterxml.jackson.version}), or as an imported BOM resolves it
+                    // No direct, versioned Jackson 2 artifact: the version dependencyManagement gives jackson-core,
+                    // jackson-databind or jackson-annotations, as the POM or its parent writes it (such as
+                    // ${fasterxml.jackson.version}), or as an imported BOM resolves it. A module managed on its own,
+                    // such as an old jackson-datatype-joda, doesn't decide the version of the Jackson 2 core
                     for (ResolvedManagedDependency managed : maven.getPom().getDependencyManagement()) {
-                        if (!isJackson2(managed.getGroupId(), managed.getArtifactId()) || managed.getVersion() == null) {
+                        if (!"com.fasterxml.jackson.core".equals(managed.getGroupId()) || managed.getVersion() == null) {
                             continue;
                         }
                         String written = managed.getRequestedBom() == null && managed.getRequested() != null &&
