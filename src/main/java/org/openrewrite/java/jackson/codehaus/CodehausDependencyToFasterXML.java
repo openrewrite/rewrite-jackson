@@ -327,10 +327,20 @@ public class CodehausDependencyToFasterXML extends Recipe {
                     if (!(tree instanceof SourceFile)) {
                         return tree;
                     }
-                    String aligned = AddJackson2Dependency.alignedVersion((SourceFile) tree, newArtifactId, version);
-                    // Under a Jackson BOM platform, the version is left out after the change
-                    Tree t = byVersion.computeIfAbsent(String.valueOf(aligned),
-                            v -> changeDependency(aligned == null ? version : aligned).getVisitor(acc)).visit(tree, ctx);
+                    String aligned = AddJackson2Dependency.alignedVersion((SourceFile) tree, newArtifactId, version, true);
+                    TreeVisitor<?, ExecutionContext> change;
+                    try {
+                        // Under a Jackson BOM platform, the version is left out after the change
+                        change = byVersion.computeIfAbsent(String.valueOf(aligned),
+                                v -> changeDependency(aligned == null ? version : aligned).getVisitor(acc));
+                    } catch (IllegalStateException e) {
+                        // ChangeDependencyGroupIdAndArtifactId takes no property it can't read as a version, such as
+                        // ${com.fasterxml.jackson.version}, so the version the property resolves to is written instead
+                        String resolved = AddJackson2Dependency.alignedVersion((SourceFile) tree, newArtifactId, version, false);
+                        change = byVersion.computeIfAbsent(String.valueOf(resolved),
+                                v -> changeDependency(resolved == null ? version : resolved).getVisitor(acc));
+                    }
+                    Tree t = change.visit(tree, ctx);
                     if (aligned == null && t != tree && t instanceof SourceFile && IsBuildGradle.matches(((SourceFile) t).getSourcePath())) {
                         t = new RemoveVersionOfGradleDependency(newGroupId + ":" + newArtifactId).visit(t, ctx);
                     }
@@ -830,6 +840,14 @@ public class CodehausDependencyToFasterXML extends Recipe {
          * Null, for no version, where a Gradle build takes its Jackson 2 versions from the Jackson BOM.
          */
         static @Nullable String alignedVersion(SourceFile sourceFile, String artifactId, @Nullable String version) {
+            return alignedVersion(sourceFile, artifactId, version, true);
+        }
+
+        /**
+         * @param asWritten whether a Maven version is taken as the build file writes it, such as a property, or as it
+         *                  resolves.
+         */
+        static @Nullable String alignedVersion(SourceFile sourceFile, String artifactId, @Nullable String version, boolean asWritten) {
             String[] others = null;
             String[] annotations = null;
             MavenResolutionResult maven = sourceFile.getMarkers().findFirst(MavenResolutionResult.class).orElse(null);
@@ -837,7 +855,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
                 for (List<ResolvedDependency> dependencies : maven.getDependencies().values()) {
                     for (ResolvedDependency d : dependencies) {
                         if (d.isDirect() && isJackson2(d.getGroupId(), d.getArtifactId()) && d.getRequested().getVersion() != null) {
-                            String[] found = {d.getRequested().getVersion(), d.getVersion()};
+                            String[] found = {asWritten ? d.getRequested().getVersion() : d.getVersion(), d.getVersion()};
                             if ("jackson-annotations".equals(d.getArtifactId())) {
                                 annotations = newer(annotations, found);
                             } else {
