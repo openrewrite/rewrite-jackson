@@ -140,6 +140,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
                         broughtByDatabind ? databind : emptyList()));
             }
         }
+        recipes.add(new AlignJacksonCoreAndAnnotationsWithDatabind());
         return recipes;
     }
 
@@ -336,6 +337,122 @@ public class CodehausDependencyToFasterXML extends Recipe {
                     return t;
                 }
             };
+        }
+    }
+
+    /**
+     * In a POM that used Jackson 1 and now declares {@code jackson-databind}, adds {@code jackson-core} and
+     * {@code jackson-annotations} at databind's version where Maven, which takes the nearest declaration rather than the
+     * newest version, resolves an older one from another dependency, such as a Jackson 2 module declared before databind.
+     * Databind then fails at runtime on classes its own version has and the older one lacks, such as
+     * {@code JsonMerge}. Gradle takes the newest version, so it needs nothing of the kind.
+     */
+    static class AlignJacksonCoreAndAnnotationsWithDatabind extends ScanningRecipe<Set<java.nio.file.Path>> {
+        private static final String CORE = "com.fasterxml.jackson.core";
+
+        @Getter
+        final String displayName = "Align `jackson-core` and `jackson-annotations` with the `jackson-databind` a migrated POM declares";
+
+        @Getter
+        final String description = "Adds `jackson-core` and `jackson-annotations` at the version of the declared `jackson-databind` " +
+                                   "where Maven resolves older ones in a POM that used Jackson 1.";
+
+        @Override
+        public Set<java.nio.file.Path> getInitialValue(ExecutionContext ctx) {
+            return new HashSet<>();
+        }
+
+        @Override
+        public TreeVisitor<?, ExecutionContext> getScanner(Set<java.nio.file.Path> usedJackson1) {
+            return new TreeVisitor<Tree, ExecutionContext>() {
+                @Override
+                public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
+                    if (tree instanceof Xml.Document) {
+                        tree.getMarkers().findFirst(MavenResolutionResult.class).ifPresent(maven -> {
+                            if (!maven.findDependencies(d -> CODEHAUS.equals(d.getGroupId()), Scope.Test).isEmpty()) {
+                                usedJackson1.add(((Xml.Document) tree).getSourcePath());
+                            }
+                        });
+                    }
+                    return tree;
+                }
+            };
+        }
+
+        @Override
+        public TreeVisitor<?, ExecutionContext> getVisitor(Set<java.nio.file.Path> usedJackson1) {
+            return new MavenIsoVisitor<ExecutionContext>() {
+                @Override
+                public Xml.Document visitDocument(Xml.Document document, ExecutionContext ctx) {
+                    if (!usedJackson1.contains(document.getSourcePath())) {
+                        return document;
+                    }
+                    Xml.Document d = document;
+                    MavenResolutionResult maven = getResolutionResult();
+                    for (Scope scope : new Scope[]{Scope.Compile, Scope.Provided, Scope.Test}) {
+                        ResolvedDependency databind = direct(maven, "jackson-databind", scope);
+                        if (databind == null) {
+                            continue;
+                        }
+                        Version databindVersion = new Version(databind.getVersion());
+                        for (String artifactId : new String[]{"jackson-core", "jackson-annotations"}) {
+                            String aligned = alignedWith(artifactId, databind.getVersion());
+                            ResolvedDependency resolved = first(maven, artifactId, scope);
+                            if (aligned == null || resolved == null || resolved.isDirect() ||
+                                minorOf(resolved.getVersion()) >= minorOf(databind.getVersion()) ||
+                                new Version(aligned).compareTo(databindVersion) > 0) {
+                                continue;
+                            }
+                            String declaredScope = databind.getRequested().getScope();
+                            d = (Xml.Document) new org.openrewrite.maven.AddDependencyVisitor(CORE, artifactId, aligned, null,
+                                    declaredScope == null || "compile".equals(declaredScope) ? null : declaredScope,
+                                    null, null, null, null, null).visitNonNull(d, ctx);
+                        }
+                        break;
+                    }
+                    return d;
+                }
+            };
+        }
+
+        private static @Nullable ResolvedDependency direct(MavenResolutionResult maven, String artifactId, Scope scope) {
+            for (ResolvedDependency d : maven.findDependencies(CORE, artifactId, scope)) {
+                if (d.isDirect()) {
+                    return d;
+                }
+            }
+            return null;
+        }
+
+        private static @Nullable ResolvedDependency first(MavenResolutionResult maven, String artifactId, Scope scope) {
+            List<ResolvedDependency> found = maven.findDependencies(CORE, artifactId, scope);
+            return found.isEmpty() ? null : found.get(0);
+        }
+
+        private static int minorOf(String version) {
+            String[] parts = version.split("\\.");
+            try {
+                return parts.length < 2 ? -1 : Integer.parseInt(parts[1]);
+            } catch (NumberFormatException e) {
+                return -1;
+            }
+        }
+
+        /**
+         * The version of the artifact that goes with a databind version: its first three parts for
+         * {@code jackson-core}, and for {@code jackson-annotations}, which has its own scheme, {@code 2.N} from 2.20,
+         * {@code 2.N.0} before 2.10, and the first three parts in between.
+         */
+        private static @Nullable String alignedWith(String artifactId, String databindVersion) {
+            String[] parts = databindVersion.split("\\.");
+            int minor = minorOf(databindVersion);
+            if (parts.length < 3 || !"2".equals(parts[0]) || minor < 0) {
+                return null;
+            }
+            if ("jackson-core".equals(artifactId) || minor >= 10 && minor < 20) {
+                return parts[0] + "." + parts[1] + "." + parts[2];
+            }
+            return minor >= 20 ? "2." + minor : "2." + minor + ".0";
         }
     }
 
