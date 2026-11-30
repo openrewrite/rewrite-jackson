@@ -17,6 +17,7 @@ package org.openrewrite.java.jackson;
 
 import lombok.EqualsAndHashCode;
 import lombok.Value;
+import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
@@ -28,10 +29,12 @@ import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JRightPadded;
+import org.openrewrite.java.tree.JavaType;
+import org.openrewrite.java.tree.Space;
+import org.openrewrite.java.tree.TypeUtils;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
@@ -41,12 +44,12 @@ import static java.util.Collections.singleton;
 @EqualsAndHashCode(callSuper = false)
 public class ReplaceObjectMapperCopy extends Recipe {
 
+    private static final String JACKSON_3_OBJECT_MAPPER = "tools.jackson.databind.ObjectMapper";
+    private static final String JACKSON_3_MAPPER_BUILDER = "tools.jackson.databind.cfg.MapperBuilder";
+
     private static final MethodMatcher COPY_MATCHER =
             new MethodMatcher("com.fasterxml.jackson.databind.ObjectMapper copy()", true);
 
-    /**
-     * Mutators that exist on a Jackson 2 {@code ObjectMapper} but, in Jackson 3, only on its builder.
-     */
     private static final List<MethodMatcher> FEATURE_TOGGLE_MATCHERS = Arrays.asList(
             new MethodMatcher("com.fasterxml.jackson.databind.ObjectMapper enable(..)", true),
             new MethodMatcher("com.fasterxml.jackson.databind.ObjectMapper disable(..)", true),
@@ -54,8 +57,8 @@ public class ReplaceObjectMapperCopy extends Recipe {
 
     String displayName = "Replace `ObjectMapper.copy()` with `rebuild().build()`";
     String description = "In Jackson 3, `ObjectMapper.copy()` was removed. Use `mapper.rebuild().build()` instead. " +
-            "`enable`, `disable` and `configure` calls chained directly onto `copy()` are moved onto the builder, " +
-            "as the built mapper is immutable.";
+            "As the built mapper is immutable, `enable`, `disable` and `configure` calls chained directly onto " +
+            "`copy()` are moved onto the builder, before `build()`.";
     Set<String> tags = singleton("jackson-3");
 
     @Override
@@ -65,61 +68,56 @@ public class ReplaceObjectMapperCopy extends Recipe {
                 new JavaIsoVisitor<ExecutionContext>() {
                     @Override
                     public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
-                        // `mapper.copy().enable(..).disable(..)` -> `mapper.rebuild().enable(..).disable(..).build()`
-                        List<J.MethodInvocation> toggles = new ArrayList<>();
-                        Expression current = method;
-                        while (current instanceof J.MethodInvocation && isFeatureToggle((J.MethodInvocation) current)) {
-                            toggles.add((J.MethodInvocation) current);
-                            current = ((J.MethodInvocation) current).getSelect();
-                        }
-                        if (!toggles.isEmpty() && current instanceof J.MethodInvocation &&
-                                COPY_MATCHER.matches((J.MethodInvocation) current) &&
-                                ((J.MethodInvocation) current).getSelect() != null) {
-                            Collections.reverse(toggles); // innermost (first applied) first
-                            StringBuilder template = new StringBuilder("#{any(tools.jackson.databind.ObjectMapper)}.rebuild()");
-                            List<Object> args = new ArrayList<>();
-                            args.add(((J.MethodInvocation) current).getSelect());
-                            for (J.MethodInvocation toggle : toggles) {
-                                template.append('.').append(toggle.getSimpleName()).append('(');
-                                boolean first = true;
-                                for (Expression arg : toggle.getArguments()) {
-                                    if (!first) {
-                                        template.append(", ");
-                                    }
-                                    first = false;
-                                    template.append("#{any()}");
-                                    args.add(visitAndCast(arg, ctx));
-                                }
-                                template.append(')');
-                            }
-                            template.append(".build()");
+                        J.MethodInvocation mi = super.visitMethodInvocation(method, ctx);
+                        if (COPY_MATCHER.matches(mi) && mi.getSelect() != null) {
+                            String rebuild = isSelectOfFeatureToggle(getCursor()) ? ".rebuild()" : ".rebuild().build()";
                             return JavaTemplate
-                                    .builder(template.toString())
+                                    .builder("#{any(" + JACKSON_3_OBJECT_MAPPER + ")}" + rebuild)
                                     .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "jackson-core-3", "jackson-databind-3"))
                                     .build()
-                                    .apply(getCursor(), method.getCoordinates().replace(), args.toArray());
+                                    .apply(getCursor(), mi.getCoordinates().replace(), mi.getSelect());
                         }
-
-                        J.MethodInvocation mi = super.visitMethodInvocation(method, ctx);
-                        if (!COPY_MATCHER.matches(mi) || mi.getSelect() == null) {
+                        if (mi.getSelect() == null || mi.getMethodType() == null ||
+                                !isFeatureToggle(mi) || !isFeatureToggleChainOnCopy(method)) {
                             return mi;
                         }
-                        return JavaTemplate
-                                .builder("#{any(tools.jackson.databind.ObjectMapper)}.rebuild().build()")
+                        JavaType builder = mi.getSelect().getType();
+                        mi = mi.withMethodType(mi.getMethodType()
+                                .withDeclaringType(TypeUtils.asFullyQualified(builder))
+                                .withReturnType(builder));
+                        if (isSelectOfFeatureToggle(getCursor())) {
+                            return mi;
+                        }
+                        J.MethodInvocation built = JavaTemplate
+                                .builder("#{any(" + JACKSON_3_MAPPER_BUILDER + ")}.build()")
                                 .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "jackson-core-3", "jackson-databind-3"))
                                 .build()
-                                .apply(getCursor(), mi.getCoordinates().replace(), mi.getSelect());
+                                .apply(getCursor(), mi.getCoordinates().replace(), mi);
+                        return built.getPadding().withSelect(JRightPadded.build((Expression) mi.withPrefix(Space.EMPTY))
+                                .withAfter(mi.getPadding().getSelect().getAfter()));
                     }
                 }
         );
     }
 
     private static boolean isFeatureToggle(J.MethodInvocation mi) {
-        for (MethodMatcher matcher : FEATURE_TOGGLE_MATCHERS) {
-            if (matcher.matches(mi)) {
-                return true;
-            }
+        return FEATURE_TOGGLE_MATCHERS.stream().anyMatch(matcher -> matcher.matches(mi));
+    }
+
+    private static boolean isSelectOfFeatureToggle(Cursor cursor) {
+        Object parent = cursor.getParentTreeCursor().getValue();
+        return parent instanceof J.MethodInvocation &&
+                isFeatureToggle((J.MethodInvocation) parent) &&
+                ((J.MethodInvocation) parent).getSelect() == cursor.getValue();
+    }
+
+    private static boolean isFeatureToggleChainOnCopy(J.MethodInvocation toggle) {
+        Expression select = toggle.getSelect();
+        while (select instanceof J.MethodInvocation && isFeatureToggle((J.MethodInvocation) select)) {
+            select = ((J.MethodInvocation) select).getSelect();
         }
-        return false;
+        return select instanceof J.MethodInvocation &&
+                COPY_MATCHER.matches(select) &&
+                ((J.MethodInvocation) select).getSelect() != null;
     }
 }
