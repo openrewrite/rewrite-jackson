@@ -232,6 +232,47 @@ class MigrateJodaSerializersTest implements RewriteTest {
     }
 
     @Test
+    void everyRegistrationIsKeptWhenTheReceiverIsEvaluatedEachTime() {
+        rewriteRun(
+          spec -> spec.typeValidationOptions(TypeValidation.none()),
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.Version;
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.ext.JodaSerializers;
+              import org.codehaus.jackson.map.module.SimpleModule;
+              import org.joda.time.DateTime;
+
+              import java.util.Iterator;
+
+              class JsonConfig {
+                  void configure(Iterator<ObjectMapper> mappers) {
+                      SimpleModule module = new SimpleModule("joda", Version.unknownVersion());
+                      module.addSerializer(DateTime.class, new JodaSerializers.DateTimeSerializer());
+                      mappers.next().registerModule(module);
+                      mappers.next().registerModule(module);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.datatype.joda.JodaModule;
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              import java.util.Iterator;
+
+              class JsonConfig {
+                  void configure(Iterator<ObjectMapper> mappers) {
+                      mappers.next().registerModule(new JodaModule());
+                      mappers.next().registerModule(new JodaModule());
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void jodaModuleIsRegisteredBesideEveryRegistrationOfAModuleWithOtherSerializers() {
         rewriteRun(
           spec -> spec.typeValidationOptions(TypeValidation.none()),

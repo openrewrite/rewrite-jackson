@@ -187,10 +187,6 @@ recipeList:
       newMethodName: treeToValue
       matchOverrides: true
   - org.openrewrite.java.ChangeMethodName:
-      methodPattern: org.codehaus.jackson.map.ObjectMapper readValue(org.codehaus.jackson.JsonNode, org.codehaus.jackson.type.TypeReference)
-      newMethodName: convertValue
-      matchOverrides: true
-  - org.openrewrite.java.ChangeMethodName:
       methodPattern: org.codehaus.jackson.JsonParser enableFeature(..)
       newMethodName: enable
   - org.openrewrite.java.ChangeMethodName:

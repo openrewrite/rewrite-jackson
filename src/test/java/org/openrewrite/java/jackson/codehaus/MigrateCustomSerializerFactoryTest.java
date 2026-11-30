@@ -22,6 +22,7 @@ import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
 
 class MigrateCustomSerializerFactoryTest implements RewriteTest {
@@ -202,6 +203,49 @@ class MigrateCustomSerializerFactoryTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Test
+    void specificMappingOfClassWithSubclassesIsLeftAlone() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import java.util.Date;
+
+              import org.codehaus.jackson.map.JsonSerializer;
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.ser.CustomSerializerFactory;
+
+              class JsonUtil {
+                  void configure(ObjectMapper mapper, JsonSerializer<Date> dateSerializer) {
+                      CustomSerializerFactory serializerFactory = new CustomSerializerFactory();
+                      serializerFactory.addSpecificMapping(Date.class, dateSerializer);
+                      mapper.setSerializerFactory(serializerFactory);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    /**
+     * Why a specific mapping of a class that can have subclasses is left alone: a Jackson 1 specific mapping serializes
+     * values of that class only, while a Jackson 2 {@code SimpleModule} serializer also serializes its subclasses.
+     */
+    @Test
+    void simpleModuleSerializerAlsoSerializesSubclasses() throws Exception {
+        com.fasterxml.jackson.databind.module.SimpleModule module = new com.fasterxml.jackson.databind.module.SimpleModule();
+        module.addSerializer(java.util.Date.class, new com.fasterxml.jackson.databind.JsonSerializer<>() {
+            @Override
+            public void serialize(java.util.Date value, com.fasterxml.jackson.core.JsonGenerator gen,
+                                  com.fasterxml.jackson.databind.SerializerProvider serializers) throws java.io.IOException {
+                gen.writeString("custom");
+            }
+        });
+        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper().registerModule(module);
+        assertThat(mapper.writeValueAsString(new java.util.Date(0))).isEqualTo("\"custom\"");
+        assertThat(mapper.writeValueAsString(new java.sql.Timestamp(0))).isEqualTo("\"custom\"");
     }
 
     @Test

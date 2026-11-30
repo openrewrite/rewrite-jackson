@@ -20,20 +20,24 @@ import lombok.Getter;
 import lombok.Value;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
+import org.openrewrite.gradle.AddDependencyVisitor;
 import org.openrewrite.gradle.IsBuildGradle;
 import org.openrewrite.gradle.marker.GradleDependencyConfiguration;
 import org.openrewrite.gradle.marker.GradleProject;
+import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.dependencies.AddDependency;
 import org.openrewrite.java.dependencies.ChangeDependency;
-import org.openrewrite.java.dependencies.search.DoesNotIncludeDependency;
 import org.openrewrite.java.search.UsesType;
+import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaSourceFile;
 import org.openrewrite.java.marker.JavaProject;
 import org.openrewrite.java.marker.JavaSourceSet;
 import org.openrewrite.marker.SearchResult;
 import org.openrewrite.maven.MavenIsoVisitor;
+import org.openrewrite.maven.table.MavenMetadataFailures;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.maven.tree.ResolvedDependency;
+import org.openrewrite.maven.tree.Scope;
 import org.openrewrite.maven.tree.Version;
 import org.openrewrite.xml.tree.Content;
 import org.openrewrite.xml.tree.Xml;
@@ -121,8 +125,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
         recipes.add(new RemoveJackson1WhereJackson2Declared());
         String newVersion = version == null ? "2.x" : version;
         for (String[] artifact : ARTIFACTS) {
-            recipes.add(new ChangeDependency(CODEHAUS, artifact[0], artifact[1], artifact[2], newVersion,
-                    null, null, null));
+            recipes.add(new ChangeJackson1Dependency(artifact[0], artifact[1], artifact[2], newVersion));
         }
         // jackson-databind brings jackson-core and jackson-annotations, so a module that needs it needs neither added.
         // They are added before it: once a POM of a multi-module build is given jackson-databind in the test scope,
@@ -267,6 +270,100 @@ public class CodehausDependencyToFasterXML extends Recipe {
     }
 
     /**
+     * Changes a Jackson 1 dependency to its Jackson 2 counterpart, at the version of the Jackson 2 artifacts the build
+     * file already declares, so that the swapped artifact, such as {@code jackson-jaxrs-json-provider}, resolves against
+     * the {@code jackson-core} and {@code jackson-databind} it was built with, or with no version where a Maven
+     * {@code dependencyManagement} or a Gradle Jackson BOM platform decides it. The version option is used only where
+     * the build has no Jackson 2 artifact.
+     */
+    @Getter
+    @EqualsAndHashCode(callSuper = false, exclude = "delegate")
+    static class ChangeJackson1Dependency extends ScanningRecipe<ChangeDependency.Accumulator> {
+        private final String oldArtifactId;
+        private final String newGroupId;
+        private final String newArtifactId;
+        private final String version;
+        private final transient ChangeDependency delegate;
+
+        ChangeJackson1Dependency(String oldArtifactId, String newGroupId, String newArtifactId, String version) {
+            this.oldArtifactId = oldArtifactId;
+            this.newGroupId = newGroupId;
+            this.newArtifactId = newArtifactId;
+            this.version = version;
+            this.delegate = changeDependency(version);
+        }
+
+        private final String displayName = "Change a Jackson 1 dependency to its Jackson 2 counterpart";
+
+        private final String description = "Changes the Jackson 1 artifact to the Jackson 2 one, at the version of the " +
+                                           "Jackson 2 artifacts the build already has.";
+
+        @Override
+        public String getInstanceNameSuffix() {
+            return String.format("`%s:%s` to `%s:%s`", CODEHAUS, oldArtifactId, newGroupId, newArtifactId);
+        }
+
+        private ChangeDependency changeDependency(@Nullable String newVersion) {
+            return new ChangeDependency(CODEHAUS, oldArtifactId, newGroupId, newArtifactId, newVersion, null, null, null);
+        }
+
+        @Override
+        public ChangeDependency.Accumulator getInitialValue(ExecutionContext ctx) {
+            return delegate.getInitialValue(ctx);
+        }
+
+        @Override
+        public TreeVisitor<?, ExecutionContext> getScanner(ChangeDependency.Accumulator acc) {
+            return delegate.getScanner(acc);
+        }
+
+        @Override
+        public TreeVisitor<?, ExecutionContext> getVisitor(ChangeDependency.Accumulator acc) {
+            Map<String, TreeVisitor<?, ExecutionContext>> byVersion = new HashMap<>();
+            return new TreeVisitor<Tree, ExecutionContext>() {
+                @Override
+                public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
+                    if (!(tree instanceof SourceFile)) {
+                        return tree;
+                    }
+                    String aligned = AddJackson2Dependency.alignedVersion((SourceFile) tree, newArtifactId, version);
+                    // Under a Jackson BOM platform, the version is left out after the change
+                    Tree t = byVersion.computeIfAbsent(String.valueOf(aligned),
+                            v -> changeDependency(aligned == null ? version : aligned).getVisitor(acc)).visit(tree, ctx);
+                    if (aligned == null && t != tree && t instanceof SourceFile && IsBuildGradle.matches(((SourceFile) t).getSourcePath())) {
+                        t = new RemoveVersionOfGradleDependency(newGroupId + ":" + newArtifactId).visit(t, ctx);
+                    }
+                    return t;
+                }
+            };
+        }
+    }
+
+    /**
+     * Removes the version from a {@code "group:artifact:version"} dependency notation of the artifact.
+     */
+    private static class RemoveVersionOfGradleDependency extends JavaIsoVisitor<ExecutionContext> {
+        private final String coordinates;
+
+        RemoveVersionOfGradleDependency(String coordinates) {
+            this.coordinates = coordinates;
+        }
+
+        @Override
+        public J.Literal visitLiteral(J.Literal literal, ExecutionContext ctx) {
+            J.Literal l = super.visitLiteral(literal, ctx);
+            if (l.getValue() instanceof String && l.getValueSource() != null) {
+                String value = (String) l.getValue();
+                if (value.startsWith(coordinates + ":") && value.indexOf(':', coordinates.length() + 1) < 0) {
+                    return l.withValue(coordinates)
+                            .withValueSource(l.getValueSource().replace(value, coordinates));
+                }
+            }
+            return l;
+        }
+    }
+
+    /**
      * Whether the classpath of a Maven scope holds the dependencies of another: compile holds every other scope, and
      * provided and runtime each hold test.
      */
@@ -370,7 +467,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
                             }
                         });
                     }
-                    if (tree instanceof JavaSourceFile && !notIfUsing.isEmpty()) {
+                    if (tree instanceof JavaSourceFile) {
                         JavaProject project = tree.getMarkers().findFirst(JavaProject.class).orElse(null);
                         if (project != null) {
                             String sourceSet = tree.getMarkers().findFirst(JavaSourceSet.class)
@@ -412,23 +509,28 @@ public class CodehausDependencyToFasterXML extends Recipe {
                         return tree;
                     }
                     SourceFile sourceFile = (SourceFile) tree;
-                    if (declaresInGradle(sourceFile)) {
+                    JavaProject project = sourceFile.getMarkers().findFirst(JavaProject.class).orElse(null);
+                    if (project == null || isDeclaredForEverySourceSetUsing(sourceFile, acc.using.getOrDefault(project, emptySet()))) {
                         return tree;
                     }
-                    String alignedVersion = alignedVersion(sourceFile);
-                    String[] declared = sourceFile.getMarkers().findFirst(JavaProject.class)
-                            .map(acc.declaredScopes::get)
-                            .orElse(null);
+                    String alignedVersion = alignedVersion(sourceFile, artifactId, version);
+                    String[] declared = acc.declaredScopes.get(project);
                     String mavenScope = declared == null ? null : declared[0];
                     String gradleConfiguration = declared == null ? null : declared[1];
-                    return byVersion.computeIfAbsent(alignedVersion + "|" + mavenScope + "|" + gradleConfiguration,
+                    Tree t = byVersion.computeIfAbsent(alignedVersion + "|" + mavenScope + "|" + gradleConfiguration,
                                     v -> addDependency(alignedVersion, mavenScope, gradleConfiguration).getVisitor(requireNonNull(acc.delegate)))
                             .visit(tree, ctx);
+                    if (t == tree && tree instanceof JavaSourceFile && IsBuildGradle.matches(sourceFile.getSourcePath())) {
+                        // AddDependency adds nothing to a configuration whose classpaths another configuration
+                        // gives the artifact, such as implementation when testImplementation declares it, though
+                        // the compile classpath of the main code doesn't get it from there
+                        t = addToGradleConfigurations(sourceFile, acc.using.getOrDefault(project, emptySet()),
+                                alignedVersion, gradleConfiguration, ctx);
+                    }
+                    return t;
                 }
             };
-            return Preconditions.check(
-                    Preconditions.and(notExcluded, new DoesNotIncludeDependency(groupId, artifactId, null, true, null, null).getVisitor()),
-                    add);
+            return Preconditions.check(notExcluded, add);
         }
 
         private AddDependency addDependency(@Nullable String version) {
@@ -441,15 +543,94 @@ public class CodehausDependencyToFasterXML extends Recipe {
         }
 
         /**
-         * Whether a Gradle build file already declares the artifact, in any configuration, where {@link AddDependency}
-         * would move a declaration without a version, which a platform decides, to the newest release.
+         * Whether the build file already declares the artifact on the compile classpath of every source set that uses
+         * the types it is for, where {@link AddDependency} has nothing to add, or would move the version of the
+         * declaration, which a platform may decide, to the newest release. A declaration that is only on another
+         * classpath, such as the tests' one when the main code uses the types, doesn't count: the artifact is added for
+         * the source set that lacks it.
          */
-        private boolean declaresInGradle(SourceFile sourceFile) {
+        private boolean isDeclaredForEverySourceSetUsing(SourceFile sourceFile, Set<String> sourceSets) {
+            MavenResolutionResult maven = sourceFile.getMarkers().findFirst(MavenResolutionResult.class).orElse(null);
             GradleProject gradle = sourceFile.getMarkers().findFirst(GradleProject.class).orElse(null);
-            if (gradle == null) {
+            if (maven == null && gradle == null) {
                 return false;
             }
-            for (GradleDependencyConfiguration configuration : gradle.getConfigurations()) {
+            if (sourceSets.isEmpty()) {
+                // Nothing uses the types, so there is nothing to add; any declaration counts, as it did before
+                return maven != null ? declaresInMaven(maven, Scope.Test) : declaresInGradle(gradle, null);
+            }
+            for (String sourceSet : sourceSets) {
+                boolean declared = maven != null ?
+                        MAIN.equals(sourceSet) ?
+                                declaresInMaven(maven, Scope.Compile) || declaresInMaven(maven, Scope.Provided) :
+                                declaresInMaven(maven, Scope.Test) :
+                        declaresInGradle(gradle, MAIN.equals(sourceSet) ? "compileClasspath" : sourceSet + "CompileClasspath");
+                if (!declared) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private Tree addToGradleConfigurations(SourceFile sourceFile, Set<String> sourceSets, @Nullable String version,
+                                               @Nullable String declaredConfiguration, ExecutionContext ctx) {
+            GradleProject gradle = sourceFile.getMarkers().findFirst(GradleProject.class).orElse(null);
+            if (gradle == null) {
+                return sourceFile;
+            }
+            List<String> configurations = new ArrayList<>();
+            if (sourceSets.contains(MAIN) && !declaresInGradle(gradle, "compileClasspath")) {
+                configurations.add(declaredConfiguration != null ? declaredConfiguration : "implementation");
+            } else if (!sourceSets.contains(MAIN)) {
+                for (String sourceSet : sourceSets) {
+                    if (!declaresInGradle(gradle, sourceSet + "CompileClasspath")) {
+                        configurations.add(declaredConfiguration != null ? declaredConfiguration : sourceSet + "Implementation");
+                    }
+                }
+            }
+            Tree t = sourceFile;
+            for (String configuration : configurations) {
+                if (gradle.getConfiguration(configuration) != null) {
+                    t = new AddDependencyVisitor(groupId, artifactId, version, null, configuration, null, null,
+                            new MavenMetadataFailures(this), AddJackson2Dependency::isTopLevel, null).visitNonNull(t, ctx);
+                }
+            }
+            return t;
+        }
+
+        private static boolean isTopLevel(Cursor cursor) {
+            if (cursor.getValue() instanceof J.Block) {
+                return cursor.getParentOrThrow().getValue() instanceof JavaSourceFile;
+            }
+            return cursor.getParentOrThrow().firstEnclosing(J.MethodInvocation.class) == null;
+        }
+
+        private boolean declaresInMaven(MavenResolutionResult maven, Scope scope) {
+            for (ResolvedDependency d : maven.getDependencies().getOrDefault(scope, emptyList())) {
+                if (d.isDirect() && groupId.equals(d.getGroupId()) && artifactId.equals(d.getArtifactId())) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Whether the classpath, or with none, any configuration, declares the artifact in itself or in a
+         * configuration it extends.
+         */
+        private boolean declaresInGradle(GradleProject gradle, @Nullable String classpath) {
+            List<GradleDependencyConfiguration> configurations;
+            if (classpath == null) {
+                configurations = gradle.getConfigurations();
+            } else {
+                GradleDependencyConfiguration configuration = gradle.getConfiguration(classpath);
+                if (configuration == null) {
+                    return false;
+                }
+                configurations = new ArrayList<>(configuration.allExtendsFrom());
+                configurations.add(configuration);
+            }
+            for (GradleDependencyConfiguration configuration : configurations) {
                 if (configuration.findRequestedDependency(groupId, artifactId) != null) {
                     return true;
                 }
@@ -524,7 +705,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
          * micro-patches such as 2.12.7.1, and before 2.10 it had only the first release of each minor version.
          * Null, for no version, where a Gradle build takes its Jackson 2 versions from the Jackson BOM.
          */
-        private @Nullable String alignedVersion(SourceFile sourceFile) {
+        static @Nullable String alignedVersion(SourceFile sourceFile, String artifactId, @Nullable String version) {
             String[] others = null;
             String[] annotations = null;
             MavenResolutionResult maven = sourceFile.getMarkers().findFirst(MavenResolutionResult.class).orElse(null);

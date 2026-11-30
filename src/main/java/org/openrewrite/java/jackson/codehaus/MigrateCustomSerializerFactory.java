@@ -58,8 +58,10 @@ public class MigrateCustomSerializerFactory extends Recipe {
                                "created, given serializers with `addSpecificMapping` or `addGenericMapping`, and set on an " +
                                "`ObjectMapper` with `setSerializerFactory` to a `SimpleModule` that is given the same " +
                                "serializers with `addSerializer` and registered with `registerModule`, which works in " +
-                               "Jackson 1.7 and later as well as in Jackson 2. Other uses of `CustomSerializerFactory` are " +
-                               "left for `FindJackson1TypesWithoutJackson2Equivalent` to mark.";
+                               "Jackson 1.7 and later as well as in Jackson 2. A specific mapping applies to its class " +
+                               "alone, where `addSerializer` also applies to subclasses, so a factory with a specific " +
+                               "mapping of a class that can have subclasses is left alone. Other uses of " +
+                               "`CustomSerializerFactory` are left for `FindJackson1TypesWithoutJackson2Equivalent` to mark.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -104,8 +106,14 @@ public class MigrateCustomSerializerFactory extends Recipe {
                 for (Statement statement : rest) {
                     if (statement instanceof J.MethodInvocation) {
                         J.MethodInvocation method = (J.MethodInvocation) statement;
-                        if (isVariable(method.getSelect(), name) &&
-                            (ADD_SPECIFIC_MAPPING.matches(method) || ADD_GENERIC_MAPPING.matches(method))) {
+                        if (isVariable(method.getSelect(), name) && ADD_SPECIFIC_MAPPING.matches(method)) {
+                            if (!hasNoSubclasses(method.getArguments().get(0))) {
+                                // A SimpleModule serializer also serializes subclasses of the class it is for,
+                                // which a specific mapping doesn't
+                                return null;
+                            }
+                            rewritable++;
+                        } else if (isVariable(method.getSelect(), name) && ADD_GENERIC_MAPPING.matches(method)) {
                             rewritable++;
                         } else if (isRegistration(method, name)) {
                             rewritable++;
@@ -182,6 +190,24 @@ public class MigrateCustomSerializerFactory extends Recipe {
     private static boolean isRegistration(J.MethodInvocation method, String name) {
         return SET_SERIALIZER_FACTORY.matches(method) && method.getArguments().size() == 1 &&
                isVariable(method.getArguments().get(0), name);
+    }
+
+    /**
+     * Whether the argument is a class literal of a type that can have no subclasses: a final class, a primitive or an
+     * array, for which {@code addSpecificMapping}, which only applies to the class itself, and {@code addSerializer},
+     * which also applies to its subclasses, serialize the same values.
+     */
+    private static boolean hasNoSubclasses(Expression classLiteral) {
+        if (!(classLiteral instanceof J.FieldAccess) ||
+            !"class".equals(((J.FieldAccess) classLiteral).getSimpleName())) {
+            return false;
+        }
+        JavaType type = ((J.FieldAccess) classLiteral).getTarget().getType();
+        if (type instanceof JavaType.Primitive || type instanceof JavaType.Array) {
+            return true;
+        }
+        JavaType.Class clazz = TypeUtils.asClass(type);
+        return clazz != null && clazz.getKind() == JavaType.FullyQualified.Kind.Class && clazz.hasFlags(Flag.Final);
     }
 
     private static boolean isVariable(@Nullable Expression expression, String name) {

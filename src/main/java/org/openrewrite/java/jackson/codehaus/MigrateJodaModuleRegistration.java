@@ -76,9 +76,8 @@ public class MigrateJodaModuleRegistration extends Recipe {
                                 modules.add(module);
                             }
                         }
-                        Set<String> mappersWithJodaModule = new HashSet<>();
                         for (String module : modules) {
-                            J.Block migrated = migrate(b, module, mappersWithJodaModule, ctx);
+                            J.Block migrated = migrate(b, module, ctx);
                             if (migrated != null) {
                                 b = migrated;
                             }
@@ -86,7 +85,7 @@ public class MigrateJodaModuleRegistration extends Recipe {
                         return b;
                     }
 
-                    private J.@Nullable Block migrate(J.Block b, String module, Set<String> mappersWithJodaModule, ExecutionContext ctx) {
+                    private J.@Nullable Block migrate(J.Block b, String module, ExecutionContext ctx) {
                         List<Statement> statements = b.getStatements();
                         List<J.MethodInvocation> registrations = new ArrayList<>();
                         int jodaAdds = 0;
@@ -134,19 +133,15 @@ public class MigrateJodaModuleRegistration extends Recipe {
                             }
                             if (statement instanceof J.MethodInvocation && registrations.contains(statement)) {
                                 J.MethodInvocation registration = (J.MethodInvocation) statement;
+                                // Every registration stays, since each may evaluate its receiver to another mapper,
+                                // and Jackson 2 ignores a second registration of JodaModule on the same mapper
                                 J.MethodInvocation registerJodaModule = registerJodaModule(registration, blockCursor, ctx);
-                                String mapper = registration.getSelect() == null ? "this" :
-                                        registration.getSelect().printTrimmed(new Cursor(blockCursor, registration));
                                 if (dropModule) {
-                                    if (mappersWithJodaModule.add(mapper)) {
-                                        newStatements.add(registerJodaModule);
-                                    }
+                                    newStatements.add(registerJodaModule);
                                     continue;
                                 }
                                 newStatements.add(statement);
-                                if (mappersWithJodaModule.add(mapper)) {
-                                    newStatements.add(registerJodaModule.withId(Tree.randomId()));
-                                }
+                                newStatements.add(registerJodaModule.withId(Tree.randomId()));
                                 continue;
                             }
                             newStatements.add(statement);

@@ -27,6 +27,7 @@ import org.openrewrite.java.ChangeType;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.TypeUtils;
 import org.openrewrite.test.RecipeQualityValidation;
 import org.openrewrite.test.RecipeQualityValidation.ParserTypes;
 import org.openrewrite.test.RecipeSpec;
@@ -483,6 +484,79 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void treeReadAsTypeReferenceKeepsCheckedIOException() {
+        rewriteRun(
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(ParserTypes.Erasure).build()),
+          //language=java
+          java(
+            """
+              import java.io.IOException;
+              import java.util.Collections;
+              import java.util.List;
+
+              import org.codehaus.jackson.JsonNode;
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.type.TypeReference;
+
+              class Test {
+                  List<String> read(ObjectMapper mapper, JsonNode node) {
+                      try {
+                          List<String> names = mapper.readValue(node, new TypeReference<List<String>>() {});
+                          return names;
+                      } catch (IOException e) {
+                          return Collections.emptyList();
+                      }
+                  }
+              }
+              """,
+            """
+              import java.io.IOException;
+              import java.util.Collections;
+              import java.util.List;
+
+              import com.fasterxml.jackson.core.type.TypeReference;
+              import com.fasterxml.jackson.databind.JsonNode;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  List<String> read(ObjectMapper mapper, JsonNode node) {
+                      try {
+                          List<String> names = mapper.readerFor(new TypeReference<List<String>>() {}).readValue(node);
+                          return names;
+                      } catch (IOException e) {
+                          return Collections.emptyList();
+                      }
+                  }
+              }
+              """,
+            spec -> spec.after(actual -> {
+                // The read the try block holds still throws the IOException its catch clause names
+                List<Path> jackson212 = Stream.of(System.getProperty("jackson212.classpath").split(java.io.File.pathSeparator))
+                  .map(Path::of)
+                  .toList();
+                J.CompilationUnit cu = (J.CompilationUnit) JavaParser.fromJavaVersion().classpath(jackson212).build()
+                  .parse(actual).findFirst().orElseThrow();
+                List<String> reads = new ArrayList<>();
+                new JavaIsoVisitor<List<String>>() {
+                    @Override
+                    public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, List<String> found) {
+                        if ("readValue".equals(method.getSimpleName())) {
+                            assertThat(method.getMethodType()).isNotNull();
+                            assertThat(method.getMethodType().getThrownExceptions())
+                              .anyMatch(e -> TypeUtils.isAssignableTo("java.io.IOException", e));
+                            found.add(method.toString());
+                        }
+                        return super.visitMethodInvocation(method, found);
+                    }
+                }.visit(cu, reads);
+                assertThat(reads).hasSize(1);
+                return actual;
+            })
+          )
+        );
+    }
+
+    @Test
     void configWithAnnotationIntrospectorSetOnMapper() {
         rewriteRun(
           // the renamed methods keep the parameter and return types of Jackson 1's setDeserializationConfig and withAnnotationIntrospector
@@ -758,7 +832,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
 
               class Test {
                   ObjectMapper mapper = new ObjectMapper();
-                  /*~~(Jackson 2 has no CustomSerializerFactory: add the serializers to a com.fasterxml.jackson.databind.module.SimpleModule with addSerializer and register it with ObjectMapper.registerModule)~~>*/CustomSerializerFactory factory = new /*~~(Jackson 2 has no CustomSerializerFactory: add the serializers to a com.fasterxml.jackson.databind.module.SimpleModule with addSerializer and register it with ObjectMapper.registerModule)~~>*/CustomSerializerFactory();
+                  /*~~(Jackson 2 has no CustomSerializerFactory: add the serializers to a com.fasterxml.jackson.databind.module.SimpleModule with addSerializer and register it with ObjectMapper.registerModule; addSerializer also applies to subclasses, where addSpecificMapping did not, so override findSerializer of the module's SimpleSerializers to keep a mapping exact)~~>*/CustomSerializerFactory factory = new /*~~(Jackson 2 has no CustomSerializerFactory: add the serializers to a com.fasterxml.jackson.databind.module.SimpleModule with addSerializer and register it with ObjectMapper.registerModule; addSerializer also applies to subclasses, where addSpecificMapping did not, so override findSerializer of the module's SimpleSerializers to keep a mapping exact)~~>*/CustomSerializerFactory();
                   Class<?> serializers = /*~~(Jackson 2 handles Joda types in jackson-datatype-joda: register com.fasterxml.jackson.datatype.joda.JodaModule with ObjectMapper.registerModule, or name its serializers in com.fasterxml.jackson.datatype.joda.ser and .deser)~~>*/JodaSerializers.class;
               }
               """

@@ -255,7 +255,8 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<S
         }
         if (type.equals("org.codehaus.jackson.map.ser.CustomSerializerFactory")) {
             return "Jackson 2 has no CustomSerializerFactory: add the serializers to a com.fasterxml.jackson.databind.module.SimpleModule " +
-                   "with addSerializer and register it with ObjectMapper.registerModule";
+                   "with addSerializer and register it with ObjectMapper.registerModule; addSerializer also applies to subclasses, " +
+                   "where addSpecificMapping did not, so override findSerializer of the module's SimpleSerializers to keep a mapping exact";
         }
         if (type.equals("org.codehaus.jackson.map.deser.CustomDeserializerFactory")) {
             return "Jackson 2 has no CustomDeserializerFactory: add the deserializers to a com.fasterxml.jackson.databind.module.SimpleModule " +
