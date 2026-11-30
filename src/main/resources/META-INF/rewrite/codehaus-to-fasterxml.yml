@@ -275,6 +275,53 @@ recipeList:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.ObjectMapper
       newFullyQualifiedTypeName: com.fasterxml.jackson.databind.ObjectMapper
 
+  # Feature constants that Jackson 2 moved from SerializationFeature and DeserializationFeature to MapperFeature, before
+  # the Feature enums move to those
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.AUTO_DETECT_FIELDS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.AUTO_DETECT_FIELDS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.AUTO_DETECT_GETTERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.AUTO_DETECT_GETTERS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.AUTO_DETECT_IS_GETTERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.AUTO_DETECT_IS_GETTERS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.CAN_OVERRIDE_ACCESS_MODIFIERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.CAN_OVERRIDE_ACCESS_MODIFIERS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.DEFAULT_VIEW_INCLUSION
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.DEFAULT_VIEW_INCLUSION
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.REQUIRE_SETTERS_FOR_GETTERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.REQUIRE_SETTERS_FOR_GETTERS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.SORT_PROPERTIES_ALPHABETICALLY
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.SORT_PROPERTIES_ALPHABETICALLY
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.USE_ANNOTATIONS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.USE_ANNOTATIONS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.USE_STATIC_TYPING
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.USE_STATIC_TYPING
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.DeserializationConfig$Feature.AUTO_DETECT_CREATORS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.AUTO_DETECT_CREATORS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.DeserializationConfig$Feature.AUTO_DETECT_FIELDS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.AUTO_DETECT_FIELDS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.DeserializationConfig$Feature.AUTO_DETECT_SETTERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.AUTO_DETECT_SETTERS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.DeserializationConfig$Feature.CAN_OVERRIDE_ACCESS_MODIFIERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.CAN_OVERRIDE_ACCESS_MODIFIERS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.DeserializationConfig$Feature.USE_ANNOTATIONS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.USE_ANNOTATIONS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.DeserializationConfig$Feature.USE_GETTERS_AS_SETTERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.USE_GETTERS_AS_SETTERS
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.SerializationConfig$Feature
       newFullyQualifiedTypeName: com.fasterxml.jackson.databind.SerializationFeature

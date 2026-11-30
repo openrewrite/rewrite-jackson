@@ -557,6 +557,46 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void featuresThatJackson2MovedToMapperFeature() {
+        rewriteRun(
+          // the configure calls keep the method types of Jackson 1's configure(Feature, boolean), which Jackson 2 overloads
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.DeserializationConfig;
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.SerializationConfig;
+
+              class Test {
+                  void configure(ObjectMapper mapper) {
+                      mapper.configure(SerializationConfig.Feature.AUTO_DETECT_GETTERS, false);
+                      mapper.configure(SerializationConfig.Feature.INDENT_OUTPUT, true);
+                      mapper.configure(DeserializationConfig.Feature.AUTO_DETECT_SETTERS, false);
+                      mapper.configure(DeserializationConfig.Feature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.MapperFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              class Test {
+                  void configure(ObjectMapper mapper) {
+                      mapper.configure(MapperFeature.AUTO_DETECT_GETTERS, false);
+                      mapper.configure(SerializationFeature.INDENT_OUTPUT, true);
+                      mapper.configure(MapperFeature.AUTO_DETECT_SETTERS, false);
+                      mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void configWithAnnotationIntrospectorSetOnMapper() {
         rewriteRun(
           // the renamed methods keep the parameter and return types of Jackson 1's setDeserializationConfig and withAnnotationIntrospector
