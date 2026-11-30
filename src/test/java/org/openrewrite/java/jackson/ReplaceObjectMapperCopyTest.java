@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.test.RecipeQualityValidation;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
@@ -82,7 +83,111 @@ class ReplaceObjectMapperCopyTest implements RewriteTest {
 
               class Test {
                   ObjectMapper copy(ObjectMapper mapper) {
-                      return mapper.rebuild().build().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                      return mapper.rebuild().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false).build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void foldChainedFeatureTogglesIntoRebuild() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              class Test {
+                  ObjectMapper copy(ObjectMapper mapper) {
+                      return mapper.copy()
+                        .enable(SerializationFeature.INDENT_OUTPUT)
+                        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                        .configure(SerializationFeature.WRAP_ROOT_VALUE, false);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              class Test {
+                  ObjectMapper copy(ObjectMapper mapper) {
+                      return mapper.rebuild()
+                        .enable(SerializationFeature.INDENT_OUTPUT)
+                        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                        .configure(SerializationFeature.WRAP_ROOT_VALUE, false)
+                        .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void foldChainedFeatureToggleBeforeWriting() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.core.JsonProcessingException;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              class Test {
+                  String write(ObjectMapper mapper, Object o) throws JsonProcessingException {
+                      return mapper.copy()
+                        .enable(SerializationFeature.INDENT_OUTPUT)
+                        .writeValueAsString(o);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.core.JsonProcessingException;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              class Test {
+                  String write(ObjectMapper mapper, Object o) throws JsonProcessingException {
+                      return mapper.rebuild()
+                        .enable(SerializationFeature.INDENT_OUTPUT)
+                        .build()
+                        .writeValueAsString(o);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void foldVarargsToggleOntoJsonMapperBuilder() {
+        rewriteRun(
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  JsonMapper strict(JsonMapper mapper) {
+                      return mapper.copy().enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES, DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  JsonMapper strict(JsonMapper mapper) {
+                      return mapper.rebuild().enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES, DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
                   }
               }
               """

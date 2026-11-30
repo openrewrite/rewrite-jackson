@@ -488,6 +488,43 @@ class UpgradeJackson_2_3Test implements RewriteTest {
         );
     }
 
+    @Test
+    void copyWithChainedFeatureTogglesFoldedIntoRebuild() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              class Test {
+                  ObjectMapper pretty(ObjectMapper mapper) {
+                      return mapper.copy()
+                              .enable(SerializationFeature.INDENT_OUTPUT)
+                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                              .configure(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY, true);
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.DeserializationFeature;
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.SerializationFeature;
+
+              class Test {
+                  ObjectMapper pretty(ObjectMapper mapper) {
+                      return mapper.rebuild()
+                              .enable(SerializationFeature.INDENT_OUTPUT)
+                              .configure(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY, true)
+                              .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Issue("https://github.com/moderneinc/customer-requests/issues/1995")
     @Test
     void multiCatchWithRuntimeExceptionAndIOExceptionDoesNotCrash() {
