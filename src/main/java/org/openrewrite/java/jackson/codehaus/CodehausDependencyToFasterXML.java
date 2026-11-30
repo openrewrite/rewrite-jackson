@@ -24,10 +24,13 @@ import org.openrewrite.gradle.AddDependencyVisitor;
 import org.openrewrite.gradle.IsBuildGradle;
 import org.openrewrite.gradle.marker.GradleDependencyConfiguration;
 import org.openrewrite.gradle.marker.GradleProject;
+import org.openrewrite.groovy.tree.G;
+import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.dependencies.AddDependency;
 import org.openrewrite.java.dependencies.ChangeDependency;
 import org.openrewrite.java.search.UsesType;
+import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaSourceFile;
 import org.openrewrite.java.marker.JavaProject;
@@ -37,6 +40,7 @@ import org.openrewrite.maven.MavenIsoVisitor;
 import org.openrewrite.maven.table.MavenMetadataFailures;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.maven.tree.ResolvedDependency;
+import org.openrewrite.maven.tree.ResolvedManagedDependency;
 import org.openrewrite.maven.tree.Scope;
 import org.openrewrite.maven.tree.Version;
 import org.openrewrite.xml.tree.Content;
@@ -356,8 +360,13 @@ public class CodehausDependencyToFasterXML extends Recipe {
      * newest version, resolves an older one from another dependency, such as a Jackson 2 module declared before databind.
      * Databind then fails at runtime on classes its own version has and the older one lacks, such as
      * {@code JsonMerge}. Gradle takes the newest version, so it needs nothing of the kind.
+     * <p>
+     * A POM used Jackson 1 when it declares a Jackson 1 artifact itself, or when the sources of its module use Jackson 1
+     * types: those are the modules the migration changes. One where Jackson 1 only arrives transitively, with no
+     * Jackson 1 code, is left alone, since any mismatch there was there before. So is an artifact that
+     * {@code dependencyManagement} manages, where the managed version, not a new declaration, decides what resolves.
      */
-    static class AlignJacksonCoreAndAnnotationsWithDatabind extends ScanningRecipe<Set<java.nio.file.Path>> {
+    static class AlignJacksonCoreAndAnnotationsWithDatabind extends ScanningRecipe<AlignJacksonCoreAndAnnotationsWithDatabind.Accumulator> {
         private static final String CORE = "com.fasterxml.jackson.core";
 
         @Getter
@@ -365,22 +374,49 @@ public class CodehausDependencyToFasterXML extends Recipe {
 
         @Getter
         final String description = "Adds `jackson-core` and `jackson-annotations` at the version of the declared `jackson-databind` " +
-                                   "where Maven resolves older ones in a POM that used Jackson 1.";
+                                   "where Maven resolves older ones in a POM that declared Jackson 1 or whose module's sources used it.";
 
-        @Override
-        public Set<java.nio.file.Path> getInitialValue(ExecutionContext ctx) {
-            return new HashSet<>();
+        static class Accumulator {
+            /**
+             * The POMs that declare a Jackson 1 artifact in their own dependencies.
+             */
+            final Set<java.nio.file.Path> declaringJackson1 = new HashSet<>();
+
+            /**
+             * The projects whose sources use Jackson 1 types.
+             */
+            final Set<JavaProject> usingJackson1 = new HashSet<>();
+
+            boolean usedJackson1(Xml.Document pom) {
+                return declaringJackson1.contains(pom.getSourcePath()) ||
+                       pom.getMarkers().findFirst(JavaProject.class).map(usingJackson1::contains).orElse(false);
+            }
         }
 
         @Override
-        public TreeVisitor<?, ExecutionContext> getScanner(Set<java.nio.file.Path> usedJackson1) {
+        public Accumulator getInitialValue(ExecutionContext ctx) {
+            return new Accumulator();
+        }
+
+        @Override
+        public TreeVisitor<?, ExecutionContext> getScanner(Accumulator acc) {
             return new TreeVisitor<Tree, ExecutionContext>() {
                 @Override
                 public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                     if (tree instanceof Xml.Document) {
                         tree.getMarkers().findFirst(MavenResolutionResult.class).ifPresent(maven -> {
-                            if (!maven.findDependencies(d -> CODEHAUS.equals(d.getGroupId()), Scope.Test).isEmpty()) {
-                                usedJackson1.add(((Xml.Document) tree).getSourcePath());
+                            for (org.openrewrite.maven.tree.Dependency d : maven.getPom().getRequestedDependencies()) {
+                                if (CODEHAUS.equals(d.getGroupId())) {
+                                    acc.declaringJackson1.add(((Xml.Document) tree).getSourcePath());
+                                    break;
+                                }
+                            }
+                        });
+                    } else if (tree instanceof JavaSourceFile) {
+                        tree.getMarkers().findFirst(JavaProject.class).ifPresent(project -> {
+                            if (!acc.usingJackson1.contains(project) &&
+                                new UsesType<>(CODEHAUS + "..*", true).visit(tree, ctx) != tree) {
+                                acc.usingJackson1.add(project);
                             }
                         });
                     }
@@ -390,11 +426,11 @@ public class CodehausDependencyToFasterXML extends Recipe {
         }
 
         @Override
-        public TreeVisitor<?, ExecutionContext> getVisitor(Set<java.nio.file.Path> usedJackson1) {
+        public TreeVisitor<?, ExecutionContext> getVisitor(Accumulator acc) {
             return new MavenIsoVisitor<ExecutionContext>() {
                 @Override
                 public Xml.Document visitDocument(Xml.Document document, ExecutionContext ctx) {
-                    if (!usedJackson1.contains(document.getSourcePath())) {
+                    if (!acc.usedJackson1(document)) {
                         return document;
                     }
                     Xml.Document d = document;
@@ -408,7 +444,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
                         for (String artifactId : new String[]{"jackson-core", "jackson-annotations"}) {
                             String aligned = alignedWith(artifactId, databind.getVersion());
                             ResolvedDependency resolved = first(maven, artifactId, scope);
-                            if (aligned == null || resolved == null || resolved.isDirect() ||
+                            if (aligned == null || resolved == null || resolved.isDirect() || isManaged(maven, artifactId) ||
                                 minorOf(resolved.getVersion()) >= minorOf(databind.getVersion()) ||
                                 new Version(aligned).compareTo(databindVersion) > 0) {
                                 continue;
@@ -423,6 +459,15 @@ public class CodehausDependencyToFasterXML extends Recipe {
                     return d;
                 }
             };
+        }
+
+        private static boolean isManaged(MavenResolutionResult maven, String artifactId) {
+            for (ResolvedManagedDependency managed : maven.getPom().getDependencyManagement()) {
+                if (CORE.equals(managed.getGroupId()) && artifactId.equals(managed.getArtifactId())) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static @Nullable ResolvedDependency direct(MavenResolutionResult maven, String artifactId, Scope scope) {
@@ -467,7 +512,9 @@ public class CodehausDependencyToFasterXML extends Recipe {
     }
 
     /**
-     * Removes the version from a {@code "group:artifact:version"} dependency notation of the artifact.
+     * Removes the version from a dependency declaration of the artifact, in the {@code "group:artifact:version"} string
+     * notation or in the map notation, {@code group: 'g', name: 'a', version: 'v'} in Groovy and
+     * {@code group = "g", name = "a", version = "v"} in Kotlin.
      */
     private static class RemoveVersionOfGradleDependency extends JavaIsoVisitor<ExecutionContext> {
         private final String coordinates;
@@ -487,6 +534,49 @@ public class CodehausDependencyToFasterXML extends Recipe {
                 }
             }
             return l;
+        }
+
+        @Override
+        public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
+            J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
+            String group = null;
+            String name = null;
+            Expression version = null;
+            for (Expression argument : m.getArguments()) {
+                String key = mapKey(argument);
+                if ("group".equals(key)) {
+                    group = mapValue(argument);
+                } else if ("name".equals(key)) {
+                    name = mapValue(argument);
+                } else if ("version".equals(key)) {
+                    version = argument;
+                }
+            }
+            if (version == null || !coordinates.equals(group + ":" + name)) {
+                return m;
+            }
+            Expression removed = version;
+            return m.withArguments(ListUtils.map(m.getArguments(), a -> a == removed ? null : a));
+        }
+
+        private static @Nullable String mapKey(Expression argument) {
+            Expression key = null;
+            if (argument instanceof G.MapEntry) {
+                key = ((G.MapEntry) argument).getKey();
+            } else if (argument instanceof J.Assignment) {
+                key = ((J.Assignment) argument).getVariable();
+            }
+            if (key instanceof J.Literal && ((J.Literal) key).getValue() instanceof String) {
+                return (String) ((J.Literal) key).getValue();
+            }
+            return key instanceof J.Identifier ? ((J.Identifier) key).getSimpleName() : null;
+        }
+
+        private static @Nullable String mapValue(Expression argument) {
+            Expression value = argument instanceof G.MapEntry ? ((G.MapEntry) argument).getValue() :
+                    argument instanceof J.Assignment ? ((J.Assignment) argument).getAssignment() : null;
+            return value instanceof J.Literal && ((J.Literal) value).getValue() instanceof String ?
+                    (String) ((J.Literal) value).getValue() : null;
         }
     }
 
