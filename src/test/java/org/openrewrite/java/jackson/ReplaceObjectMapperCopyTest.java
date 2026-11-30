@@ -82,7 +82,81 @@ class ReplaceObjectMapperCopyTest implements RewriteTest {
 
               class Test {
                   ObjectMapper copy(ObjectMapper mapper) {
-                      return mapper.rebuild().build().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                      return mapper.rebuild().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false).build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void foldChainedFeatureTogglesIntoRebuild() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              class Test {
+                  ObjectMapper copy(ObjectMapper mapper) {
+                      return mapper.copy()
+                        .enable(SerializationFeature.INDENT_OUTPUT)
+                        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                        .configure(SerializationFeature.WRAP_ROOT_VALUE, false);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              class Test {
+                  ObjectMapper copy(ObjectMapper mapper) {
+                      return mapper.rebuild()
+                        .enable(SerializationFeature.INDENT_OUTPUT)
+                        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                        .configure(SerializationFeature.WRAP_ROOT_VALUE, false)
+                        .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void foldChainedFeatureToggleBeforeWriting() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.core.JsonProcessingException;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              class Test {
+                  String write(ObjectMapper mapper, Object o) throws JsonProcessingException {
+                      return mapper.copy()
+                        .enable(SerializationFeature.INDENT_OUTPUT)
+                        .writeValueAsString(o);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.core.JsonProcessingException;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              class Test {
+                  String write(ObjectMapper mapper, Object o) throws JsonProcessingException {
+                      return mapper.rebuild()
+                        .enable(SerializationFeature.INDENT_OUTPUT)
+                        .build()
+                        .writeValueAsString(o);
                   }
               }
               """
