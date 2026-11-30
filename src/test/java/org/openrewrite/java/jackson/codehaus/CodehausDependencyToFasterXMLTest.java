@@ -1234,6 +1234,33 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void gradleDatabindAlreadyOnTheClasspathTransitivelyIsNotAdded() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML("2.x")).beforeRecipe(withToolingApi()),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER)),
+            //language=groovy
+            buildGradle(
+              """
+                plugins {
+                    id 'java-library'
+                }
+                repositories {
+                    mavenCentral()
+                }
+                dependencies {
+                    implementation 'org.apache.avro:avro:1.7.7'
+                    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.12.7'
+                    testImplementation 'com.fasterxml.jackson.core:jackson-databind:2.12.7'
+                }
+                """
+            )
+          )
+        );
+    }
+
+    @Test
     void gradleTestCodeCoveredByMainDeclaration() {
         rewriteRun(
           spec -> spec.recipe(new CodehausDependencyToFasterXML("2.x")).beforeRecipe(withToolingApi()),

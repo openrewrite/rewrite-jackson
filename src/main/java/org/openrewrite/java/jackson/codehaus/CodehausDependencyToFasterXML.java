@@ -578,12 +578,13 @@ public class CodehausDependencyToFasterXML extends Recipe {
             if (gradle == null) {
                 return sourceFile;
             }
+            // As AddDependency, nothing is added to a classpath that already gets the artifact, if only transitively
             List<String> configurations = new ArrayList<>();
-            if (sourceSets.contains(MAIN) && !declaresInGradle(gradle, "compileClasspath")) {
+            if (sourceSets.contains(MAIN) && !resolvesInGradle(gradle, "compileClasspath")) {
                 configurations.add(declaredConfiguration != null ? declaredConfiguration : "implementation");
             } else if (!sourceSets.contains(MAIN)) {
                 for (String sourceSet : sourceSets) {
-                    if (!declaresInGradle(gradle, sourceSet + "CompileClasspath")) {
+                    if (!resolvesInGradle(gradle, sourceSet + "CompileClasspath")) {
                         configurations.add(declaredConfiguration != null ? declaredConfiguration : sourceSet + "Implementation");
                     }
                 }
@@ -596,6 +597,12 @@ public class CodehausDependencyToFasterXML extends Recipe {
                 }
             }
             return t;
+        }
+
+        private boolean resolvesInGradle(GradleProject gradle, String classpath) {
+            GradleDependencyConfiguration configuration = gradle.getConfiguration(classpath);
+            return configuration == null || declaresInGradle(gradle, classpath) ||
+                   configuration.findResolvedDependency(groupId, artifactId) != null;
         }
 
         private static boolean isTopLevel(Cursor cursor) {
