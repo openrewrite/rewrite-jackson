@@ -43,6 +43,7 @@ import org.openrewrite.maven.tree.ResolvedDependency;
 import org.openrewrite.maven.tree.ResolvedManagedDependency;
 import org.openrewrite.maven.tree.Scope;
 import org.openrewrite.maven.tree.Version;
+import org.openrewrite.xml.XmlIsoVisitor;
 import org.openrewrite.xml.tree.Content;
 import org.openrewrite.xml.tree.Xml;
 
@@ -70,7 +71,8 @@ public class CodehausDependencyToFasterXML extends Recipe {
                          "Jackson 2 counterparts. Where a module uses Jackson 1 types that reach it transitively, or " +
                          "from an artifact other than the one that declares them, adds the Jackson 2 artifact that " +
                          "holds their counterparts, in the scope the types are used in and at the version of the " +
-                         "Jackson 2 artifacts the build already has, if any.";
+                         "Jackson 2 artifacts the build already has, if any. Carries the swap into the `maven-shade-plugin` " +
+                         "and `maven-assembly-plugin` configuration of the modules it changes.";
 
     private static final String CODEHAUS = "org.codehaus.jackson";
 
@@ -131,6 +133,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
         for (String[] artifact : ARTIFACTS) {
             recipes.add(new ChangeJackson1Dependency(artifact[0], artifact[1], artifact[2], newVersion));
         }
+        recipes.add(new ChangeJackson1PackagingReferences());
         // jackson-databind brings jackson-core and jackson-annotations, so a module that needs it needs neither added.
         // They are added before it: once a POM of a multi-module build is given jackson-databind in the test scope,
         // AddDependency no longer adds jackson-annotations to its compile scope.
@@ -366,7 +369,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
      * Jackson 1 code, is left alone, since any mismatch there was there before. So is an artifact that
      * {@code dependencyManagement} manages, where the managed version, not a new declaration, decides what resolves.
      */
-    static class AlignJacksonCoreAndAnnotationsWithDatabind extends ScanningRecipe<AlignJacksonCoreAndAnnotationsWithDatabind.Accumulator> {
+    static class AlignJacksonCoreAndAnnotationsWithDatabind extends ScanningRecipe<Jackson1Modules> {
         private static final String CORE = "com.fasterxml.jackson.core";
 
         @Getter
@@ -376,57 +379,18 @@ public class CodehausDependencyToFasterXML extends Recipe {
         final String description = "Adds `jackson-core` and `jackson-annotations` at the version of the declared `jackson-databind` " +
                                    "where Maven resolves older ones in a POM that declared Jackson 1 or whose module's sources used it.";
 
-        static class Accumulator {
-            /**
-             * The POMs that declare a Jackson 1 artifact in their own dependencies.
-             */
-            final Set<java.nio.file.Path> declaringJackson1 = new HashSet<>();
-
-            /**
-             * The projects whose sources use Jackson 1 types.
-             */
-            final Set<JavaProject> usingJackson1 = new HashSet<>();
-
-            boolean usedJackson1(Xml.Document pom) {
-                return declaringJackson1.contains(pom.getSourcePath()) ||
-                       pom.getMarkers().findFirst(JavaProject.class).map(usingJackson1::contains).orElse(false);
-            }
+        @Override
+        public Jackson1Modules getInitialValue(ExecutionContext ctx) {
+            return new Jackson1Modules();
         }
 
         @Override
-        public Accumulator getInitialValue(ExecutionContext ctx) {
-            return new Accumulator();
+        public TreeVisitor<?, ExecutionContext> getScanner(Jackson1Modules acc) {
+            return acc.scanner();
         }
 
         @Override
-        public TreeVisitor<?, ExecutionContext> getScanner(Accumulator acc) {
-            return new TreeVisitor<Tree, ExecutionContext>() {
-                @Override
-                public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
-                    if (tree instanceof Xml.Document) {
-                        tree.getMarkers().findFirst(MavenResolutionResult.class).ifPresent(maven -> {
-                            for (org.openrewrite.maven.tree.Dependency d : maven.getPom().getRequestedDependencies()) {
-                                if (CODEHAUS.equals(d.getGroupId())) {
-                                    acc.declaringJackson1.add(((Xml.Document) tree).getSourcePath());
-                                    break;
-                                }
-                            }
-                        });
-                    } else if (tree instanceof JavaSourceFile) {
-                        tree.getMarkers().findFirst(JavaProject.class).ifPresent(project -> {
-                            if (!acc.usingJackson1.contains(project) &&
-                                new UsesType<>(CODEHAUS + "..*", true).visit(tree, ctx) != tree) {
-                                acc.usingJackson1.add(project);
-                            }
-                        });
-                    }
-                    return tree;
-                }
-            };
-        }
-
-        @Override
-        public TreeVisitor<?, ExecutionContext> getVisitor(Accumulator acc) {
+        public TreeVisitor<?, ExecutionContext> getVisitor(Jackson1Modules acc) {
             return new MavenIsoVisitor<ExecutionContext>() {
                 @Override
                 public Xml.Document visitDocument(Xml.Document document, ExecutionContext ctx) {
@@ -508,6 +472,276 @@ public class CodehausDependencyToFasterXML extends Recipe {
                 return parts[0] + "." + parts[1] + "." + parts[2];
             }
             return minor >= 20 ? "2." + minor : "2." + minor + ".0";
+        }
+    }
+
+    /**
+     * The modules the migration changes: those whose POM declares a Jackson 1 artifact, and those whose sources use
+     * Jackson 1 types. A module where Jackson 1 only arrives transitively, with no Jackson 1 code, keeps it.
+     */
+    static class Jackson1Modules {
+        /**
+         * The directory of each POM, and whether that POM declares a Jackson 1 artifact in its dependencies.
+         */
+        final Map<java.nio.file.Path, Boolean> declaringJackson1 = new HashMap<>();
+
+        /**
+         * The project of each POM's directory.
+         */
+        final Map<java.nio.file.Path, JavaProject> projects = new HashMap<>();
+
+        /**
+         * The projects whose sources use Jackson 1 types.
+         */
+        final Set<JavaProject> usingJackson1 = new HashSet<>();
+
+        TreeVisitor<?, ExecutionContext> scanner() {
+            return new TreeVisitor<Tree, ExecutionContext>() {
+                @Override
+                public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
+                    if (tree instanceof Xml.Document) {
+                        tree.getMarkers().findFirst(MavenResolutionResult.class).ifPresent(maven -> {
+                            java.nio.file.Path directory = directoryOf(((Xml.Document) tree).getSourcePath());
+                            boolean declares = false;
+                            for (org.openrewrite.maven.tree.Dependency d : maven.getPom().getRequestedDependencies()) {
+                                if (CODEHAUS.equals(d.getGroupId())) {
+                                    declares = true;
+                                    break;
+                                }
+                            }
+                            declaringJackson1.put(directory, declares);
+                            tree.getMarkers().findFirst(JavaProject.class).ifPresent(p -> projects.put(directory, p));
+                        });
+                    } else if (tree instanceof JavaSourceFile) {
+                        tree.getMarkers().findFirst(JavaProject.class).ifPresent(project -> {
+                            if (!usingJackson1.contains(project) &&
+                                new UsesType<>(CODEHAUS + "..*", true).visit(tree, ctx) != tree) {
+                                usingJackson1.add(project);
+                            }
+                        });
+                    }
+                    return tree;
+                }
+            };
+        }
+
+        boolean usedJackson1(Xml.Document pom) {
+            return usedJackson1In(directoryOf(pom.getSourcePath()));
+        }
+
+        /**
+         * Whether the module that holds the file, the one whose POM is in the nearest directory above it, used
+         * Jackson 1.
+         */
+        boolean usedJackson1InModuleOf(java.nio.file.Path file) {
+            for (java.nio.file.Path directory = directoryOf(file); ; directory = directoryOf(directory)) {
+                if (declaringJackson1.containsKey(directory)) {
+                    return usedJackson1In(directory);
+                }
+                if (directory.toString().isEmpty()) {
+                    return false;
+                }
+            }
+        }
+
+        private boolean usedJackson1In(java.nio.file.Path directory) {
+            if (declaringJackson1.getOrDefault(directory, false)) {
+                return true;
+            }
+            JavaProject project = projects.get(directory);
+            return project != null && usingJackson1.contains(project);
+        }
+
+        private static java.nio.file.Path directoryOf(java.nio.file.Path path) {
+            java.nio.file.Path parent = path.getParent();
+            return parent == null ? java.nio.file.Paths.get("") : parent;
+        }
+    }
+
+    /**
+     * Carries the swap of the Jackson 1 artifacts into the packaging configuration of the modules the migration
+     * changes, where the artifacts are named again: the {@code maven-shade-plugin}'s {@code <artifactSet>} and
+     * {@code <filters>} and its relocations of the {@code org.codehaus.jackson} package, and the
+     * {@code <dependencySet>} includes and excludes of {@code maven-assembly-plugin} descriptors. Left as they were,
+     * they select nothing once the dependency is swapped, and the packaged artifact ships without Jackson 2, which
+     * nothing at build time catches. The includes aren't transitive, so where an included Jackson 1 artifact is
+     * replaced by one that needs others that it didn't, such as {@code jackson-databind}, which needs
+     * {@code jackson-core} and {@code jackson-annotations}, those are included too.
+     */
+    static class ChangeJackson1PackagingReferences extends ScanningRecipe<Jackson1Modules> {
+        private static final String JACKSON2_CORE = "com.fasterxml.jackson.core";
+
+        /**
+         * What a Jackson 2 artifact needs that its Jackson 1 counterpart didn't, so an include of it includes them too.
+         */
+        private static final Map<String, List<String>> ALSO_INCLUDED = new HashMap<>();
+
+        static {
+            ALSO_INCLUDED.put(JACKSON2_CORE + ":jackson-databind", Arrays.asList(
+                    JACKSON2_CORE + ":jackson-core", JACKSON2_CORE + ":jackson-annotations"));
+            ALSO_INCLUDED.put("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider", Arrays.asList(
+                    "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base", "com.fasterxml.jackson.module:jackson-module-jaxb-annotations"));
+        }
+
+        @Getter
+        final String displayName = "Change Jackson 1 artifacts and packages named in shade and assembly configuration";
+
+        @Getter
+        final String description = "Changes the Jackson 1 artifacts that `maven-shade-plugin` artifact sets and filters and " +
+                                   "`maven-assembly-plugin` dependency sets include or exclude, and the `org.codehaus.jackson` " +
+                                   "package that shade relocations move, to their Jackson 2 counterparts, in the modules whose " +
+                                   "Jackson 1 dependencies the migration changes.";
+
+        @Override
+        public Jackson1Modules getInitialValue(ExecutionContext ctx) {
+            return new Jackson1Modules();
+        }
+
+        @Override
+        public TreeVisitor<?, ExecutionContext> getScanner(Jackson1Modules acc) {
+            return acc.scanner();
+        }
+
+        @Override
+        public TreeVisitor<?, ExecutionContext> getVisitor(Jackson1Modules acc) {
+            return new XmlIsoVisitor<ExecutionContext>() {
+                @Override
+                public Xml.Document visitDocument(Xml.Document document, ExecutionContext ctx) {
+                    if (document.getRoot() == null) {
+                        return document;
+                    }
+                    String root = document.getRoot().getName();
+                    boolean pom = document.getMarkers().findFirst(MavenResolutionResult.class).isPresent();
+                    if (pom ? !acc.usedJackson1(document) :
+                            !("assembly".equals(root) || "component".equals(root)) ||
+                            !acc.usedJackson1InModuleOf(document.getSourcePath())) {
+                        return document;
+                    }
+                    return super.visitDocument(document, ctx);
+                }
+
+                @Override
+                public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext ctx) {
+                    Xml.Tag t = super.visitTag(tag, ctx);
+                    String parent = parentName();
+                    if (("includes".equals(t.getName()) || "excludes".equals(t.getName())) &&
+                        ("artifactSet".equals(parent) && inShadePlugin() || "dependencySet".equals(parent))) {
+                        return changeArtifactPatterns(t, "includes".equals(t.getName()));
+                    }
+                    if ("artifact".equals(t.getName()) && "filter".equals(parent) && inShadePlugin()) {
+                        String value = t.getValue().orElse("").trim();
+                        List<String> changed = jackson2Patterns(value, false);
+                        return changed == null ? t : t.withValue(changed.get(0));
+                    }
+                    if (inRelocation() && ("pattern".equals(t.getName()) ||
+                                           "include".equals(t.getName()) || "exclude".equals(t.getName()))) {
+                        String value = t.getValue().orElse("").trim();
+                        String changed = jackson2Package(value);
+                        return changed == null ? t : t.withValue(changed);
+                    }
+                    return t;
+                }
+
+                private @Nullable String parentName() {
+                    Cursor parent = getCursor().getParentTreeCursor();
+                    return parent.getValue() instanceof Xml.Tag ? ((Xml.Tag) parent.getValue()).getName() : null;
+                }
+
+                private boolean inShadePlugin() {
+                    for (Cursor c = getCursor(); c != null; c = c.getParent()) {
+                        if (c.getValue() instanceof Xml.Tag && "plugin".equals(((Xml.Tag) c.getValue()).getName())) {
+                            return "maven-shade-plugin".equals(((Xml.Tag) c.getValue()).getChildValue("artifactId").orElse(null));
+                        }
+                    }
+                    return false;
+                }
+
+                private boolean inRelocation() {
+                    for (Cursor c = getCursor(); c != null; c = c.getParent()) {
+                        if (c.getValue() instanceof Xml.Tag && "relocation".equals(((Xml.Tag) c.getValue()).getName())) {
+                            return inShadePlugin();
+                        }
+                    }
+                    return false;
+                }
+            };
+        }
+
+        private static Xml.Tag changeArtifactPatterns(Xml.Tag list, boolean includes) {
+            if (list.getContent() == null) {
+                return list;
+            }
+            Set<String> present = new HashSet<>();
+            for (Xml.Tag child : list.getChildren()) {
+                String value = child.getValue().orElse("").trim();
+                List<String> changed = jackson2Patterns(value, false);
+                present.add(changed == null ? value : changed.get(0));
+            }
+            List<Content> content = new ArrayList<>(list.getContent().size());
+            boolean changedAny = false;
+            for (Content c : list.getContent()) {
+                List<String> changed = c instanceof Xml.Tag ?
+                        jackson2Patterns(((Xml.Tag) c).getValue().orElse("").trim(), includes) : null;
+                if (changed == null) {
+                    content.add(c);
+                    continue;
+                }
+                changedAny = true;
+                Xml.Tag child = (Xml.Tag) c;
+                content.add(child.withValue(changed.get(0)));
+                for (String also : changed.subList(1, changed.size())) {
+                    if (present.add(also)) {
+                        content.add(Xml.Tag.build("<" + child.getName() + ">" + also + "</" + child.getName() + ">")
+                                .withPrefix(child.getPrefix()));
+                    }
+                }
+            }
+            return changedAny ? list.withContent(content) : list;
+        }
+
+        /**
+         * The Jackson 2 patterns for a Jackson 1 artifact pattern, {@code groupId[:artifactId[:type[:classifier]]]}:
+         * the counterpart first, then, for an include, what the counterpart needs that the Jackson 1 artifact didn't.
+         * A pattern of the whole group, or of a wildcard artifact, becomes one of the {@code com.fasterxml.jackson.core}
+         * group. Null for a pattern that isn't of Jackson 1, or of a Jackson 1 artifact with no counterpart.
+         */
+        static @Nullable List<String> jackson2Patterns(String pattern, boolean include) {
+            String[] parts = pattern.split(":", -1);
+            if (!CODEHAUS.equals(parts[0])) {
+                return null;
+            }
+            if (parts.length == 1 || parts[1].contains("*") || parts[1].contains("?")) {
+                return Collections.singletonList(JACKSON2_CORE + pattern.substring(CODEHAUS.length()));
+            }
+            String suffix = pattern.substring(CODEHAUS.length() + 1 + parts[1].length());
+            for (String[] artifact : ARTIFACTS) {
+                if (artifact[0].equals(parts[1])) {
+                    String counterpart = artifact[1] + ":" + artifact[2];
+                    List<String> patterns = new ArrayList<>();
+                    patterns.add(counterpart + suffix);
+                    if (include) {
+                        for (String also : ALSO_INCLUDED.getOrDefault(counterpart, emptyList())) {
+                            patterns.add(also + suffix);
+                        }
+                    }
+                    return patterns;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * The Jackson 2 package or class pattern for one of the {@code org.codehaus.jackson} package, in dotted or
+         * slashed form, or null for any other.
+         */
+        static @Nullable String jackson2Package(String pattern) {
+            for (String[] form : new String[][]{{"org.codehaus.jackson", "com.fasterxml.jackson", "."},
+                    {"org/codehaus/jackson", "com/fasterxml/jackson", "/"}}) {
+                if (pattern.equals(form[0]) || pattern.startsWith(form[0] + form[2])) {
+                    return form[1] + pattern.substring(form[0].length());
+                }
+            }
+            return null;
         }
     }
 

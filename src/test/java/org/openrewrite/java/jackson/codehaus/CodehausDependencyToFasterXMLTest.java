@@ -35,6 +35,7 @@ import static org.openrewrite.java.Assertions.mavenProject;
 import static org.openrewrite.java.Assertions.srcMainJava;
 import static org.openrewrite.java.Assertions.srcTestJava;
 import static org.openrewrite.maven.Assertions.pomXml;
+import static org.openrewrite.xml.Assertions.xml;
 
 class CodehausDependencyToFasterXMLTest implements RewriteTest {
 
@@ -1954,5 +1955,327 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Test
+    void shadeArtifactSetFiltersAndRelocationFollowTheSwap() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML("2.12.x")),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.codehaus.jackson</groupId>
+                          <artifactId>jackson-core-asl</artifactId>
+                          <version>1.9.13</version>
+                      </dependency>
+                      <dependency>
+                          <groupId>org.codehaus.jackson</groupId>
+                          <artifactId>jackson-mapper-asl</artifactId>
+                          <version>1.9.13</version>
+                      </dependency>
+                  </dependencies>
+                  <build>
+                      <plugins>
+                          <plugin>
+                              <groupId>org.apache.maven.plugins</groupId>
+                              <artifactId>maven-shade-plugin</artifactId>
+                              <version>3.2.4</version>
+                              <executions>
+                                  <execution>
+                                      <phase>package</phase>
+                                      <goals>
+                                          <goal>shade</goal>
+                                      </goals>
+                                      <configuration>
+                                          <artifactSet>
+                                              <includes>
+                                                  <include>org.apache.commons:commons-lang3</include>
+                                                  <include>org.codehaus.jackson:jackson-mapper-asl</include>
+                                                  <include>org.codehaus.jackson:jackson-core-asl</include>
+                                              </includes>
+                                          </artifactSet>
+                                          <filters>
+                                              <filter>
+                                                  <artifact>org.codehaus.jackson:jackson-mapper-asl</artifact>
+                                                  <excludes>
+                                                      <exclude>META-INF/*.SF</exclude>
+                                                  </excludes>
+                                              </filter>
+                                          </filters>
+                                          <relocations>
+                                              <relocation>
+                                                  <pattern>org.codehaus.jackson</pattern>
+                                                  <shadedPattern>com.mycompany.shaded.jackson</shadedPattern>
+                                                  <excludes>
+                                                      <exclude>org.codehaus.jackson.annotate.*</exclude>
+                                                  </excludes>
+                                              </relocation>
+                                          </relocations>
+                                      </configuration>
+                                  </execution>
+                              </executions>
+                          </plugin>
+                      </plugins>
+                  </build>
+              </project>
+              """,
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <dependencies>
+                      <dependency>
+                          <groupId>com.fasterxml.jackson.core</groupId>
+                          <artifactId>jackson-core</artifactId>
+                          <version>2.12.7</version>
+                      </dependency>
+                      <dependency>
+                          <groupId>com.fasterxml.jackson.core</groupId>
+                          <artifactId>jackson-databind</artifactId>
+                          <version>2.12.7</version>
+                      </dependency>
+                  </dependencies>
+                  <build>
+                      <plugins>
+                          <plugin>
+                              <groupId>org.apache.maven.plugins</groupId>
+                              <artifactId>maven-shade-plugin</artifactId>
+                              <version>3.2.4</version>
+                              <executions>
+                                  <execution>
+                                      <phase>package</phase>
+                                      <goals>
+                                          <goal>shade</goal>
+                                      </goals>
+                                      <configuration>
+                                          <artifactSet>
+                                              <includes>
+                                                  <include>org.apache.commons:commons-lang3</include>
+                                                  <include>com.fasterxml.jackson.core:jackson-databind</include>
+                                                  <include>com.fasterxml.jackson.core:jackson-annotations</include>
+                                                  <include>com.fasterxml.jackson.core:jackson-core</include>
+                                              </includes>
+                                          </artifactSet>
+                                          <filters>
+                                              <filter>
+                                                  <artifact>com.fasterxml.jackson.core:jackson-databind</artifact>
+                                                  <excludes>
+                                                      <exclude>META-INF/*.SF</exclude>
+                                                  </excludes>
+                                              </filter>
+                                          </filters>
+                                          <relocations>
+                                              <relocation>
+                                                  <pattern>com.fasterxml.jackson</pattern>
+                                                  <shadedPattern>com.mycompany.shaded.jackson</shadedPattern>
+                                                  <excludes>
+                                                      <exclude>com.fasterxml.jackson.annotate.*</exclude>
+                                                  </excludes>
+                                              </relocation>
+                                          </relocations>
+                                      </configuration>
+                                  </execution>
+                              </executions>
+                          </plugin>
+                      </plugins>
+                  </build>
+              </project>
+              """
+          )
+        );
+    }
+
+    @Test
+    void assemblyDependencySetFollowsTheSwap() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML("2.12.x")),
+          mavenProject("my-plugin",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-plugin</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-plugin</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-databind</artifactId>
+                            <version>2.12.7.2</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            ),
+            //language=xml
+            xml(
+              """
+                <assembly>
+                    <id>plugin</id>
+                    <formats>
+                        <format>zip</format>
+                    </formats>
+                    <dependencySets>
+                        <dependencySet>
+                            <outputDirectory>/</outputDirectory>
+                            <useTransitiveFiltering>true</useTransitiveFiltering>
+                            <includes>
+                                <include>org.codehaus.jackson</include>
+                            </includes>
+                        </dependencySet>
+                        <dependencySet>
+                            <outputDirectory>/lib</outputDirectory>
+                            <includes>
+                                <include>org.codehaus.jackson:jackson-mapper-asl</include>
+                            </includes>
+                        </dependencySet>
+                    </dependencySets>
+                </assembly>
+                """,
+              """
+                <assembly>
+                    <id>plugin</id>
+                    <formats>
+                        <format>zip</format>
+                    </formats>
+                    <dependencySets>
+                        <dependencySet>
+                            <outputDirectory>/</outputDirectory>
+                            <useTransitiveFiltering>true</useTransitiveFiltering>
+                            <includes>
+                                <include>com.fasterxml.jackson.core</include>
+                            </includes>
+                        </dependencySet>
+                        <dependencySet>
+                            <outputDirectory>/lib</outputDirectory>
+                            <includes>
+                                <include>com.fasterxml.jackson.core:jackson-databind</include>
+                                <include>com.fasterxml.jackson.core:jackson-core</include>
+                                <include>com.fasterxml.jackson.core:jackson-annotations</include>
+                            </includes>
+                        </dependencySet>
+                    </dependencySets>
+                </assembly>
+                """,
+              spec -> spec.path("src/main/assemblies/plugin.xml")
+            )
+          )
+        );
+    }
+
+    @Test
+    void packagingLeftAloneWhereJackson1OnlyArrivesTransitively() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML("2.12.x")),
+          mavenProject("my-job",
+            //language=java
+            srcMainJava(java(
+              """
+                class NoJackson1 {
+                }
+                """
+            )),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-job</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.apache.avro</groupId>
+                            <artifactId>avro</artifactId>
+                            <version>1.7.7</version>
+                        </dependency>
+                    </dependencies>
+                    <build>
+                        <plugins>
+                            <plugin>
+                                <groupId>org.apache.maven.plugins</groupId>
+                                <artifactId>maven-shade-plugin</artifactId>
+                                <version>3.2.4</version>
+                                <configuration>
+                                    <artifactSet>
+                                        <includes>
+                                            <include>org.apache.avro:avro</include>
+                                            <include>org.codehaus.jackson:*</include>
+                                        </includes>
+                                    </artifactSet>
+                                    <relocations>
+                                        <relocation>
+                                            <pattern>org.codehaus.jackson</pattern>
+                                            <shadedPattern>com.mycompany.shaded.jackson</shadedPattern>
+                                        </relocation>
+                                    </relocations>
+                                </configuration>
+                            </plugin>
+                        </plugins>
+                    </build>
+                </project>
+                """
+            ),
+            //language=xml
+            xml(
+              """
+                <assembly>
+                    <id>dist</id>
+                    <dependencySets>
+                        <dependencySet>
+                            <includes>
+                                <include>org.codehaus.jackson:jackson-core-asl</include>
+                            </includes>
+                        </dependencySet>
+                    </dependencySets>
+                </assembly>
+                """,
+              spec -> spec.path("src/main/assembly/dist.xml")
+            )
+          )
+        );
+    }
+
+    @Test
+    void wildcardAndCompanionPatterns() {
+        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson:*", true))
+          .containsExactly("com.fasterxml.jackson.core:*");
+        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson:jackson-jaxrs:jar", true))
+          .containsExactly("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:jar",
+            "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base:jar",
+            "com.fasterxml.jackson.module:jackson-module-jaxb-annotations:jar");
+        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson:jackson-mapper-asl", false))
+          .containsExactly("com.fasterxml.jackson.core:jackson-databind");
+        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson:jackson-xc", false))
+          .containsExactly("com.fasterxml.jackson.module:jackson-module-jaxb-annotations");
+        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson.foo:bar", true)).isNull();
+        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Package("org/codehaus/jackson/**"))
+          .isEqualTo("com/fasterxml/jackson/**");
+        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Package("org.codehausjackson")).isNull();
     }
 }
