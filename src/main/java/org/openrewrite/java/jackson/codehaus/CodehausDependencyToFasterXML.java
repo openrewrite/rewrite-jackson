@@ -731,15 +731,46 @@ public class CodehausDependencyToFasterXML extends Recipe {
         }
 
         /**
+         * Jackson 1 subpackages whose Jackson 2 counterpart has another name, as the type migration moves them. A
+         * subpackage not listed here, and a class or wildcard in the root package, moves to
+         * {@code com.fasterxml.jackson.core}, where Jackson 2 keeps the streaming API.
+         */
+        private static final String[][] PACKAGES = {
+                {"map", "databind"},
+                {"node", "databind.node"},
+                {"schema", "databind.jsonschema"},
+                {"annotate", "annotation"},
+                {"jaxrs", "jaxrs.json"},
+                {"xc", "module.jaxb"},
+                {"smile", "dataformat.smile"},
+                {"mrbean", "module.mrbean"}
+        };
+
+        /**
          * The Jackson 2 package or class pattern for one of the {@code org.codehaus.jackson} package, in dotted or
-         * slashed form, or null for any other.
+         * slashed form, or null for any other. The package itself, alone or with a wildcard that reaches into its
+         * subpackages, becomes {@code com.fasterxml.jackson}; a subpackage becomes its Jackson 2 counterpart.
          */
         static @Nullable String jackson2Package(String pattern) {
-            for (String[] form : new String[][]{{"org.codehaus.jackson", "com.fasterxml.jackson", "."},
-                    {"org/codehaus/jackson", "com/fasterxml/jackson", "/"}}) {
-                if (pattern.equals(form[0]) || pattern.startsWith(form[0] + form[2])) {
-                    return form[1] + pattern.substring(form[0].length());
+            for (String sep : new String[]{".", "/"}) {
+                String codehaus = "org.codehaus.jackson".replace(".", sep);
+                String fasterxml = "com.fasterxml.jackson".replace(".", sep);
+                if (pattern.equals(codehaus) || pattern.equals(codehaus + sep + "**")) {
+                    return fasterxml + pattern.substring(codehaus.length());
                 }
+                if (!pattern.startsWith(codehaus + sep)) {
+                    continue;
+                }
+                String rest = pattern.substring(codehaus.length() + 1);
+                int end = rest.indexOf(sep);
+                String first = end < 0 ? rest : rest.substring(0, end);
+                String tail = end < 0 ? "" : rest.substring(end);
+                for (String[] pkg : PACKAGES) {
+                    if (pkg[0].equals(first)) {
+                        return fasterxml + sep + pkg[1].replace(".", sep) + tail;
+                    }
+                }
+                return fasterxml + sep + "core" + sep + rest;
             }
             return null;
         }
