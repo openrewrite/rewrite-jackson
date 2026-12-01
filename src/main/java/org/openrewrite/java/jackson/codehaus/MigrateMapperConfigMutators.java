@@ -23,6 +23,7 @@ import org.openrewrite.Recipe;
 import org.openrewrite.SourceFile;
 import org.openrewrite.Tree;
 import org.openrewrite.TreeVisitor;
+import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.search.SemanticallyEqual;
@@ -152,7 +153,6 @@ public class MigrateMapperConfigMutators extends Recipe {
         for (Mutator mutator : MUTATORS) {
             uses.add(new UsesMethod<>(mutator.matcher));
         }
-        //noinspection unchecked
         return Preconditions.check(Preconditions.or(uses.toArray(new TreeVisitor[0])), new JavaIsoVisitor<ExecutionContext>() {
 
             @Override
@@ -281,10 +281,8 @@ public class MigrateMapperConfigMutators extends Recipe {
                 if (mutations == 0) {
                     return block;
                 }
-                return block.withStatements(block.getStatements().stream()
-                        .map(s -> replacements.containsKey(s) ? replacements.get(s) : s)
-                        .filter(Objects::nonNull)
-                        .collect(java.util.stream.Collectors.toList()));
+                return block.withStatements(ListUtils.map(block.getStatements(),
+                        s -> replacements.containsKey(s) ? replacements.get(s) : s));
             }
 
             /**
