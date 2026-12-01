@@ -50,6 +50,7 @@ preconditions:
 recipeList:
   - org.openrewrite.java.jackson.codehaus.JsonIncludeAnnotation
   - org.openrewrite.java.jackson.codehaus.ReplaceSerializationConfigAnnotationIntrospector
+  - org.openrewrite.java.jackson.codehaus.MigrateMapperConfigMutators
   - org.openrewrite.java.jackson.codehaus.MigrateSerializationInclusion
   - org.openrewrite.java.jackson.codehaus.RemoveDoublyAnnotatedCodehausAnnotations
   - org.openrewrite.java.jackson.codehaus.MigrateReadValueOfTreeAsJavaType

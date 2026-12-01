@@ -597,6 +597,68 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void configMutatorsBecomeJackson2MapperMethods() {
+        rewriteRun(
+          // the calls keep the method types of Jackson 1's ObjectMapper methods, which Jackson 2 overloads
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.DeserializationConfig;
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.SerializationConfig;
+
+              import java.io.OutputStream;
+              import java.text.SimpleDateFormat;
+
+              class Test {
+                  void read(String json) throws Exception {
+                      SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ");
+                      ObjectMapper objectMapper = new ObjectMapper();
+                      objectMapper.getSerializationConfig().setDateFormat(simpleDateFormat);
+                      objectMapper.getDeserializationConfig().disable(DeserializationConfig.Feature.FAIL_ON_UNKNOWN_PROPERTIES);
+                  }
+
+                  void write(OutputStream out, Object value) throws Exception {
+                      ObjectMapper mapper = new ObjectMapper();
+                      SerializationConfig serializationConfig = mapper.getSerializationConfig();
+                      serializationConfig.enable(SerializationConfig.Feature.WRITE_DATES_AS_TIMESTAMPS);
+                      serializationConfig.set(SerializationConfig.Feature.AUTO_DETECT_GETTERS, false);
+                      mapper.setSerializationConfig(serializationConfig);
+                      mapper.writeValue(out, value);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.MapperFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              import java.io.OutputStream;
+              import java.text.SimpleDateFormat;
+
+              class Test {
+                  void read(String json) throws Exception {
+                      SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ");
+                      ObjectMapper objectMapper = new ObjectMapper();
+                      objectMapper.setDateFormat(simpleDateFormat);
+                      objectMapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                  }
+
+                  void write(OutputStream out, Object value) throws Exception {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.enable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                      mapper.configure(MapperFeature.AUTO_DETECT_GETTERS, false);
+                      mapper.writeValue(out, value);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void configWithAnnotationIntrospectorSetOnMapper() {
         rewriteRun(
           // the renamed methods keep the parameter and return types of Jackson 1's setDeserializationConfig and withAnnotationIntrospector
