@@ -25,7 +25,11 @@ import org.openrewrite.java.JavaParser;
 import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.search.UsesMethod;
+import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.Space;
+
+import static java.util.Collections.singletonList;
 
 /**
  * Jackson 1's {@code ObjectMapper.readValue(JsonNode, JavaType)} has no counterpart of that shape in Jackson 2 before
@@ -70,18 +74,27 @@ public class MigrateReadValueOfTreeAsJavaType extends Recipe {
                         // from where the result goes, which only a context-sensitive template sees
                         JavaParser.Builder<?, ?> parser = JavaParser.fromJavaVersion()
                                 .classpathFromResources(ctx, "jackson-core-asl", "jackson-mapper-asl");
+                        Expression node = m.getArguments().get(0);
+                        Expression valueType = m.getArguments().get(1);
+                        J.MethodInvocation read;
                         if (m.getSelect() == null) {
-                            return JavaTemplate.builder("reader(#{any(" + type + ")}).readValue(#{any(org.codehaus.jackson.JsonNode)})")
+                            read = JavaTemplate.builder("reader(#{any(" + type + ")}).readValue(#{any(org.codehaus.jackson.JsonNode)})")
                                     .contextSensitive()
                                     .javaParser(parser)
                                     .build()
-                                    .apply(getCursor(), m.getCoordinates().replace(), m.getArguments().get(1), m.getArguments().get(0));
+                                    .apply(getCursor(), m.getCoordinates().replace(), valueType, node);
+                        } else {
+                            read = JavaTemplate.builder("#{any(org.codehaus.jackson.map.ObjectMapper)}.reader(#{any(" + type + ")}).readValue(#{any(org.codehaus.jackson.JsonNode)})")
+                                    .contextSensitive()
+                                    .javaParser(parser)
+                                    .build()
+                                    .apply(getCursor(), m.getCoordinates().replace(), m.getSelect(), valueType, node);
                         }
-                        return JavaTemplate.builder("#{any(org.codehaus.jackson.map.ObjectMapper)}.reader(#{any(" + type + ")}).readValue(#{any(org.codehaus.jackson.JsonNode)})")
-                                .contextSensitive()
-                                .javaParser(parser)
-                                .build()
-                                .apply(getCursor(), m.getCoordinates().replace(), m.getSelect(), m.getArguments().get(1), m.getArguments().get(0));
+                        // The template reformats the arguments, such as the body of an anonymous TypeReference
+                        J.MethodInvocation reader = (J.MethodInvocation) read.getSelect();
+                        return read
+                                .withSelect(reader.withArguments(singletonList(valueType.withPrefix(Space.EMPTY))))
+                                .withArguments(singletonList(node.withPrefix(Space.EMPTY)));
                     }
                 });
     }

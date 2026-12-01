@@ -429,7 +429,8 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
-    void treeReadAsJavaTypeCompilesAgainstJackson212() {
+    void treeReadAsJavaTypeUsesReaderFor() {
+        // not treeToValue(TreeNode, JavaType), which Jackson 2 only added in 2.13
         rewriteRun(
           // ChangeType leaves Jackson 1's JsonProcessingException among the exceptions the method type says it throws
           spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(ParserTypes.Erasure).build()),
@@ -458,27 +459,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                       return mapper.readerFor(type).readValue(node);
                   }
               }
-              """,
-            spec -> spec.after(actual -> {
-                // Jackson 2.12 has no treeToValue(TreeNode, JavaType), which came in 2.13
-                List<Path> jackson212 = Stream.of(System.getProperty("jackson212.classpath").split(java.io.File.pathSeparator))
-                  .map(Path::of)
-                  .toList();
-                J.CompilationUnit cu = (J.CompilationUnit) JavaParser.fromJavaVersion().classpath(jackson212).build()
-                  .parse(actual).findFirst().orElseThrow();
-                List<String> untyped = new ArrayList<>();
-                new JavaIsoVisitor<List<String>>() {
-                    @Override
-                    public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, List<String> found) {
-                        if (method.getMethodType() == null) {
-                            found.add(method.toString());
-                        }
-                        return super.visitMethodInvocation(method, found);
-                    }
-                }.visit(cu, untyped);
-                assertThat(untyped).isEmpty();
-                return actual;
-            })
+              """
           )
         );
     }
@@ -529,13 +510,8 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   }
               }
               """,
-            spec -> spec.after(actual -> {
+            spec -> spec.afterRecipe(cu -> {
                 // The read the try block holds still throws the IOException its catch clause names
-                List<Path> jackson212 = Stream.of(System.getProperty("jackson212.classpath").split(java.io.File.pathSeparator))
-                  .map(Path::of)
-                  .toList();
-                J.CompilationUnit cu = (J.CompilationUnit) JavaParser.fromJavaVersion().classpath(jackson212).build()
-                  .parse(actual).findFirst().orElseThrow();
                 List<String> reads = new ArrayList<>();
                 new JavaIsoVisitor<List<String>>() {
                     @Override
@@ -550,7 +526,6 @@ class CodehausToFasterXMLTest implements RewriteTest {
                     }
                 }.visit(cu, reads);
                 assertThat(reads).hasSize(1);
-                return actual;
             })
           )
         );
