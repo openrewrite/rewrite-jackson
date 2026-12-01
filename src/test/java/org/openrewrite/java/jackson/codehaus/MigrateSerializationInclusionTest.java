@@ -34,9 +34,8 @@ class MigrateSerializationInclusionTest implements RewriteTest {
             "jackson-core-asl", "jackson-mapper-asl"));
     }
 
-    @DocumentExample
     @Test
-    void discardedWithSerializationInclusionBecomesMapperSetting() {
+    void discardedWithSerializationInclusionIsRemoved() {
         rewriteRun(
           //language=java
           java(
@@ -45,9 +44,42 @@ class MigrateSerializationInclusionTest implements RewriteTest {
               import org.codehaus.jackson.map.annotate.JsonSerialize;
 
               class Sink {
-                  void configure(ObjectMapper mapper) {
+                  void configure(ObjectMapper mapper) throws Exception {
                       mapper.getSerializationConfig()
                         .withSerializationInclusion(JsonSerialize.Inclusion.NON_NULL);
+                      mapper.writeValueAsString("x");
+                  }
+              }
+              """,
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              class Sink {
+                  void configure(ObjectMapper mapper) throws Exception {
+                      mapper.writeValueAsString("x");
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void discardedWithSerializationInclusionOnACallIsMarked() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+
+              class Sink {
+                  ObjectMapper mapper() {
+                      return new ObjectMapper();
+                  }
+
+                  void configure() {
+                      mapper().getSerializationConfig().withSerializationInclusion(JsonSerialize.Inclusion.NON_NULL);
                   }
               }
               """,
@@ -56,8 +88,12 @@ class MigrateSerializationInclusionTest implements RewriteTest {
               import org.codehaus.jackson.map.annotate.JsonSerialize;
 
               class Sink {
-                  void configure(ObjectMapper mapper) {
-                      mapper.setSerializationInclusion(JsonSerialize.Inclusion.NON_NULL);
+                  ObjectMapper mapper() {
+                      return new ObjectMapper();
+                  }
+
+                  void configure() {
+                      /*~~(Jackson 2's SerializationConfig has no withSerializationInclusion: call ObjectMapper.setSerializationInclusion(JsonInclude.Include) on the mapper, or ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value))~~>*/mapper().getSerializationConfig().withSerializationInclusion(JsonSerialize.Inclusion.NON_NULL);
                   }
               }
               """
@@ -98,6 +134,7 @@ class MigrateSerializationInclusionTest implements RewriteTest {
         );
     }
 
+    @DocumentExample
     @Test
     void configSetBackOnTheSameMapperBecomesMapperSetting() {
         rewriteRun(

@@ -35,8 +35,10 @@ import org.openrewrite.marker.SearchResult;
  * Jackson 2's {@code SerializationConfig} has neither {@code withSerializationInclusion(Inclusion)} nor
  * {@code setSerializationInclusion(Inclusion)}, so once the types move, a Jackson 1 call to either no longer compiles.
  * Where the call configures a mapper's own serialization config, it becomes
- * {@code mapper.setSerializationInclusion(inclusion)}, which Jackson 1 and Jackson 2 both have. Runs before the types
- * move to Jackson 2, while the calls still resolve to the Jackson 1 types.
+ * {@code mapper.setSerializationInclusion(inclusion)}, which Jackson 1 and Jackson 2 both have. A
+ * {@code withSerializationInclusion} statement whose result is discarded did nothing in Jackson 1, since it returns a
+ * new config, so it is removed rather than turned into a setting that would change what the mapper writes. Runs before
+ * the types move to Jackson 2, while the calls still resolve to the Jackson 1 types.
  */
 public class MigrateSerializationInclusion extends Recipe {
 
@@ -53,11 +55,12 @@ public class MigrateSerializationInclusion extends Recipe {
 
     @Getter
     final String description = "Jackson 2's `SerializationConfig` has no `withSerializationInclusion` or " +
-                               "`setSerializationInclusion`. Rewrites `mapper.getSerializationConfig().withSerializationInclusion(x);` " +
-                               "and `mapper.getSerializationConfig().setSerializationInclusion(x);` as statements, and " +
+                               "`setSerializationInclusion`. Rewrites `mapper.getSerializationConfig().setSerializationInclusion(x);` " +
+                               "as a statement, and " +
                                "`mapper.setSerializationConfig(mapper.getSerializationConfig().withSerializationInclusion(x))`, " +
-                               "to `mapper.setSerializationInclusion(x)`. A `withSerializationInclusion` statement returned a new " +
-                               "config that was thrown away, so it did nothing; the rewrite applies the inclusion it asked for. " +
+                               "to `mapper.setSerializationInclusion(x)`. Removes a `withSerializationInclusion(x);` statement " +
+                               "whose result is discarded: it returned a new config that was thrown away, so it did nothing, " +
+                               "and the mapper keeps behaving as before. " +
                                "Marks every other call, where `ObjectMapper.setSerializationInclusion` or " +
                                "`ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value)` takes its place.";
 
@@ -69,12 +72,19 @@ public class MigrateSerializationInclusion extends Recipe {
                         new UsesMethod<>(SET_INCLUSION)),
                 new JavaIsoVisitor<ExecutionContext>() {
                     @Override
-                    public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
+                    public J.@Nullable MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                         J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
                         Expression mapper = null;
                         Expression inclusion = null;
                         boolean statement = getCursor().getParentTreeCursor().getValue() instanceof J.Block;
-                        if ((WITH_INCLUSION.matches(m) || SET_INCLUSION.matches(m)) && statement) {
+                        if (WITH_INCLUSION.matches(m) && statement) {
+                            if (hasNoSideEffects(m.getSelect()) && hasNoSideEffects(m.getArguments().get(0))) {
+                                // Its result was discarded, so in Jackson 1 it did nothing
+                                maybeRemoveImport("org.codehaus.jackson.map.annotate.JsonSerialize");
+                                maybeRemoveImport("org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion");
+                                return null;
+                            }
+                        } else if (SET_INCLUSION.matches(m) && statement) {
                             mapper = mapperOf(m.getSelect());
                             inclusion = m.getArguments().get(0);
                         } else if (SET_CONFIG.matches(m) && m.getSelect() != null &&
@@ -115,6 +125,23 @@ public class MigrateSerializationInclusion extends Recipe {
                         Expression configOf = mapperOf(with.getSelect());
                         return setConfig.getSelect() != null && configOf != null &&
                                SemanticallyEqual.areEqual(configOf, setConfig.getSelect());
+                    }
+
+                    /**
+                     * Whether evaluating the expression has no effect beyond giving its value, so that removing it
+                     * changes nothing.
+                     */
+                    private boolean hasNoSideEffects(@Nullable Expression expression) {
+                        if (expression == null || expression instanceof J.Identifier || expression instanceof J.Literal) {
+                            return true;
+                        }
+                        if (expression instanceof J.FieldAccess) {
+                            return hasNoSideEffects(((J.FieldAccess) expression).getTarget());
+                        }
+                        if (expression instanceof J.MethodInvocation && GET_CONFIG.matches((J.MethodInvocation) expression)) {
+                            return hasNoSideEffects(((J.MethodInvocation) expression).getSelect());
+                        }
+                        return false;
                     }
 
                     private @Nullable Expression mapperOf(@Nullable Expression config) {

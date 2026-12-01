@@ -1347,7 +1347,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
-    void discardedWithSerializationInclusionBecomesJackson2MapperSetting() {
+    void discardedWithSerializationInclusionIsRemoved() {
         rewriteRun(
           //language=java
           java(
@@ -1369,7 +1369,6 @@ class CodehausToFasterXMLTest implements RewriteTest {
               }
               """,
             """
-              import com.fasterxml.jackson.annotation.JsonInclude;
               import com.fasterxml.jackson.databind.AnnotationIntrospector;
               import com.fasterxml.jackson.databind.ObjectMapper;
               import com.fasterxml.jackson.module.jaxb.JaxbAnnotationIntrospector;
@@ -1380,7 +1379,6 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   static {
                       AnnotationIntrospector introspector = new JaxbAnnotationIntrospector();
                       mapper.setAnnotationIntrospector(introspector);
-                      mapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
                   }
               }
               """
