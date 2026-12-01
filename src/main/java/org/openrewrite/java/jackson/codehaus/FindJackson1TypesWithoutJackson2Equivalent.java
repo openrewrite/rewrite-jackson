@@ -50,6 +50,9 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<S
                                "instance created of a class from a dependency that is still built on Jackson 1, which " +
                                "Jackson 2 can't use.";
 
+    /**
+     * Fully qualified names of the classes the sources declare, such as {@code com.example.Outer$Inner}.
+     */
     @Override
     public Set<String> getInitialValue(ExecutionContext ctx) {
         return new HashSet<>();
