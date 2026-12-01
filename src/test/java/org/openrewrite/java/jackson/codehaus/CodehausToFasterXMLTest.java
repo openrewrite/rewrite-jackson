@@ -659,6 +659,55 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void mixInsOnMapperConfigBecomeJackson2MapperMixIns() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              class JsonMetadataParser {
+                  private final ObjectMapper objectMapper = new ObjectMapper();
+
+                  JsonMetadataParser() {
+                      objectMapper.getDeserializationConfig().addMixInAnnotations(MetadataType.class, MetadataTypeMixin.class);
+                      objectMapper.getDeserializationConfig().addMixInAnnotations(ListMetadataType.class, ListMetadataTypeMixin.class);
+                  }
+
+                  static class MetadataType {}
+
+                  static class MetadataTypeMixin {}
+
+                  static class ListMetadataType {}
+
+                  static class ListMetadataTypeMixin {}
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class JsonMetadataParser {
+                  private final ObjectMapper objectMapper = new ObjectMapper();
+
+                  JsonMetadataParser() {
+                      objectMapper.addMixIn(MetadataType.class, MetadataTypeMixin.class);
+                      objectMapper.addMixIn(ListMetadataType.class, ListMetadataTypeMixin.class);
+                  }
+
+                  static class MetadataType {}
+
+                  static class MetadataTypeMixin {}
+
+                  static class ListMetadataType {}
+
+                  static class ListMetadataTypeMixin {}
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void configWithAnnotationIntrospectorSetOnMapper() {
         rewriteRun(
           // the renamed methods keep the parameter and return types of Jackson 1's setDeserializationConfig and withAnnotationIntrospector

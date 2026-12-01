@@ -316,6 +316,133 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
     }
 
     @Test
+    void mixInsOnMapperConfigBecomeMapperMixIns() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.AnnotationIntrospector;
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              import java.util.HashMap;
+              import java.util.Map;
+
+              class JsonMetadataParser {
+                  private final ObjectMapper objectMapper = new ObjectMapper();
+
+                  JsonMetadataParser(AnnotationIntrospector introspector) {
+                      objectMapper.getDeserializationConfig().addMixInAnnotations(MetadataType.class, MetadataTypeMixin.class);
+                      objectMapper.getDeserializationConfig().addMixInAnnotations(ListMetadataType.class, ListMetadataTypeMixin.class);
+                      Map<Class<?>, Class<?>> mixIns = new HashMap<>();
+                      objectMapper.getSerializationConfig().setMixInAnnotations(mixIns);
+                      objectMapper.getSerializationConfig().setAnnotationIntrospector(introspector);
+                  }
+
+                  static class MetadataType {}
+                  static class MetadataTypeMixin {}
+                  static class ListMetadataType {}
+                  static class ListMetadataTypeMixin {}
+              }
+              """,
+            """
+              import org.codehaus.jackson.map.AnnotationIntrospector;
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              import java.util.HashMap;
+              import java.util.Map;
+
+              class JsonMetadataParser {
+                  private final ObjectMapper objectMapper = new ObjectMapper();
+
+                  JsonMetadataParser(AnnotationIntrospector introspector) {
+                      objectMapper.addMixIn(MetadataType.class, MetadataTypeMixin.class);
+                      objectMapper.addMixIn(ListMetadataType.class, ListMetadataTypeMixin.class);
+                      Map<Class<?>, Class<?>> mixIns = new HashMap<>();
+                      objectMapper.setMixIns(mixIns);
+                      objectMapper.setAnnotationIntrospector(introspector);
+                  }
+
+                  static class MetadataType {}
+                  static class MetadataTypeMixin {}
+                  static class ListMetadataType {}
+                  static class ListMetadataTypeMixin {}
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void localConfigWithMixIn() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.DeserializationConfig;
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              class Sink {
+                  void configure(ObjectMapper m) {
+                      DeserializationConfig dc = m.getDeserializationConfig();
+                      dc.addMixInAnnotations(String.class, Object.class);
+                      dc.disable(DeserializationConfig.Feature.FAIL_ON_UNKNOWN_PROPERTIES);
+                      m.setDeserializationConfig(dc);
+                  }
+              }
+              """,
+            """
+              import org.codehaus.jackson.map.DeserializationConfig;
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              class Sink {
+                  void configure(ObjectMapper m) {
+                      m.addMixIn(String.class, Object.class);
+                      m.disable(DeserializationConfig.Feature.FAIL_ON_UNKNOWN_PROPERTIES);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void otherMapperConfigMutatorsAreMarked() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.AnnotationIntrospector;
+              import org.codehaus.jackson.map.DeserializationConfig;
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              class Sink {
+                  void configure(ObjectMapper mapper, DeserializationConfig config, AnnotationIntrospector introspector) {
+                      mapper.getSerializationConfig().insertAnnotationIntrospector(introspector);
+                      mapper.getDeserializationConfig().appendAnnotationIntrospector(introspector);
+                      mapper.getSerializationConfig().setSerializationView(String.class);
+                      config.addMixInAnnotations(String.class, Object.class);
+                  }
+              }
+              """,
+            """
+              import org.codehaus.jackson.map.AnnotationIntrospector;
+              import org.codehaus.jackson.map.DeserializationConfig;
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              class Sink {
+                  void configure(ObjectMapper mapper, DeserializationConfig config, AnnotationIntrospector introspector) {
+                      /*~~(Jackson 2's SerializationConfig is immutable and has no insertAnnotationIntrospector: call ObjectMapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(introspector, mapper.getSerializationConfig().getAnnotationIntrospector())) on the mapper, or setAnnotationIntrospectors to keep the configs apart)~~>*/mapper.getSerializationConfig().insertAnnotationIntrospector(introspector);
+                      /*~~(Jackson 2's DeserializationConfig is immutable and has no appendAnnotationIntrospector: call ObjectMapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(mapper.getSerializationConfig().getAnnotationIntrospector(), introspector)) on the mapper, or setAnnotationIntrospectors to keep the configs apart)~~>*/mapper.getDeserializationConfig().appendAnnotationIntrospector(introspector);
+                      /*~~(Jackson 2's SerializationConfig is immutable and has no setSerializationView: call ObjectMapper.setConfig(mapper.getSerializationConfig().withView(view)) on the mapper, or write with mapper.writerWithView(view))~~>*/mapper.getSerializationConfig().setSerializationView(String.class);
+                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addMixInAnnotations: call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper)~~>*/config.addMixInAnnotations(String.class, Object.class);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void mapperMethodsAndImmutableCopiesAreLeftAlone() {
         rewriteRun(
           //language=java
