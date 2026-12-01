@@ -2906,33 +2906,33 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
 
     @Test
     void wildcardAndCompanionPatterns() {
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson:*", true))
+        assertThat(ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson:*", true))
           .containsExactly("com.fasterxml.jackson.core:*");
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson:jackson-jaxrs:jar", true))
+        assertThat(ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson:jackson-jaxrs:jar", true))
           .containsExactly("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:jar",
             "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base:jar",
             "com.fasterxml.jackson.module:jackson-module-jaxb-annotations:jar");
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson:jackson-mapper-asl", false))
+        assertThat(ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson:jackson-mapper-asl", false))
           .containsExactly("com.fasterxml.jackson.core:jackson-databind");
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson:jackson-xc", false))
+        assertThat(ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson:jackson-xc", false))
           .containsExactly("com.fasterxml.jackson.module:jackson-module-jaxb-annotations");
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson.foo:bar", true)).isNull();
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Package("org/codehaus/jackson/**"))
+        assertThat(ChangeJackson1PackagingReferences.jackson2Patterns("org.codehaus.jackson.foo:bar", true)).isNull();
+        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org/codehaus/jackson/**"))
           .isEqualTo("com/fasterxml/jackson/**");
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Package("org.codehausjackson")).isNull();
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson"))
+        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehausjackson")).isNull();
+        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson"))
           .isEqualTo("com.fasterxml.jackson");
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.annotate.*"))
+        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.annotate.*"))
           .isEqualTo("com.fasterxml.jackson.annotation.*");
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.map"))
+        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.map"))
           .isEqualTo("com.fasterxml.jackson.databind");
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Package("org/codehaus/jackson/map/ext/**"))
+        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org/codehaus/jackson/map/ext/**"))
           .isEqualTo("com/fasterxml/jackson/databind/ext/**");
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.xc.JaxbAnnotationIntrospector"))
+        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.xc.JaxbAnnotationIntrospector"))
           .isEqualTo("com.fasterxml.jackson.module.jaxb.JaxbAnnotationIntrospector");
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.JsonParser"))
+        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.JsonParser"))
           .isEqualTo("com.fasterxml.jackson.core.JsonParser");
-        assertThat(CodehausDependencyToFasterXML.ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.*"))
+        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.*"))
           .isEqualTo("com.fasterxml.jackson.core.*");
     }
 
