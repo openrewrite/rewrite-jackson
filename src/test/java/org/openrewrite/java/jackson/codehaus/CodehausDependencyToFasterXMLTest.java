@@ -477,6 +477,184 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void jackson2Below26IsUpgradedTo267() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER)),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-annotations</artifactId>
+                            <version>2.4.0</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.apache.avro</groupId>
+                            <artifactId>avro</artifactId>
+                            <version>1.7.7</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-annotations</artifactId>
+                            <version>2.6.7</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-databind</artifactId>
+                            <version>2.6.7</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.apache.avro</groupId>
+                            <artifactId>avro</artifactId>
+                            <version>1.7.7</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
+
+    @Test
+    void jackson2VersionPropertyBelow26IsUpgradedTo267() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER)),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <properties>
+                        <jackson.version>2.4.0</jackson.version>
+                    </properties>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-core</artifactId>
+                            <version>${jackson.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <properties>
+                        <jackson.version>2.6.7</jackson.version>
+                    </properties>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-core</artifactId>
+                            <version>${jackson.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-databind</artifactId>
+                            <version>${jackson.version}</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
+
+    @Test
+    void gradleJackson2Below26IsUpgradedTo267() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML("2.x")).beforeRecipe(withToolingApi()),
+          //language=groovy
+          buildGradle(
+            """
+              plugins {
+                  id 'java-library'
+              }
+              repositories {
+                  mavenCentral()
+              }
+              dependencies {
+                  implementation 'com.fasterxml.jackson.core:jackson-databind:2.4.0'
+                  implementation 'org.codehaus.jackson:jackson-smile:1.9.13'
+              }
+              """,
+            """
+              plugins {
+                  id 'java-library'
+              }
+              repositories {
+                  mavenCentral()
+              }
+              dependencies {
+                  implementation 'com.fasterxml.jackson.core:jackson-databind:2.6.7'
+                  implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-smile:2.6.7'
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void jackson2Below26IsKeptWithoutJackson1() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <dependencies>
+                      <dependency>
+                          <groupId>com.fasterxml.jackson.core</groupId>
+                          <artifactId>jackson-databind</artifactId>
+                          <version>2.4.0</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """
+          )
+        );
+    }
+
+    @Test
     void declaredJackson2VersionIsKept() {
         rewriteRun(
           spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
@@ -661,7 +839,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     <artifactId>my-app</artifactId>
                     <version>1</version>
                     <properties>
-                        <jackson.version>2.5.4</jackson.version>
+                        <jackson.version>2.9.10</jackson.version>
                         <jackson1.version>1.9.13</jackson1.version>
                     </properties>
                     <dependencyManagement>
@@ -707,7 +885,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     <artifactId>my-app</artifactId>
                     <version>1</version>
                     <properties>
-                        <jackson.version>2.5.4</jackson.version>
+                        <jackson.version>2.9.10</jackson.version>
                         <jackson1.version>1.9.13</jackson1.version>
                     </properties>
                     <dependencyManagement>
@@ -978,7 +1156,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     mavenCentral()
                 }
                 dependencies {
-                    implementation 'com.fasterxml.jackson.core:jackson-databind:2.5.4'
+                    implementation 'com.fasterxml.jackson.core:jackson-databind:2.9.10'
                     implementation 'org.codehaus.jackson:jackson-mapper-asl:1.9.13'
                 }
                 """,
@@ -990,7 +1168,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     mavenCentral()
                 }
                 dependencies {
-                    implementation 'com.fasterxml.jackson.core:jackson-databind:2.5.4'
+                    implementation 'com.fasterxml.jackson.core:jackson-databind:2.9.10'
                 }
                 """
             )
@@ -1904,7 +2082,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                   <artifactId>my-app</artifactId>
                   <version>1</version>
                   <properties>
-                      <com.fasterxml.jackson.version>2.5.3</com.fasterxml.jackson.version>
+                      <com.fasterxml.jackson.version>2.9.10</com.fasterxml.jackson.version>
                   </properties>
                   <dependencies>
                       <dependency>
@@ -1932,7 +2110,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                   <artifactId>my-app</artifactId>
                   <version>1</version>
                   <properties>
-                      <com.fasterxml.jackson.version>2.5.3</com.fasterxml.jackson.version>
+                      <com.fasterxml.jackson.version>2.9.10</com.fasterxml.jackson.version>
                   </properties>
                   <dependencies>
                       <dependency>
@@ -1943,12 +2121,12 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                       <dependency>
                           <groupId>com.fasterxml.jackson.core</groupId>
                           <artifactId>jackson-core</artifactId>
-                          <version>2.5.3</version>
+                          <version>2.9.10</version>
                       </dependency>
                       <dependency>
                           <groupId>com.fasterxml.jackson.core</groupId>
                           <artifactId>jackson-databind</artifactId>
-                          <version>2.5.3</version>
+                          <version>2.9.10</version>
                       </dependency>
                   </dependencies>
               </project>
