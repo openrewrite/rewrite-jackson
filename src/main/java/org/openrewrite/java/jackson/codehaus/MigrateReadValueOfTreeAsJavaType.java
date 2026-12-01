@@ -76,20 +76,23 @@ public class MigrateReadValueOfTreeAsJavaType extends Recipe {
                                 .classpathFromResources(ctx, "jackson-core-asl", "jackson-mapper-asl");
                         Expression node = m.getArguments().get(0);
                         Expression valueType = m.getArguments().get(1);
-                        J.MethodInvocation read;
                         if (m.getSelect() == null) {
-                            read = JavaTemplate.builder("reader(#{any(" + type + ")}).readValue(#{any(org.codehaus.jackson.JsonNode)})")
+                            J.MethodInvocation read = JavaTemplate.builder("reader(#{any(" + type + ")}).readValue(#{any(org.codehaus.jackson.JsonNode)})")
                                     .contextSensitive()
                                     .javaParser(parser)
                                     .build()
                                     .apply(getCursor(), m.getCoordinates().replace(), valueType, node);
-                        } else {
-                            read = JavaTemplate.builder("#{any(org.codehaus.jackson.map.ObjectMapper)}.reader(#{any(" + type + ")}).readValue(#{any(org.codehaus.jackson.JsonNode)})")
-                                    .contextSensitive()
-                                    .javaParser(parser)
-                                    .build()
-                                    .apply(getCursor(), m.getCoordinates().replace(), m.getSelect(), valueType, node);
+                            // The template reformats the arguments, such as the body of an anonymous TypeReference
+                            J.MethodInvocation reader = (J.MethodInvocation) read.getSelect();
+                            return read
+                                    .withSelect(reader.withArguments(singletonList(valueType.withPrefix(Space.EMPTY))))
+                                    .withArguments(singletonList(node.withPrefix(Space.EMPTY)));
                         }
+                        J.MethodInvocation read = JavaTemplate.builder("#{any(org.codehaus.jackson.map.ObjectMapper)}.reader(#{any(" + type + ")}).readValue(#{any(org.codehaus.jackson.JsonNode)})")
+                                .contextSensitive()
+                                .javaParser(parser)
+                                .build()
+                                .apply(getCursor(), m.getCoordinates().replace(), m.getSelect(), valueType, node);
                         // The template reformats the arguments, such as the body of an anonymous TypeReference
                         J.MethodInvocation reader = (J.MethodInvocation) read.getSelect();
                         return read
