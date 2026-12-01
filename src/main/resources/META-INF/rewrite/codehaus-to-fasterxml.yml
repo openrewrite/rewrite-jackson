@@ -1632,7 +1632,7 @@ description: >-
   moved that support to the `jackson-datatype-joda` module. Where the Jackson 1 Joda serializers are added to a
   `SimpleModule` registered on a mapper, registers `JodaModule` on that mapper instead. Moves each other Jackson 1 Joda
   serializer and deserializer, such as the one named in `@JsonSerialize(using = JodaSerializers.DateTimeSerializer.class)`,
-  to its counterpart in `jackson-datatype-joda`, and adds that module where they are used.
+  to its counterpart in `jackson-datatype-joda`, which `CodehausDependencyToFasterXML` adds where they are used.
   `FindJackson1TypesWithoutJackson2Equivalent` marks the other references to `JodaSerializers` and `JodaDeserializers`,
   where registering `JodaModule` takes their place.
 tags:
@@ -1666,4 +1666,3 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaDeserializers$PeriodDeserializer
       newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.deser.PeriodDeserializer
-  - org.openrewrite.java.jackson.codehaus.AddJacksonDatatypeJodaDependency

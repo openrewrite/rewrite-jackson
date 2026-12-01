@@ -76,7 +76,8 @@ public class CodehausDependencyToFasterXML extends Recipe {
                          "Jackson 2 counterparts. Where a module uses Jackson 1 types that reach it transitively, or " +
                          "from an artifact other than the one that declares them, adds the Jackson 2 artifact that " +
                          "holds their counterparts, in the scope the types are used in and at the version of the " +
-                         "Jackson 2 artifacts the build already has, if any. Upgrades Jackson 2 artifacts below 2.6 to " +
+                         "Jackson 2 artifacts the build already has, if any, such as `jackson-datatype-joda` where the " +
+                         "Jackson 1 Joda serializers are used. Upgrades Jackson 2 artifacts below 2.6 to " +
                          "2.6.7, the oldest release with the API the migrated code uses. Carries the swap into the `maven-shade-plugin` " +
                          "and `maven-assembly-plugin` configuration of the modules it changes.";
 
@@ -140,7 +141,10 @@ public class CodehausDependencyToFasterXML extends Recipe {
             {"com.fasterxml.jackson.dataformat", "jackson-dataformat-smile",
                     "org.codehaus.jackson.smile..*"},
             {"com.fasterxml.jackson.module", "jackson-module-mrbean",
-                    "org.codehaus.jackson.mrbean..*"}
+                    "org.codehaus.jackson.mrbean..*"},
+            {"com.fasterxml.jackson.datatype", "jackson-datatype-joda",
+                    "org.codehaus.jackson.map.ext.JodaSerializers$*",
+                    "org.codehaus.jackson.map.ext.JodaDeserializers$*"}
     };
 
     @Override
