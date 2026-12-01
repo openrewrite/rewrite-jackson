@@ -512,8 +512,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
               """,
             spec -> spec.afterRecipe(cu -> {
                 // The read the try block holds still throws the IOException its catch clause names
-                List<String> reads = new ArrayList<>();
-                new JavaIsoVisitor<List<String>>() {
+                List<String> reads = new JavaIsoVisitor<List<String>>() {
                     @Override
                     public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, List<String> found) {
                         if ("readValue".equals(method.getSimpleName())) {
@@ -524,7 +523,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                         }
                         return super.visitMethodInvocation(method, found);
                     }
-                }.visit(cu, reads);
+                }.reduce(cu, new ArrayList<>());
                 assertThat(reads).hasSize(1);
             })
           )

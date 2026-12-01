@@ -162,8 +162,7 @@ public class MigrateJodaModuleRegistration extends Recipe {
                     }
 
                     private void removeImportsOf(Statement statement) {
-                        Set<JavaType.FullyQualified> types = new HashSet<>();
-                        new JavaIsoVisitor<Set<JavaType.FullyQualified>>() {
+                        Set<JavaType.FullyQualified> types = new JavaIsoVisitor<Set<JavaType.FullyQualified>>() {
                             @Override
                             public @Nullable J visit(@Nullable Tree tree, Set<JavaType.FullyQualified> found) {
                                 if (tree instanceof TypedTree) {
@@ -174,7 +173,7 @@ public class MigrateJodaModuleRegistration extends Recipe {
                                 }
                                 return super.visit(tree, found);
                             }
-                        }.visit(statement, types);
+                        }.reduce(statement, new HashSet<>());
                         for (JavaType.FullyQualified type : types) {
                             maybeRemoveImport(type);
                         }
