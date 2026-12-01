@@ -73,9 +73,9 @@ public class MigrateCustomSerializerFactory extends Recipe {
                     J.Block migrated = migrate(b, i, ctx);
                     if (migrated != null) {
                         b = migrated;
+                        maybeRemoveImport(CUSTOM_SERIALIZER_FACTORY);
                         maybeAddImport(SIMPLE_MODULE);
                         maybeAddImport("org.codehaus.jackson.Version");
-                        maybeRemoveImport(CUSTOM_SERIALIZER_FACTORY);
                     }
                 }
                 return b;
