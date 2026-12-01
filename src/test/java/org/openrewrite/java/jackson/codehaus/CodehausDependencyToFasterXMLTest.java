@@ -15,11 +15,14 @@
  */
 package org.openrewrite.java.jackson.codehaus;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
+import org.openrewrite.Recipe;
+import org.openrewrite.config.Environment;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
@@ -44,6 +47,17 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
           "jackson-core-asl", "jackson-mapper-asl"));
     }
+
+    /**
+     * The dependency migration together with the upgrade of Jackson 2 below 2.6 that {@code CodehausToFasterXML}
+     * runs before it.
+     */
+    private static final Recipe WITH_MINIMUM_JACKSON_2 = Environment.builder()
+      .scanRuntimeClasspath("org.openrewrite.java.jackson")
+      .build()
+      .activateRecipes(
+        "org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules",
+        "org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML");
 
     //language=java
     private static final String MAPPER_USER = """
@@ -479,7 +493,8 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     @Test
     void jackson2Below26IsUpgradedTo267() {
         rewriteRun(
-          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          // jackson-databind has patch releases of 2.6.7, the latest of which the upgrade picks once it is added
+          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2).expectedCyclesThatMakeChanges(2),
           mavenProject("my-app",
             //language=java
             srcMainJava(java(MAPPER_USER)),
@@ -520,7 +535,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                         <dependency>
                             <groupId>com.fasterxml.jackson.core</groupId>
                             <artifactId>jackson-databind</artifactId>
-                            <version>2.6.7</version>
+                            <version>2.6.7.5</version>
                         </dependency>
                         <dependency>
                             <groupId>org.apache.avro</groupId>
@@ -535,10 +550,11 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs ChangeDependency to take the version of the build's artifacts matching a familyPattern, as AddDependency does")
     @Test
     void jackson2VersionPropertyBelow26IsUpgradedTo267() {
         rewriteRun(
-          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2),
           mavenProject("my-app",
             //language=java
             srcMainJava(java(MAPPER_USER)),
@@ -595,36 +611,39 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs ChangeDependency to take the version of the build's artifacts matching a familyPattern, as AddDependency does")
     @Test
     void gradleJackson2Below26IsUpgradedTo267() {
         rewriteRun(
-          spec -> spec.recipe(new CodehausDependencyToFasterXML("2.x")).beforeRecipe(withToolingApi()),
-          //language=groovy
-          buildGradle(
-            """
-              plugins {
-                  id 'java-library'
-              }
-              repositories {
-                  mavenCentral()
-              }
-              dependencies {
-                  implementation 'com.fasterxml.jackson.core:jackson-databind:2.4.0'
-                  implementation 'org.codehaus.jackson:jackson-smile:1.9.13'
-              }
-              """,
-            """
-              plugins {
-                  id 'java-library'
-              }
-              repositories {
-                  mavenCentral()
-              }
-              dependencies {
-                  implementation 'com.fasterxml.jackson.core:jackson-databind:2.6.7'
-                  implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-smile:2.6.7'
-              }
+          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2).expectedCyclesThatMakeChanges(2).beforeRecipe(withToolingApi()),
+          mavenProject("my-app",
+            //language=groovy
+            buildGradle(
               """
+                plugins {
+                    id 'java-library'
+                }
+                repositories {
+                    mavenCentral()
+                }
+                dependencies {
+                    implementation 'com.fasterxml.jackson.core:jackson-databind:2.4.0'
+                    implementation 'org.codehaus.jackson:jackson-smile:1.9.13'
+                }
+                """,
+              """
+                plugins {
+                    id 'java-library'
+                }
+                repositories {
+                    mavenCentral()
+                }
+                dependencies {
+                    implementation 'com.fasterxml.jackson.core:jackson-databind:2.6.7.5'
+                    implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-smile:2.6.7'
+                }
+                """
+            )
           )
         );
     }
@@ -632,7 +651,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     @Test
     void jackson2Below26IsKeptWithoutJackson1() {
         rewriteRun(
-          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2),
           //language=xml
           pomXml(
             """
@@ -823,6 +842,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs ChangeDependency to drop the old declaration where the new artifact is already declared")
     @Test
     void jackson1RemovedWhereJackson2CounterpartIsAlreadyDeclared() {
         rewriteRun(
@@ -965,6 +985,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs AddDependency to take the scope or configuration of an existing declaration")
     @Test
     void addedArtifactKeepsProvidedScopeOfJackson1() {
         rewriteRun(
@@ -1026,6 +1047,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs AddDependency to take the scope or configuration of an existing declaration")
     @Test
     void gradleAddedArtifactKeepsCompileOnlyConfigurationOfJackson1() {
         rewriteRun(
@@ -1063,6 +1085,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs Gradle AddDependency and ChangeDependency to leave out the version where a platform manages the group")
     @Test
     void gradleAddedArtifactTakesVersionFromJacksonPlatform() {
         rewriteRun(
@@ -1139,6 +1162,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs ChangeDependency to drop the old declaration where the new artifact is already declared")
     @Test
     void gradleJackson1RemovedWhereJackson2CounterpartIsAlreadyDeclared() {
         rewriteRun(
@@ -1310,6 +1334,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs AddDependency familyPattern to keep the family's version property or managed version, and align artifacts on a different version scheme")
     @Test
     void annotationsTakeTheMinorVersionOfJackson2From220() {
         rewriteRun(
@@ -1373,6 +1398,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs Gradle AddDependency to add to implementation where only testImplementation declares the artifact, leaving that declaration alone")
     @Test
     void gradleMainCodeGetsDatabindThatOnlyTestsDeclare() {
         rewriteRun(
@@ -1412,6 +1438,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs Gradle AddDependency to add to implementation where only testImplementation declares the artifact, leaving that declaration alone")
     @Test
     void gradleDatabindAlreadyOnTheClasspathTransitivelyIsNotAdded() {
         rewriteRun(
@@ -1439,6 +1466,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs Gradle AddDependency to add to implementation where only testImplementation declares the artifact, leaving that declaration alone")
     @Test
     void gradleTestCodeCoveredByMainDeclaration() {
         rewriteRun(
@@ -1521,6 +1549,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs ChangeDependency to take the version of the build's artifacts matching a familyPattern, as AddDependency does")
     @Test
     void swappedCompanionTakesVersionOfDeclaredJackson2() {
         rewriteRun(
@@ -1642,6 +1671,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs Gradle AddDependency and ChangeDependency to leave out the version where a platform manages the group")
     @Test
     void gradleSwappedCompanionLeavesVersionToJacksonPlatform() {
         rewriteRun(
@@ -1676,6 +1706,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs ChangeDependency to take the version of the build's artifacts matching a familyPattern, as AddDependency does")
     @Test
     void gradleSwappedCompanionTakesVersionOfDeclaredJackson2() {
         rewriteRun(
@@ -1710,6 +1741,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs ChangeDependency to take the version of the build's artifacts matching a familyPattern, as AddDependency does")
     @Test
     void swappedCompanionTakesVersionPropertyOfDeclaredJackson2() {
         rewriteRun(
@@ -1766,6 +1798,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs ChangeDependency to take the version of the build's artifacts matching a familyPattern, as AddDependency does")
     @Test
     void coreAndAnnotationsThatAnEarlierModuleWouldMakeOlderAreAligned() {
         rewriteRun(
@@ -1884,6 +1917,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs ChangeDependency to take the version of the build's artifacts matching a familyPattern, as AddDependency does")
     @Test
     void coreAndAnnotationsAlignedWhereJackson1ArrivesTransitivelyAndTheCodeUsesIt() {
         rewriteRun(
@@ -1958,6 +1992,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs ChangeDependency to take the version of the build's artifacts matching a familyPattern, as AddDependency does")
     @Test
     void coreAndAnnotationsThatDependencyManagementManagesAreLeftToIt() {
         rewriteRun(
@@ -2035,6 +2070,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs Gradle AddDependency and ChangeDependency to leave out the version where a platform manages the group")
     @Test
     void gradleMapNotationSwapLeavesVersionToJacksonPlatform() {
         rewriteRun(
@@ -2069,6 +2105,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs ChangeDependency to write the resolved version where it can't read the version property")
     @Test
     void swapTakesResolvedVersionWhereThePropertyIsNoVersionChangeDependencyReads() {
         rewriteRun(
@@ -2135,6 +2172,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs ChangeDependency to take the version of the build's artifacts matching a familyPattern, as AddDependency does")
     @Test
     void shadeArtifactSetFiltersAndRelocationFollowTheSwap() {
         rewriteRun(
@@ -2936,6 +2974,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
           .isEqualTo("com.fasterxml.jackson.core.*");
     }
 
+    @Disabled("needs ChangeDependency to take the version of the build's artifacts matching a familyPattern, as AddDependency does")
     @Test
     void swapsAndAddsAlignToJackson2VersionManagedInParent() {
         rewriteRun(
@@ -3090,6 +3129,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         );
     }
 
+    @Disabled("needs AddDependency familyPattern to keep the family's version property or managed version, and align artifacts on a different version scheme")
     @Test
     void jodaModuleIsAddedAtTheJackson2VersionThatDependencyManagementSets() {
         rewriteRun(

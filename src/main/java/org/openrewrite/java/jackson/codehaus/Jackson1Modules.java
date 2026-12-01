@@ -74,15 +74,6 @@ class Jackson1Modules {
      */
     final Map<Path, Set<String>> companionGroups = new HashMap<>();
 
-    /**
-     * Whether to find out which modules keep Jackson 1, which takes resolving the POMs that declare it again.
-     */
-    private final boolean packaging;
-
-    Jackson1Modules(boolean packaging) {
-        this.packaging = packaging;
-    }
-
     TreeVisitor<?, ExecutionContext> scanner() {
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
@@ -115,7 +106,7 @@ class Jackson1Modules {
                             }
                         }
                         companionGroups.put(directory, groups);
-                        if (packaging && declares && !keepingJackson1.contains(directory) && packages(maven) &&
+                        if (declares && !keepingJackson1.contains(directory) && packages(maven) &&
                             keepsJackson1WithoutItsDeclarations(maven, ctx)) {
                             keepingJackson1.add(directory);
                         }
@@ -132,10 +123,6 @@ class Jackson1Modules {
                 return tree;
             }
         };
-    }
-
-    boolean usedJackson1(Xml.Document pom) {
-        return usedJackson1In(directoryOf(pom.getSourcePath()));
     }
 
     /**

@@ -18,11 +18,13 @@ package org.openrewrite.java.jackson.codehaus;
 import lombok.EqualsAndHashCode;
 import lombok.Value;
 import org.jspecify.annotations.Nullable;
-import org.openrewrite.*;
+import org.openrewrite.Option;
+import org.openrewrite.Recipe;
+import org.openrewrite.java.dependencies.AddDependency;
+import org.openrewrite.java.dependencies.ChangeDependency;
 
-import java.util.*;
-
-import static java.util.Collections.emptyList;
+import java.util.ArrayList;
+import java.util.List;
 
 @Value
 @EqualsAndHashCode(callSuper = false)
@@ -41,25 +43,12 @@ public class CodehausDependencyToFasterXML extends Recipe {
                          "`jackson-xc`, `jackson-smile` and `jackson-mrbean` companion modules, with their FasterXML " +
                          "Jackson 2 counterparts. Where a module uses Jackson 1 types that reach it transitively, or " +
                          "from an artifact other than the one that declares them, adds the Jackson 2 artifact that " +
-                         "holds their counterparts, in the scope the types are used in and at the version of the " +
-                         "Jackson 2 artifacts the build already has, if any, such as `jackson-datatype-joda` where the " +
-                         "Jackson 1 Joda serializers are used. Upgrades Jackson 2 artifacts below 2.6 to " +
-                         "2.6.7, the oldest release with the API the migrated code uses. Carries the swap into the `maven-shade-plugin` " +
-                         "and `maven-assembly-plugin` configuration of the modules it changes.";
+                         "holds their counterparts, such as `jackson-datatype-joda` where the Jackson 1 Joda " +
+                         "serializers are used, at the version of the Jackson 2 artifacts the build already has, if any. " +
+                         "Carries the swap into the `maven-shade-plugin` and `maven-assembly-plugin` configuration of " +
+                         "the modules it changes.";
 
     static final String CODEHAUS = "org.codehaus.jackson";
-
-    /**
-     * The oldest Jackson 2 the migrated code compiles against: it calls {@code ObjectMapper.readerFor}, which Jackson 2
-     * has from 2.6.
-     */
-    static final String MINIMUM_JACKSON_2 = "2.6";
-
-    /**
-     * The Jackson 2 version a build below {@link #MINIMUM_JACKSON_2} is upgraded to: the last 2.6 release, which every
-     * Jackson 2 artifact the migration adds or swaps to has.
-     */
-    static final String MINIMUM_JACKSON_2_RELEASE = "2.6.7";
 
     /**
      * Each Jackson 1 artifact and the Jackson 2 artifact that replaces it.
@@ -76,8 +65,10 @@ public class CodehausDependencyToFasterXML extends Recipe {
     };
 
     /**
-     * Each Jackson 2 artifact, and the types whose use calls for it: the Jackson 1 types whose counterparts it holds,
-     * since the dependency is decided on the sources as they were before the types moved, and the Jackson 2 types.
+     * Each Jackson 2 artifact, and the Jackson 1 types whose counterparts it holds. {@link AddDependency} checks
+     * {@code onlyIfUsing} on the sources as they were before the types moved, so it names the Jackson 1 types.
+     * {@code jackson-databind} comes first: it brings {@code jackson-core} and {@code jackson-annotations}, which
+     * are then added only where nothing brings them.
      */
     private static final String[][] USAGES = {
             {"com.fasterxml.jackson.core", "jackson-databind",
@@ -86,8 +77,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
                     "org.codehaus.jackson.schema..*",
                     "org.codehaus.jackson.JsonNode",
                     "org.codehaus.jackson.type.JavaType",
-                    "org.codehaus.jackson.util.TokenBuffer",
-                    "com.fasterxml.jackson.databind..*"},
+                    "org.codehaus.jackson.util.TokenBuffer"},
             {"com.fasterxml.jackson.core", "jackson-core",
                     "org.codehaus.jackson.*",
                     "org.codehaus.jackson.format..*",
@@ -95,11 +85,9 @@ public class CodehausDependencyToFasterXML extends Recipe {
                     "org.codehaus.jackson.io..*",
                     "org.codehaus.jackson.sym..*",
                     "org.codehaus.jackson.util..*",
-                    "org.codehaus.jackson.type.TypeReference",
-                    "com.fasterxml.jackson.core..*"},
+                    "org.codehaus.jackson.type.TypeReference"},
             {"com.fasterxml.jackson.core", "jackson-annotations",
-                    "org.codehaus.jackson.annotate..*",
-                    "com.fasterxml.jackson.annotation..*"},
+                    "org.codehaus.jackson.annotate..*"},
             {"com.fasterxml.jackson.jaxrs", "jackson-jaxrs-json-provider",
                     "org.codehaus.jackson.jaxrs..*"},
             {"com.fasterxml.jackson.module", "jackson-module-jaxb-annotations",
@@ -115,28 +103,28 @@ public class CodehausDependencyToFasterXML extends Recipe {
 
     @Override
     public List<Recipe> getRecipeList() {
-        List<Recipe> recipes = new ArrayList<>();
-        recipes.add(new UpgradeJackson2ToMinimumVersion());
-        recipes.add(new RemoveJackson1WhereJackson2Declared());
         String newVersion = version == null ? "2.x" : version;
+        List<Recipe> recipes = new ArrayList<>();
         for (String[] artifact : ARTIFACTS) {
-            recipes.add(new ChangeJackson1Dependency(artifact[0], artifact[1], artifact[2], newVersion));
+            recipes.add(new ChangeDependency(CODEHAUS, artifact[0], artifact[1], artifact[2], newVersion,
+                    null, null, null));
         }
         recipes.add(new ChangeJackson1PackagingReferences());
-        // jackson-databind brings jackson-core and jackson-annotations, so a module that needs it needs neither added.
-        // They are added before it: once a POM of a multi-module build is given jackson-databind in the test scope,
-        // AddDependency no longer adds jackson-annotations to its compile scope.
-        List<String> databind = Arrays.asList(USAGES[0]).subList(2, USAGES[0].length);
-        List<String[]> usages = new ArrayList<>(Arrays.asList(USAGES).subList(1, USAGES.length));
-        usages.add(2, USAGES[0]);
-        for (String[] usage : usages) {
-            boolean broughtByDatabind = "jackson-core".equals(usage[1]) || "jackson-annotations".equals(usage[1]);
+        for (String[] usage : USAGES) {
             for (int i = 2; i < usage.length; i++) {
-                recipes.add(new AddJackson2Dependency(usage[0], usage[1], newVersion, usage[i],
-                        broughtByDatabind ? databind : emptyList()));
+                recipes.add(new AddDependency(usage[0], usage[1], newVersion, null, usage[i],
+                        null, familyPattern(usage[1]), null, null, null, null, null, null, true));
             }
         }
-        recipes.add(new AlignJacksonCoreAndAnnotationsWithDatabind());
         return recipes;
+    }
+
+    /**
+     * Aligns an added artifact with the Jackson 2 artifacts the build already has. From 2.20 on, {@code
+     * jackson-annotations} drops the patch number (2.21 beside 2.21.0), so the version of the others doesn't
+     * resolve for it, and it takes the newest 2.x of its own.
+     */
+    private static @Nullable String familyPattern(String artifactId) {
+        return "jackson-annotations".equals(artifactId) ? null : "com.fasterxml.jackson*";
     }
 }

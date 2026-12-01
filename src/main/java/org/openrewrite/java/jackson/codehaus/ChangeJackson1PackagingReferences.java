@@ -67,7 +67,7 @@ class ChangeJackson1PackagingReferences extends ScanningRecipe<Jackson1Modules> 
 
     @Override
     public Jackson1Modules getInitialValue(ExecutionContext ctx) {
-        return new Jackson1Modules(true);
+        return new Jackson1Modules();
     }
 
     @Override

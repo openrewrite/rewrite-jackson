@@ -28,6 +28,7 @@ recipeList:
   - org.openrewrite.java.jackson.codehaus.MigrateJodaSerializers
   - org.openrewrite.java.jackson.CodehausClassesToFasterXML
   - org.openrewrite.java.jackson.CodehausModulesToFasterXML
+  - org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules
   - org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML:
       version: 2.x
   - org.openrewrite.java.jackson.codehaus.FindJackson1TypesWithoutJackson2Equivalent
@@ -1666,3 +1667,23 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaDeserializers$PeriodDeserializer
       newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.deser.PeriodDeserializer
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules
+displayName: Upgrade Jackson 2 below 2.6 in modules that use Jackson 1
+description: >-
+  Code that `CodehausToFasterXML` migrates calls Jackson 2 API that arrived in 2.6, such as `ObjectMapper#readerFor`.
+  In a module that depends on Jackson 1, upgrades the Jackson 2 artifacts it already has below 2.6 to the latest 2.6
+  release. Newer versions are left alone, and so are modules that don't depend on Jackson 1.
+tags:
+  - jackson-2
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.codehaus.jackson
+      artifactIdPattern: "*"
+recipeList:
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: com.fasterxml.jackson*
+      artifactId: "*"
+      newVersion: 2.6.x
