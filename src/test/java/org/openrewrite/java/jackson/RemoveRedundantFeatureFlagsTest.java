@@ -22,6 +22,7 @@ import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.properties.Assertions.properties;
 import static org.openrewrite.yaml.Assertions.yaml;
@@ -487,6 +488,18 @@ class RemoveRedundantFeatureFlagsTest implements RewriteTest {
     }
 
 
+
+    @Test
+    void instanceNameNamesTheFeature() {
+        assertThat(new RemoveRedundantFeatureFlags("MapperFeature.SORT_PROPERTIES_ALPHABETICALLY", true).getInstanceName())
+          .isEqualTo("Remove redundant Jackson 3 feature flag configurations for `MapperFeature.SORT_PROPERTIES_ALPHABETICALLY`");
+    }
+
+    @Test
+    void instanceNameWithoutOptions() {
+        assertThat(new RemoveRedundantFeatureFlags(null, null).getInstanceName())
+          .isEqualTo("Remove redundant Jackson 3 feature flag configurations");
+    }
 
     @Nested
     class MapperBuilder {

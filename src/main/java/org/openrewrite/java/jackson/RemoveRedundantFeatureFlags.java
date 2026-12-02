@@ -58,6 +58,11 @@ public class RemoveRedundantFeatureFlags extends Recipe {
 
     String displayName = "Remove redundant Jackson 3 feature flag configurations";
 
+    @Override
+    public String getInstanceNameSuffix() {
+        return featureName == null ? "" : String.format("for `%s`", featureName);
+    }
+
     String description = "Remove `ObjectMapper` feature flag configurations that set values to their new Jackson 3 defaults. " +
                 "For example, `disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)` and " +
                 "`configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)` are redundant since this is " +
