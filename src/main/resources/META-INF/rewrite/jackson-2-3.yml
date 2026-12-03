@@ -567,6 +567,9 @@ recipeList:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.JsonMappingException
       newFullyQualifiedTypeName: tools.jackson.databind.DatabindException
   - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.exc.MissingInjectableValueExcepion
+      newFullyQualifiedTypeName: tools.jackson.databind.exc.MissingInjectableValueException
+  - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.core.JsonFactory
       newFullyQualifiedTypeName: tools.jackson.core.json.JsonFactory
   - org.openrewrite.java.ChangeType:

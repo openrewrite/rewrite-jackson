@@ -457,4 +457,52 @@ class Jackson3TypeChangesTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void missingInjectableValueExceptionTypoFixed() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion()
+            .classpathFromResources(new InMemoryExecutionContext(), "jackson-core-2", "jackson-databind-2")
+            //language=java
+            .dependsOn(
+              """
+                package com.fasterxml.jackson.databind.exc;
+
+                public class MissingInjectableValueExcepion extends RuntimeException {
+                }
+                """
+            )),
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.exc.MissingInjectableValueExcepion;
+
+              class Test {
+                  boolean handle(Runnable r) {
+                      try {
+                          r.run();
+                          return true;
+                      } catch (MissingInjectableValueExcepion e) {
+                          return false;
+                      }
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.exc.MissingInjectableValueException;
+
+              class Test {
+                  boolean handle(Runnable r) {
+                      try {
+                          r.run();
+                          return true;
+                      } catch (MissingInjectableValueException e) {
+                          return false;
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
 }
