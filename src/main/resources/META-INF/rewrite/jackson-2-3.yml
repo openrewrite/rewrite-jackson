@@ -70,7 +70,7 @@ recipeList:
   - org.openrewrite.java.jackson.UseModernDateTimeSerialization
   - org.openrewrite.java.jackson.ReplaceStreamWriteCapability
   - org.openrewrite.java.jackson.AddJsonCreatorToPrivateConstructors
-  - org.openrewrite.java.jackson.UpgradeJackson_2_3_LombokBuilders
+  - org.openrewrite.java.jackson.KeepLombokBuildersDeserializable
   - org.openrewrite.java.AddCommentToMethodInvocations:
       methodPattern: "com.fasterxml.jackson.databind.ObjectMapper canSerialize(..)"
       comment: "TODO canSerialize was removed in Jackson 3 with no replacement (see https://github.com/FasterXML/jackson-databind/issues/1917). Attempt serialization/deserialization and catch exceptions instead."
@@ -1207,7 +1207,7 @@ recipeList:
 
 ---
 type: specs.openrewrite.org/v1beta/recipe
-name: org.openrewrite.java.jackson.UpgradeJackson_2_3_LombokBuilders
+name: org.openrewrite.java.jackson.KeepLombokBuildersDeserializable
 displayName: Keep Lombok `@Builder` classes deserializable with Jackson 3
 description: >-
   Add `@AllArgsConstructor` to Lombok `@Builder` classes in modules that use `com.fasterxml.jackson.core:jackson-databind`,
