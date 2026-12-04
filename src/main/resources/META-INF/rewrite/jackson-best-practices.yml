@@ -83,3 +83,20 @@ recipeList:
   - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
       existingFullyQualifiedConstantName: com.fasterxml.jackson.databind.PropertyNamingStrategy.LOWER_DOT_CASE
       fullyQualifiedConstantName: com.fasterxml.jackson.databind.PropertyNamingStrategies.LOWER_DOT_CASE
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.ReplaceMissingInjectableValueExcepion
+displayName: Replace deprecated `MissingInjectableValueExcepion` with `MissingInjectableValueException`
+description: >-
+  Jackson 3.1 fixed the misspelled `MissingInjectableValueExcepion` and deprecated it in favor of
+  `MissingInjectableValueException`, which extends it, so existing `catch` blocks keep matching.
+tags:
+  - jackson-3
+preconditions:
+  - org.openrewrite.java.search.FindTypes:
+      fullyQualifiedTypeName: tools.jackson.databind.exc.MissingInjectableValueExcepion
+recipeList:
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: tools.jackson.databind.exc.MissingInjectableValueExcepion
+      newFullyQualifiedTypeName: tools.jackson.databind.exc.MissingInjectableValueException
