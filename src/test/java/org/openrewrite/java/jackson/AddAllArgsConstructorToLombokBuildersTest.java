@@ -126,6 +126,24 @@ class AddAllArgsConstructorToLombokBuildersTest implements RewriteTest {
         }
 
         @Test
+        void lombokConstructorAfterModifier() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import lombok.AllArgsConstructor;
+                  import lombok.Builder;
+
+                  @Builder
+                  public @AllArgsConstructor class LoginRequest {
+                      private String email;
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
         void jacksonized() {
             rewriteRun(
               //language=java

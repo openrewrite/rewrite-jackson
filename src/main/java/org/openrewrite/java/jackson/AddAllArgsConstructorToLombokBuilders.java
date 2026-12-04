@@ -25,6 +25,7 @@ import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.search.UsesType;
+import org.openrewrite.java.service.AnnotationService;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.Statement;
 
@@ -63,7 +64,7 @@ public class AddAllArgsConstructorToLombokBuilders extends Recipe {
             public J.ClassDeclaration visitClassDeclaration(J.ClassDeclaration classDecl, ExecutionContext ctx) {
                 J.ClassDeclaration cd = super.visitClassDeclaration(classDecl, ctx);
                 if (cd.getKind() != J.ClassDeclaration.Kind.Type.Class ||
-                        !hasBuilderWithoutLombokConstructor(cd) ||
+                        !hasBuilderWithoutLombokConstructor() ||
                         declaresConstructor(cd)) {
                     return cd;
                 }
@@ -74,20 +75,13 @@ public class AddAllArgsConstructorToLombokBuilders extends Recipe {
                         .build()
                         .apply(updateCursor(cd), cd.getCoordinates().addAnnotation(Comparator.comparing(J.Annotation::getSimpleName)));
             }
-        });
-    }
 
-    private static boolean hasBuilderWithoutLombokConstructor(J.ClassDeclaration cd) {
-        boolean builder = false;
-        for (J.Annotation annotation : cd.getLeadingAnnotations()) {
-            for (AnnotationMatcher constructorSource : CONSTRUCTOR_SOURCES) {
-                if (constructorSource.matches(annotation)) {
-                    return false;
-                }
+            private boolean hasBuilderWithoutLombokConstructor() {
+                AnnotationService annotations = service(AnnotationService.class);
+                return annotations.matches(getCursor(), BUILDER_MATCHER) &&
+                        CONSTRUCTOR_SOURCES.stream().noneMatch(source -> annotations.matches(getCursor(), source));
             }
-            builder |= BUILDER_MATCHER.matches(annotation);
-        }
-        return builder;
+        });
     }
 
     private static boolean declaresConstructor(J.ClassDeclaration cd) {
