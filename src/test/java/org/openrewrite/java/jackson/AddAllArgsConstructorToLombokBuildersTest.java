@@ -29,7 +29,7 @@ class AddAllArgsConstructorToLombokBuildersTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new AddAllArgsConstructorToLombokBuilders())
-          .parser(JavaParser.fromJavaVersion().classpath("lombok"));
+          .parser(JavaParser.fromJavaVersion().classpath("lombok", "jackson-annotations"));
     }
 
     @DocumentExample
@@ -103,6 +103,38 @@ class AddAllArgsConstructorToLombokBuildersTest implements RewriteTest {
         );
     }
 
+    @Test
+    void nonPublicAllArgsConstructor() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import lombok.AccessLevel;
+              import lombok.AllArgsConstructor;
+              import lombok.Builder;
+
+              @AllArgsConstructor(access = AccessLevel.PACKAGE)
+              @Builder
+              public class LoginRequest {
+                  private String email;
+              }
+              """,
+            """
+              import com.fasterxml.jackson.annotation.JsonCreator;
+              import lombok.AccessLevel;
+              import lombok.AllArgsConstructor;
+              import lombok.Builder;
+
+              @AllArgsConstructor(access = AccessLevel.PACKAGE, onConstructor_ = @JsonCreator)
+              @Builder
+              public class LoginRequest {
+                  private String email;
+              }
+              """
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 
@@ -136,6 +168,49 @@ class AddAllArgsConstructorToLombokBuildersTest implements RewriteTest {
 
                   @Builder
                   public @AllArgsConstructor class LoginRequest {
+                      private String email;
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void onConstructorAlreadySet() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.annotation.JsonCreator;
+                  import lombok.AccessLevel;
+                  import lombok.AllArgsConstructor;
+                  import lombok.Builder;
+
+                  @AllArgsConstructor(access = AccessLevel.PACKAGE, onConstructor_ = @JsonCreator)
+                  @Builder
+                  public class LoginRequest {
+                      private String email;
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void nonPublicAllArgsConstructorNextToNoArgsConstructor() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import lombok.AccessLevel;
+                  import lombok.AllArgsConstructor;
+                  import lombok.Builder;
+                  import lombok.NoArgsConstructor;
+
+                  @AllArgsConstructor(access = AccessLevel.PACKAGE)
+                  @Builder
+                  @NoArgsConstructor
+                  public class LoginRequest {
                       private String email;
                   }
                   """

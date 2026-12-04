@@ -1212,8 +1212,8 @@ type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.java.jackson.KeepLombokBuildersDeserializable
 displayName: Keep Lombok `@Builder` classes deserializable with Jackson 3
 description: >-
-  Add `@AllArgsConstructor` to Lombok `@Builder` classes in modules that use `com.fasterxml.jackson.core:jackson-databind`,
-  so Jackson 3 can still deserialize them through the all-args constructor that Jackson 2 used.
+  Make the all-args constructor of Lombok `@Builder` classes visible to Jackson 3 in modules that use
+  `com.fasterxml.jackson.core:jackson-databind`, so they are still deserialized through the constructor that Jackson 2 used.
 tags:
   - jackson-3
 preconditions:
