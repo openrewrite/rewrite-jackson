@@ -24,12 +24,15 @@ import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.JavaType.FullyQualified;
 import org.openrewrite.properties.ChangePropertyValue;
 import org.openrewrite.properties.DeleteProperty;
 
+import java.util.List;
 import java.util.Set;
 
+import static java.util.Collections.emptyList;
 import static java.util.Collections.singleton;
 
 @Value
@@ -114,7 +117,7 @@ public class RemoveRedundantFeatureFlags extends Recipe {
                 new JavaVisitor<ExecutionContext>() {
                     @Override
                     public @Nullable J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
-                        if (shouldRemove(method)) {
+                        if (shouldRemove(method) && !isCalledOnParameter(method)) {
                             maybeRemoveFeatureImport(method.getArguments().get(0));
                             // If it's part of a chain (method call or new X(), possibly parenthesized),
                             // return the select; otherwise remove the statement
@@ -155,6 +158,41 @@ public class RemoveRedundantFeatureFlags extends Recipe {
                                     featureName.equals(getFeatureNameFromArg(mi.getArguments().get(0)));
                         }
                         return false;
+                    }
+
+                    /**
+                     * A mapper or builder received as a parameter may already be configured by the caller, such as a
+                     * framework with its own defaults, so setting a flag to the Jackson 3 default is not redundant there.
+                     */
+                    private boolean isCalledOnParameter(J.MethodInvocation mi) {
+                        Expression receiver = Expression.unwrap(mi.getSelect());
+                        while (receiver instanceof J.MethodInvocation && isFeatureToggle((J.MethodInvocation) receiver)) {
+                            receiver = Expression.unwrap(((J.MethodInvocation) receiver).getSelect());
+                        }
+                        if (!(receiver instanceof J.Identifier) || ((J.Identifier) receiver).getFieldType() == null) {
+                            return false;
+                        }
+                        JavaType.Variable variable = ((J.Identifier) receiver).getFieldType();
+                        return getCursor().getPathAsStream().anyMatch(tree -> declaresParameter(tree, variable));
+                    }
+
+                    private boolean isFeatureToggle(J.MethodInvocation mi) {
+                        return ENABLE_MATCHER.matches(mi) || BUILDER_ENABLE_MATCHER.matches(mi) ||
+                                DISABLE_MATCHER.matches(mi) || BUILDER_DISABLE_MATCHER.matches(mi) ||
+                                CONFIGURE_MATCHER.matches(mi) || BUILDER_CONFIGURE_MATCHER.matches(mi);
+                    }
+
+                    private boolean declaresParameter(Object tree, JavaType.Variable variable) {
+                        List<?> parameters = emptyList();
+                        if (tree instanceof J.MethodDeclaration) {
+                            parameters = ((J.MethodDeclaration) tree).getParameters();
+                        } else if (tree instanceof J.Lambda) {
+                            parameters = ((J.Lambda) tree).getParameters().getParameters();
+                        }
+                        return parameters.stream()
+                                .filter(J.VariableDeclarations.class::isInstance)
+                                .flatMap(parameter -> ((J.VariableDeclarations) parameter).getVariables().stream())
+                                .anyMatch(parameter -> variable.equals(parameter.getVariableType()));
                     }
 
                     private @Nullable String getFeatureNameFromArg(Expression arg) {
