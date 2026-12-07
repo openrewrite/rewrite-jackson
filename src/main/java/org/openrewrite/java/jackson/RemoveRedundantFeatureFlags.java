@@ -24,12 +24,15 @@ import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.JavaType.FullyQualified;
 import org.openrewrite.properties.ChangePropertyValue;
 import org.openrewrite.properties.DeleteProperty;
 
+import java.util.List;
 import java.util.Set;
 
+import static java.util.Collections.emptyList;
 import static java.util.Collections.singleton;
 
 @Value
@@ -44,6 +47,8 @@ public class RemoveRedundantFeatureFlags extends Recipe {
     private static final MethodMatcher BUILDER_ENABLE_MATCHER = new MethodMatcher(OBJECT_MAPPER_BUILDER_TYPE + " enable(..)");
     private static final MethodMatcher BUILDER_DISABLE_MATCHER = new MethodMatcher(OBJECT_MAPPER_BUILDER_TYPE + " disable(..)");
     private static final MethodMatcher BUILDER_CONFIGURE_MATCHER = new MethodMatcher(OBJECT_MAPPER_BUILDER_TYPE + " configure(..)");
+    private static final MethodMatcher COPY_MATCHER = new MethodMatcher(OBJECT_MAPPER_TYPE + " copy()", true);
+    private static final MethodMatcher REBUILD_MATCHER = new MethodMatcher("com.fasterxml.jackson..* rebuild()");
 
     @Option(displayName = "Feature name",
             description = "The fully qualified feature flag name that has a new default in Jackson 3. " +
@@ -66,7 +71,8 @@ public class RemoveRedundantFeatureFlags extends Recipe {
     String description = "Remove `ObjectMapper` feature flag configurations that set values to their new Jackson 3 defaults. " +
                 "For example, `disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)` and " +
                 "`configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)` are redundant since this is " +
-                "now disabled by default in Jackson 3.";
+                "now disabled by default in Jackson 3. Flags set on a mapper or builder received as a parameter are kept, " +
+                "since the caller may have configured it differently.";
 
     Set<String> tags = singleton( "jackson-3" );
 
@@ -114,7 +120,7 @@ public class RemoveRedundantFeatureFlags extends Recipe {
                 new JavaVisitor<ExecutionContext>() {
                     @Override
                     public @Nullable J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
-                        if (shouldRemove(method)) {
+                        if (shouldRemove(method) && !isCalledOnParameter(method)) {
                             maybeRemoveFeatureImport(method.getArguments().get(0));
                             // If it's part of a chain (method call or new X(), possibly parenthesized),
                             // return the select; otherwise remove the statement
@@ -155,6 +161,40 @@ public class RemoveRedundantFeatureFlags extends Recipe {
                                     featureName.equals(getFeatureNameFromArg(mi.getArguments().get(0)));
                         }
                         return false;
+                    }
+
+                    // A mapper or builder received as a parameter, or a copy of one, may already be configured by the caller,
+                    // such as a framework with its own defaults, so setting a flag to the Jackson 3 default is not redundant there.
+                    private boolean isCalledOnParameter(J.MethodInvocation mi) {
+                        Expression receiver = Expression.unwrap(mi.getSelect());
+                        while (receiver instanceof J.MethodInvocation && keepsConfiguration((J.MethodInvocation) receiver)) {
+                            receiver = Expression.unwrap(((J.MethodInvocation) receiver).getSelect());
+                        }
+                        if (!(receiver instanceof J.Identifier) || ((J.Identifier) receiver).getFieldType() == null) {
+                            return false;
+                        }
+                        JavaType.Variable variable = ((J.Identifier) receiver).getFieldType();
+                        return getCursor().getPathAsStream().anyMatch(tree -> declaresParameter(tree, variable));
+                    }
+
+                    private boolean keepsConfiguration(J.MethodInvocation mi) {
+                        return ENABLE_MATCHER.matches(mi) || BUILDER_ENABLE_MATCHER.matches(mi) ||
+                                DISABLE_MATCHER.matches(mi) || BUILDER_DISABLE_MATCHER.matches(mi) ||
+                                CONFIGURE_MATCHER.matches(mi) || BUILDER_CONFIGURE_MATCHER.matches(mi) ||
+                                COPY_MATCHER.matches(mi) || REBUILD_MATCHER.matches(mi);
+                    }
+
+                    private boolean declaresParameter(Object tree, JavaType.Variable variable) {
+                        List<?> parameters = emptyList();
+                        if (tree instanceof J.MethodDeclaration) {
+                            parameters = ((J.MethodDeclaration) tree).getParameters();
+                        } else if (tree instanceof J.Lambda) {
+                            parameters = ((J.Lambda) tree).getParameters().getParameters();
+                        }
+                        return parameters.stream()
+                                .filter(J.VariableDeclarations.class::isInstance)
+                                .flatMap(parameter -> ((J.VariableDeclarations) parameter).getVariables().stream())
+                                .anyMatch(parameter -> variable.equals(parameter.getVariableType()));
                     }
 
                     private @Nullable String getFeatureNameFromArg(Expression arg) {
