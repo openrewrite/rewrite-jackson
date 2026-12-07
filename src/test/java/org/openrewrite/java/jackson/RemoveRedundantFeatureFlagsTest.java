@@ -487,8 +487,6 @@ class RemoveRedundantFeatureFlagsTest implements RewriteTest {
         );
     }
 
-
-
     @Test
     void keepDisableOnMapperReceivedAsMethodParameter() {
         rewriteRun(
