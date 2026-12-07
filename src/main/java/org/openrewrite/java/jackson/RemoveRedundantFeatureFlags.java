@@ -71,7 +71,8 @@ public class RemoveRedundantFeatureFlags extends Recipe {
     String description = "Remove `ObjectMapper` feature flag configurations that set values to their new Jackson 3 defaults. " +
                 "For example, `disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)` and " +
                 "`configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)` are redundant since this is " +
-                "now disabled by default in Jackson 3.";
+                "now disabled by default in Jackson 3. Flags set on a mapper or builder received as a parameter are kept, " +
+                "since the caller may have configured it differently.";
 
     Set<String> tags = singleton( "jackson-3" );
 
