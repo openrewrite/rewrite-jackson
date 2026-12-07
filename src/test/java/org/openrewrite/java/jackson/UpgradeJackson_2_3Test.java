@@ -516,6 +516,7 @@ class UpgradeJackson_2_3Test implements RewriteTest {
                   ObjectMapper pretty(ObjectMapper mapper) {
                       return mapper.rebuild()
                               .enable(SerializationFeature.INDENT_OUTPUT)
+                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                               .configure(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY, true)
                               .build();
                   }

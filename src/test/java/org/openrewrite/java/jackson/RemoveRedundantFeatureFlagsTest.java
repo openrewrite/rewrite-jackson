@@ -551,7 +551,7 @@ class RemoveRedundantFeatureFlagsTest implements RewriteTest {
     }
 
     @Test
-    void removeFlagOnCopyOfMapperReceivedAsParameter() {
+    void keepFlagsOnCopyOfMapperReceivedAsParameter() {
         rewriteRun(
           //language=java
           java(
@@ -567,15 +567,56 @@ class RemoveRedundantFeatureFlagsTest implements RewriteTest {
                               .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
                   }
               }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepFlagOnRebuildOfMapperReceivedAsParameter() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  JsonMapper lenient(JsonMapper mapper) {
+                      return mapper.rebuild()
+                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                              .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void removeFlagOnCopyOfLocalMapper() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  ObjectMapper lenient() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      return mapper.copy()
+                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                  }
+              }
               """,
             """
               import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.databind.SerializationFeature;
 
               class Test {
-                  ObjectMapper pretty(ObjectMapper mapper) {
-                      return mapper.copy()
-                              .enable(SerializationFeature.INDENT_OUTPUT);
+                  ObjectMapper lenient() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      return mapper.copy();
                   }
               }
               """

@@ -47,6 +47,8 @@ public class RemoveRedundantFeatureFlags extends Recipe {
     private static final MethodMatcher BUILDER_ENABLE_MATCHER = new MethodMatcher(OBJECT_MAPPER_BUILDER_TYPE + " enable(..)");
     private static final MethodMatcher BUILDER_DISABLE_MATCHER = new MethodMatcher(OBJECT_MAPPER_BUILDER_TYPE + " disable(..)");
     private static final MethodMatcher BUILDER_CONFIGURE_MATCHER = new MethodMatcher(OBJECT_MAPPER_BUILDER_TYPE + " configure(..)");
+    private static final MethodMatcher COPY_MATCHER = new MethodMatcher(OBJECT_MAPPER_TYPE + " copy()", true);
+    private static final MethodMatcher REBUILD_MATCHER = new MethodMatcher("com.fasterxml.jackson..* rebuild()");
 
     @Option(displayName = "Feature name",
             description = "The fully qualified feature flag name that has a new default in Jackson 3. " +
@@ -160,13 +162,11 @@ public class RemoveRedundantFeatureFlags extends Recipe {
                         return false;
                     }
 
-                    /**
-                     * A mapper or builder received as a parameter may already be configured by the caller, such as a
-                     * framework with its own defaults, so setting a flag to the Jackson 3 default is not redundant there.
-                     */
+                    // A mapper or builder received as a parameter, or a copy of one, may already be configured by the caller,
+                    // such as a framework with its own defaults, so setting a flag to the Jackson 3 default is not redundant there.
                     private boolean isCalledOnParameter(J.MethodInvocation mi) {
                         Expression receiver = Expression.unwrap(mi.getSelect());
-                        while (receiver instanceof J.MethodInvocation && isFeatureToggle((J.MethodInvocation) receiver)) {
+                        while (receiver instanceof J.MethodInvocation && keepsConfiguration((J.MethodInvocation) receiver)) {
                             receiver = Expression.unwrap(((J.MethodInvocation) receiver).getSelect());
                         }
                         if (!(receiver instanceof J.Identifier) || ((J.Identifier) receiver).getFieldType() == null) {
@@ -176,10 +176,11 @@ public class RemoveRedundantFeatureFlags extends Recipe {
                         return getCursor().getPathAsStream().anyMatch(tree -> declaresParameter(tree, variable));
                     }
 
-                    private boolean isFeatureToggle(J.MethodInvocation mi) {
+                    private boolean keepsConfiguration(J.MethodInvocation mi) {
                         return ENABLE_MATCHER.matches(mi) || BUILDER_ENABLE_MATCHER.matches(mi) ||
                                 DISABLE_MATCHER.matches(mi) || BUILDER_DISABLE_MATCHER.matches(mi) ||
-                                CONFIGURE_MATCHER.matches(mi) || BUILDER_CONFIGURE_MATCHER.matches(mi);
+                                CONFIGURE_MATCHER.matches(mi) || BUILDER_CONFIGURE_MATCHER.matches(mi) ||
+                                COPY_MATCHER.matches(mi) || REBUILD_MATCHER.matches(mi);
                     }
 
                     private boolean declaresParameter(Object tree, JavaType.Variable variable) {
