@@ -70,6 +70,60 @@ class RemoveBuiltInModuleRegistrationsTest implements RewriteTest {
     }
 
     @Test
+    void registrationWhoseValueIsUsedLeavesItsReceiver() {
+        rewriteRun(
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper returned(ObjectMapper mapper) {
+                      return mapper.registerModule(new JavaTimeModule());
+                  }
+
+                  ObjectMapper initialized(ObjectMapper mapper) {
+                      ObjectMapper configured = mapper.registerModule(new JavaTimeModule());
+                      return configured;
+                  }
+
+                  java.util.function.UnaryOperator<ObjectMapper> lambda() {
+                      return m -> m.registerModule(new JavaTimeModule());
+                  }
+
+                  void reassigned(ObjectMapper mapper) {
+                      mapper = mapper.registerModule(new JavaTimeModule());
+                      System.out.println(mapper);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  ObjectMapper returned(ObjectMapper mapper) {
+                      return mapper;
+                  }
+
+                  ObjectMapper initialized(ObjectMapper mapper) {
+                      ObjectMapper configured = mapper;
+                      return configured;
+                  }
+
+                  java.util.function.UnaryOperator<ObjectMapper> lambda() {
+                      return m -> m;
+                  }
+
+                  void reassigned(ObjectMapper mapper) {
+                      System.out.println(mapper);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void removeJdk8ModuleRegistration() {
         rewriteRun(
           java(

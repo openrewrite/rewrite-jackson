@@ -29,6 +29,7 @@ import org.openrewrite.marker.Markers;
 import org.openrewrite.trait.Comments;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.reverse;
@@ -186,6 +187,8 @@ public class MigrateMapperSettersToBuilder extends Recipe {
         preconditions.add(new UsesType<>(OBJECT_MAPPER, false));
         preconditions.add(new UsesMethod<>(KOTLIN_EXTENSIONS_FQN + " " + JACKSON_OBJECT_MAPPER_NAME + "()", false));
         Set<UUID> reclaimableFinalDecls = new HashSet<>();
+        // whether an `ObjectMapper` variable can be rebuilt, which takes a walk of its whole file
+        Map<JavaType.@Nullable Variable, Boolean> knownMappers = new HashMap<>();
         return Preconditions.check(
                 Preconditions.or(preconditions.toArray(new TreeVisitor[0])),
                 new JavaVisitor<ExecutionContext>() {
@@ -307,18 +310,22 @@ public class MigrateMapperSettersToBuilder extends Recipe {
                             return mi;
                         }
 
-                        boolean hasBuilder = !OBJECT_MAPPER.equals(matchedMapper);
-                        if (hasBuilder && isTopLevelStatement(getCursor()) && isReassignableReceiver(select, getCursor())) {
-                            J rebuilt = rewriteAsRebuildAssignment(mi, select, matchedMapper, mapping, ctx);
+                        // the JsonMapper template prints the same `mapper.rebuild()`, which Jackson 3 declares on ObjectMapper
+                        String rebuildType = !OBJECT_MAPPER.equals(matchedMapper) ? matchedMapper :
+                                knownMappers.computeIfAbsent(select instanceof J.FieldAccess ?
+                                                ((J.FieldAccess) select).getName().getFieldType() : ((J.Identifier) select).getFieldType(),
+                                        v -> holdsJacksonMapper(select, getCursor())) ? JSON_MAPPER : null;
+                        if (rebuildType != null && isTopLevelStatement(getCursor()) && isReassignableReceiver(select, getCursor())) {
+                            J rebuilt = rewriteAsRebuildAssignment(mi, select, rebuildType, mapping, ctx);
                             if (rebuilt != null) {
                                 return rebuilt;
                             }
                         }
 
-                        if (hasBuilder && isTopLevelStatement(getCursor())) {
+                        if (rebuildType != null && isTopLevelStatement(getCursor())) {
                             UUID declToUnfinalize = reclaimableFinalLocalDeclarationId(select, getCursor());
                             if (declToUnfinalize != null) {
-                                J rebuilt = rewriteAsRebuildAssignment(mi, select, matchedMapper, mapping, ctx);
+                                J rebuilt = rewriteAsRebuildAssignment(mi, select, rebuildType, mapping, ctx);
                                 if (rebuilt != null) {
                                     reclaimableFinalDecls.add(declToUnfinalize);
                                     return rebuilt;
@@ -859,8 +866,87 @@ public class MigrateMapperSettersToBuilder extends Recipe {
         if (fieldType != null && fieldType.hasFlags(Flag.Final)) {
             return false;
         }
+        // reassignable like `this.mapper`, which is already rewritten
+        if (fieldType != null && fieldType.getOwner() instanceof JavaType.FullyQualified) {
+            return true;
+        }
         J.VariableDeclarations vd = findLocalDeclaration(ident, cursor);
-        return vd != null && !vd.hasModifier(J.Modifier.Type.Final);
+        if (vd == null || vd.hasModifier(J.Modifier.Type.Final)) {
+            return false;
+        }
+        // a local read in a lambda or anonymous class must stay effectively final
+        J.MethodDeclaration enclosingMethod = cursor.firstEnclosing(J.MethodDeclaration.class);
+        J.Block scope = enclosingMethod != null ? enclosingMethod.getBody() : cursor.firstEnclosing(J.Block.class);
+        return scope != null && !isReferencedInsideCapture(scope, ident);
+    }
+
+    // Jackson 3's `ObjectMapper.rebuild()` throws for a subclass that doesn't override it, so only a variable
+    // that this file alone assigns, and only with Jackson mappers or its own rebuilds, is rebuilt.
+    private static boolean holdsJacksonMapper(Expression select, Cursor cursor) {
+        J.Identifier name = select instanceof J.FieldAccess ? ((J.FieldAccess) select).getName() :
+                select instanceof J.Identifier ? (J.Identifier) select : null;
+        JavaType.Variable variable = name == null ? null : name.getFieldType();
+        JavaSourceFile sourceFile = cursor.firstEnclosing(JavaSourceFile.class);
+        if (variable == null || sourceFile == null ||
+                variable.getOwner() instanceof JavaType.FullyQualified && !variable.hasFlags(Flag.Private)) {
+            return false;
+        }
+        AtomicBoolean created = new AtomicBoolean();
+        AtomicBoolean unknown = new AtomicBoolean();
+        new JavaIsoVisitor<Integer>() {
+            @Override
+            public J.VariableDeclarations.NamedVariable visitVariable(J.VariableDeclarations.NamedVariable v, Integer p) {
+                if (variable.equals(v.getVariableType())) {
+                    // injection or Lombok can assign an annotated field, or one of an annotated class, out of sight
+                    J.VariableDeclarations declaration = getCursor().firstEnclosing(J.VariableDeclarations.class);
+                    J.ClassDeclaration owner = getCursor().firstEnclosing(J.ClassDeclaration.class);
+                    if (declaration != null && !declaration.getLeadingAnnotations().isEmpty() ||
+                            variable.getOwner() instanceof JavaType.FullyQualified && owner != null &&
+                            owner.getLeadingAnnotations().stream().anyMatch(a -> a.getType() == null ||
+                                    TypeUtils.asFullyQualified(a.getType()) == null ||
+                                    TypeUtils.asFullyQualified(a.getType()).getPackageName().startsWith("lombok"))) {
+                        unknown.set(true);
+                    } else if (v.getInitializer() != null) {
+                        given(v.getInitializer());
+                    }
+                }
+                return super.visitVariable(v, p);
+            }
+
+            @Override
+            public J.Assignment visitAssignment(J.Assignment a, Integer p) {
+                Expression target = a.getVariable();
+                J.Identifier assigned = target instanceof J.FieldAccess ? ((J.FieldAccess) target).getName() :
+                        target instanceof J.Identifier ? (J.Identifier) target : null;
+                if (assigned != null && variable.equals(assigned.getFieldType())) {
+                    given(a.getAssignment());
+                }
+                return super.visitAssignment(a, p);
+            }
+
+            private void given(Expression value) {
+                if (value instanceof J.NewClass && ((J.NewClass) value).getBody() == null &&
+                        (TypeUtils.isOfClassType(value.getType(), OBJECT_MAPPER) ||
+                                ALL_MAPPERS.stream().anyMatch(m -> TypeUtils.isOfClassType(value.getType(), m)))) {
+                    created.set(true);
+                } else if (!isOwnRebuild(value)) {
+                    unknown.set(true);
+                }
+            }
+
+            private boolean isOwnRebuild(Expression value) {
+                boolean rebuilds = false;
+                Expression e = value;
+                while (e instanceof J.MethodInvocation) {
+                    rebuilds |= "rebuild".equals(((J.MethodInvocation) e).getSimpleName());
+                    e = ((J.MethodInvocation) e).getSelect();
+                }
+                J.Identifier root = e instanceof J.FieldAccess ? ((J.FieldAccess) e).getName() :
+                        e instanceof J.Identifier ? (J.Identifier) e : null;
+                return rebuilds && root != null && variable.equals(root.getFieldType());
+            }
+        }.visit(sourceFile, 0);
+        return created.get() && !unknown.get();
     }
 
     private static J.@Nullable VariableDeclarations findLocalDeclaration(J.Identifier ident, Cursor cursor) {
