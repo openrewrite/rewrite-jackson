@@ -384,6 +384,33 @@ class Jackson3TypeChangesTest implements RewriteTest {
     }
 
     @Test
+    void qualifiedJsonMappingExceptionReference() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.JsonMappingException;
+
+              class Test {
+                  JsonMappingException.Reference ref(Object o) {
+                      return new JsonMappingException.Reference(o, "name");
+                  }
+              }
+              """,
+            """
+              import tools.jackson.core.JacksonException;
+
+              class Test {
+                  JacksonException.Reference ref(Object o) {
+                      return new JacksonException.Reference(o, "name");
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void jsonMappingExceptionReference() {
         rewriteRun(
           //language=java
