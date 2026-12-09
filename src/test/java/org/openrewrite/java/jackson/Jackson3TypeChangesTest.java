@@ -384,6 +384,37 @@ class Jackson3TypeChangesTest implements RewriteTest {
     }
 
     @Test
+    void jsonMappingExceptionReference() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.JsonMappingException;
+              import com.fasterxml.jackson.databind.JsonMappingException.Reference;
+
+              class Test {
+                  String firstProperty(JsonMappingException e) {
+                      Reference reference = e.getPath().get(0);
+                      return reference.getFieldName();
+                  }
+              }
+              """,
+            """
+              import tools.jackson.core.JacksonException;
+              import tools.jackson.databind.DatabindException;
+
+              class Test {
+                  String firstProperty(DatabindException e) {
+                      JacksonException.Reference reference = e.getPath().get(0);
+                      return reference.getPropertyName();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void jsonFactoryWithFeatureFlags() {
         // End-to-end: legacy JsonParser.Feature/JsonGenerator.Feature constants, plus a mix of
         // constants whose names changed across Jackson 2 modern → Jackson 3, should all land at

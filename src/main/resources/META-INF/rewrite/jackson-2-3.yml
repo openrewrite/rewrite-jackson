@@ -565,6 +565,9 @@ recipeList:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ObjectMapper$DefaultTyping
       newFullyQualifiedTypeName: tools.jackson.databind.DefaultTyping
   - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.JsonMappingException$Reference
+      newFullyQualifiedTypeName: tools.jackson.core.JacksonException$Reference
+  - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.JsonMappingException
       newFullyQualifiedTypeName: tools.jackson.databind.DatabindException
   - org.openrewrite.java.ChangeType:
