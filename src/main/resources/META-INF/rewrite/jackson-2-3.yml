@@ -565,6 +565,9 @@ recipeList:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ObjectMapper$DefaultTyping
       newFullyQualifiedTypeName: tools.jackson.databind.DefaultTyping
   - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.JsonMappingException$Reference
+      newFullyQualifiedTypeName: tools.jackson.core.JacksonException$Reference
+  - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.JsonMappingException
       newFullyQualifiedTypeName: tools.jackson.databind.DatabindException
   - org.openrewrite.java.ChangeType:
@@ -668,6 +671,12 @@ recipeList:
   - org.openrewrite.java.ChangeMethodName:
       methodPattern: com.fasterxml.jackson.databind.JsonMappingException.Reference getFieldName()
       newMethodName: getPropertyName
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.fasterxml.jackson.databind.JsonMappingException.Reference setFieldName(String)
+      newMethodName: setPropertyName
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.fasterxml.jackson.databind.JsonMappingException.Reference getFrom()
+      newMethodName: from
   # `SerializerProvider` becomes `SerializationContext`, where these were renamed
   - org.openrewrite.java.ReorderMethodArguments:
       methodPattern: com.fasterxml.jackson.databind.SerializerProvider defaultSerializeValue(Object, com.fasterxml.jackson.core.JsonGenerator)
