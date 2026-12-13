@@ -25,6 +25,7 @@ import org.openrewrite.java.marker.JavaProject;
 import org.openrewrite.java.tree.JavaSourceFile;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.marker.SearchResult;
+import org.openrewrite.maven.MavenExecutionContextView;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 
 import java.util.*;
@@ -112,7 +113,7 @@ public class ModuleStillOnJackson2 extends ScanningRecipe<ModuleStillOnJackson2.
                         usesJackson2((JavaSourceFile) tree)) {
                     acc.usingJackson2.add(javaProject);
                 }
-                tree.getMarkers().findFirst(MavenResolutionResult.class).ifPresent(mrr -> {
+                tree.getMarkers().findFirst(MavenResolutionResult.class).map(currentMrr -> MavenExecutionContextView.view(ctx).getResolutionResult(currentMrr)).ifPresent(mrr -> {
                     acc.mavenProjects.put(mrr.getId(), javaProject);
                     acc.mavenModules.put(javaProject, mrr.getModules().stream().map(MavenResolutionResult::getId).collect(toList()));
                 });
