@@ -701,7 +701,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
                             maybeAddImport(mapperFqn);
                         }
 
-                        JavaParser.Builder<?, ?> parser = templateParser(mapperFqn, useKotlinFactory, ctx);
+                        JavaParser.Builder<?, ?> parser = templateParser(mapperFqn, isKotlin(getCursor()), ctx);
 
                         for (J.MethodInvocation setter : setters) {
                             String setterName = setter.getName().getSimpleName();
@@ -765,7 +765,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
 
                         maybeAddImport(mapperFqn);
 
-                        JavaParser.Builder<?, ?> parser = templateParser(mapperFqn, false, ctx);
+                        JavaParser.Builder<?, ?> parser = templateParser(mapperFqn, isKotlin(getCursor()), ctx);
                         String assignee = "#{any(" + mapperFqn + ")} = ";
                         List<Expression> declaredArgs = new ArrayList<>(singletonList(select));
                         declaredArgs.addAll(chainArgs);
@@ -992,8 +992,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
         }
         // Kotlin models `val` as a final modifier, but the keyword cannot be dropped to make
         // the local reassignable — un-finalizing would print an invalid declaration.
-        JavaSourceFile sourceFile = cursor.firstEnclosing(JavaSourceFile.class);
-        if (sourceFile != null && sourceFile.getClass().getName().startsWith("org.openrewrite.kotlin.")) {
+        if (isKotlin(cursor)) {
             return null;
         }
         J.Identifier ident = (J.Identifier) select;
@@ -1386,7 +1385,13 @@ public class MigrateMapperSettersToBuilder extends Recipe {
         return call.withName(call.getName().withType(type)).withMethodType(type);
     }
 
-    static JavaParser.Builder<?, ?> templateParser(String mapperFqn, boolean kotlinFactory,
+    private static boolean isKotlin(Cursor cursor) {
+        JavaSourceFile sourceFile = cursor.firstEnclosing(JavaSourceFile.class);
+        return sourceFile != null && sourceFile.getClass().getName().startsWith("org.openrewrite.kotlin.");
+    }
+
+    // Kotlin sources can pass Kotlin module types, such as `kotlinModule()`, which the template has to resolve
+    static JavaParser.Builder<?, ?> templateParser(String mapperFqn, boolean kotlin,
                                                            ExecutionContext ctx) {
         List<String> classpath = new ArrayList<>(
                 Arrays.asList("jackson-annotations-2", "jackson-core-2", "jackson-databind-2"));
@@ -1394,7 +1399,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
             int start = DATAFORMAT_PACKAGE.length();
             classpath.add("jackson-dataformat-" + mapperFqn.substring(start, mapperFqn.indexOf('.', start)) + "-2");
         }
-        if (kotlinFactory) {
+        if (kotlin) {
             classpath.add("jackson-module-kotlin-2");
         }
         return JavaParser.fromJavaVersion().classpathFromResources(ctx, classpath.toArray(new String[0]));
