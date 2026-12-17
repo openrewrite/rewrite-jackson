@@ -46,6 +46,7 @@ public class KeepDatesAsTimestamps extends Recipe {
     private static final String WRITE_DATES_AS_TIMESTAMPS = "WRITE_DATES_AS_TIMESTAMPS";
     private static final String WRITE_DURATIONS_AS_TIMESTAMPS = "WRITE_DURATIONS_AS_TIMESTAMPS";
     private static final String JAVA_TIME_MODULE = "com.fasterxml.jackson.datatype.jsr310.JavaTimeModule";
+    private static final String JSR310_MODULE = "com.fasterxml.jackson.datatype.jsr310.JSR310Module";
     private static final MethodMatcher REGISTER_MODULE = new MethodMatcher(OBJECT_MAPPER + " registerModule*(..)");
     private static final MethodMatcher FIND_AND_REGISTER_MODULES = new MethodMatcher(OBJECT_MAPPER + " findAndRegisterModules()");
     private static final MethodMatcher ADD_MODULE = new MethodMatcher(MAPPER_BUILDER + " addModule*(..)");
@@ -127,7 +128,8 @@ public class KeepDatesAsTimestamps extends Recipe {
                         // keeping Jackson 2's defaults keeps the output the same
                         return FIND_AND_REGISTER_MODULES.matches(method) || FIND_AND_ADD_MODULES.matches(method) ||
                                (REGISTER_MODULE.matches(method) || ADD_MODULE.matches(method)) &&
-                               method.getArguments().stream().anyMatch(arg -> TypeUtils.isOfClassType(arg.getType(), JAVA_TIME_MODULE));
+                               method.getArguments().stream().anyMatch(arg -> TypeUtils.isAssignableTo(JAVA_TIME_MODULE, arg.getType()) ||
+                                                                         TypeUtils.isOfClassType(arg.getType(), JSR310_MODULE));
                     }
                 });
     }

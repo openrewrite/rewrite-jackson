@@ -278,6 +278,36 @@ class KeepDatesAsTimestampsTest implements RewriteTest {
     }
 
     @Test
+    void enableWhenRegisteringJsr310Module() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JSR310Module;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return new ObjectMapper().registerModule(new JSR310Module());
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.datatype.jsr310.JSR310Module;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return new ObjectMapper().registerModule(new JSR310Module()).enable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void enableOnBuilder() {
         rewriteRun(
           //language=java
