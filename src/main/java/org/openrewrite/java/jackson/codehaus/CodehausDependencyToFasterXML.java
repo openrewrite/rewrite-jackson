@@ -30,8 +30,9 @@ import java.util.List;
 @EqualsAndHashCode(callSuper = false)
 public class CodehausDependencyToFasterXML extends Recipe {
 
-    @Option(displayName = "Codehaus Jackson version",
-            description = "The version of Codehaus Jackson to replace.",
+    @Option(displayName = "Jackson 2 version",
+            description = "The version of the FasterXML Jackson 2 artifacts that replace the Codehaus Jackson ones, " +
+                          "and of those added where nothing in the build manages them. Defaults to `2.x`.",
             example = "2.x",
             required = false)
     @Nullable
