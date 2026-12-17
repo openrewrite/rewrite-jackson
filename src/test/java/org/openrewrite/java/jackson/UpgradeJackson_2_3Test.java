@@ -476,6 +476,25 @@ class UpgradeJackson_2_3Test implements RewriteTest {
     }
 
     @Test
+    void jsonFormatPatternIsKept() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.annotation.JsonFormat;
+
+              import java.time.LocalDate;
+
+              class Event {
+                  @JsonFormat(pattern = "yyyy-MM-dd")
+                  LocalDate date;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void migratedMapperStaysUnchanged() {
         rewriteRun(
           spec -> spec.parser(JavaParser.fromJavaVersion()

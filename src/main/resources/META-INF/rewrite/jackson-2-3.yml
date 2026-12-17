@@ -69,7 +69,6 @@ recipeList:
       fullyQualifiedConstantName: com.fasterxml.jackson.core.JsonToken.PROPERTY_NAME
   - org.openrewrite.java.jackson.ReplaceObjectMapperCopy
   - org.openrewrite.java.jackson.ReplaceLaissezFaireSubTypeValidator
-  - org.openrewrite.java.jackson.UseModernDateTimeSerialization
   - org.openrewrite.java.jackson.ReplaceStreamWriteCapability
   - org.openrewrite.java.jackson.AddJsonCreatorToPrivateConstructors
   - org.openrewrite.java.jackson.KeepLombokBuildersDeserializable
