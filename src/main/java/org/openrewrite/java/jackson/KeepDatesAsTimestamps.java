@@ -216,8 +216,7 @@ public class KeepDatesAsTimestamps extends Recipe {
     private static Set<Object> mapperKeys(Cursor call) {
         Set<Object> keys = new HashSet<>();
         Expression root = rootOf(((J.MethodInvocation) call.getValue()).getSelect());
-        J.Identifier name = root instanceof J.FieldAccess ? ((J.FieldAccess) root).getName() :
-                root instanceof J.Identifier ? (J.Identifier) root : null;
+        J.Identifier name = MigrateMapperSettersToBuilder.variableName(root);
         keys.add(name != null && name.getFieldType() != null ? name.getFieldType() : root.getId());
         Cursor c = call.getParentTreeCursor();
         while (c.getValue() instanceof J.MethodInvocation) {
@@ -229,9 +228,7 @@ public class KeepDatesAsTimestamps extends Recipe {
                 keys.add(variable);
             }
         } else if (c.getValue() instanceof J.Assignment) {
-            Expression target = ((J.Assignment) c.getValue()).getVariable();
-            J.Identifier assigned = target instanceof J.FieldAccess ? ((J.FieldAccess) target).getName() :
-                    target instanceof J.Identifier ? (J.Identifier) target : null;
+            J.Identifier assigned = MigrateMapperSettersToBuilder.variableName(((J.Assignment) c.getValue()).getVariable());
             if (assigned != null && assigned.getFieldType() != null) {
                 keys.add(assigned.getFieldType());
             }

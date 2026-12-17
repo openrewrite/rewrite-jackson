@@ -888,8 +888,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
 
     // Whether every assignment in this file gives the variable a Jackson mapper it creates or its own rebuild
     static boolean holdsJacksonMapper(Expression select, Cursor cursor) {
-        J.Identifier name = select instanceof J.FieldAccess ? ((J.FieldAccess) select).getName() :
-                select instanceof J.Identifier ? (J.Identifier) select : null;
+        J.Identifier name = variableName(select);
         JavaType.Variable variable = name == null ? null : name.getFieldType();
         JavaSourceFile sourceFile = cursor.firstEnclosing(JavaSourceFile.class);
         if (variable == null || sourceFile == null) {
@@ -949,6 +948,11 @@ public class MigrateMapperSettersToBuilder extends Recipe {
             }
         }.visit(sourceFile, 0);
         return created.get() && !unknown.get();
+    }
+
+    static J.@Nullable Identifier variableName(Expression reference) {
+        return reference instanceof J.FieldAccess ? ((J.FieldAccess) reference).getName() :
+                reference instanceof J.Identifier ? (J.Identifier) reference : null;
     }
 
     static boolean createsJacksonMapper(Expression value) {
