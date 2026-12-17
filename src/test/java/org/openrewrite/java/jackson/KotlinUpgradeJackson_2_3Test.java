@@ -118,6 +118,45 @@ class KotlinUpgradeJackson_2_3Test implements RewriteTest {
     }
 
     @Test
+    void fullPipelineKeepsDatesAsTimestamps() {
+        rewriteRun(
+          spec -> spec
+            .parser(KotlinParser.builder()
+              .classpath("jackson-annotations", "jackson-core", "jackson-databind",
+                "jackson-datatype-jsr310"))
+            .recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3"),
+          //language=kotlin
+          kotlin(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+
+              class Test {
+                  fun objectMapper(): ObjectMapper {
+                      val mapper = ObjectMapper()
+                      mapper.registerModule(JavaTimeModule())
+                      return mapper
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper
+              import tools.jackson.databind.json.JsonMapper
+              import tools.jackson.databind.cfg.DateTimeFeature
+
+              class Test {
+                  fun objectMapper(): ObjectMapper {
+                      return JsonMapper.builder()
+                          .enable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+                          .build()
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void fullPipelineChainedConfigurationOnObjectMapper() {
         rewriteRun(
           spec -> spec
@@ -150,11 +189,14 @@ class KotlinUpgradeJackson_2_3Test implements RewriteTest {
               import com.fasterxml.jackson.annotation.JsonInclude
               import tools.jackson.databind.ObjectMapper
               import tools.jackson.databind.json.JsonMapper
+              import tools.jackson.databind.cfg.DateTimeFeature
+
               import java.util.TimeZone
 
               class Test {
                   fun objectMapper(): ObjectMapper {
                       return JsonMapper.builder()
+                          .enable(DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
                           .defaultTimeZone(TimeZone.getDefault())
                           .changeDefaultPropertyInclusion({ incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL).withValueInclusion(JsonInclude.Include.NON_NULL)})
                           .build()

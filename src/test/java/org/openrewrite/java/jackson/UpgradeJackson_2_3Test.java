@@ -444,6 +444,60 @@ class UpgradeJackson_2_3Test implements RewriteTest {
     }
 
     @Test
+    void datesStayTimestampsWhenJavaTimeModuleRegistrationIsRemoved() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+                  static {
+                      OBJECT_MAPPER.registerModule(new JavaTimeModule());
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+              import tools.jackson.databind.cfg.DateTimeFeature;
+
+              class Test {
+                  private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder()
+                          .enable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+                          .build();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void migratedMapperStaysUnchanged() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion()
+            .classpathFromResources(new InMemoryExecutionContext(),
+              "jackson-core-3",
+              "jackson-databind-3")),
+          //language=java
+          java(
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder().build();
+                  private static final ObjectMapper PLAIN = new ObjectMapper();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void chainedConfigurationOnNewObjectMapper() {
         rewriteRun(
           //language=java
@@ -472,12 +526,14 @@ class UpgradeJackson_2_3Test implements RewriteTest {
               import com.fasterxml.jackson.annotation.JsonInclude;
               import tools.jackson.databind.ObjectMapper;
               import tools.jackson.databind.json.JsonMapper;
+              import tools.jackson.databind.cfg.DateTimeFeature;
 
               import java.util.TimeZone;
 
               class Test {
                   ObjectMapper objectMapper() {
                       return JsonMapper.builder()
+                              .enable(DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
                               .defaultTimeZone(TimeZone.getDefault())
                               .changeDefaultPropertyInclusion(incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL).withValueInclusion(JsonInclude.Include.NON_NULL))
                               .build();

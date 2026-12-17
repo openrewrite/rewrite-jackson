@@ -882,7 +882,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
 
     // Jackson 3's `ObjectMapper.rebuild()` throws for a subclass that doesn't override it, so only a variable
     // that this file alone assigns, and only with Jackson mappers or its own rebuilds, is rebuilt.
-    private static boolean holdsJacksonMapper(Expression select, Cursor cursor) {
+    static boolean holdsJacksonMapper(Expression select, Cursor cursor) {
         J.Identifier name = select instanceof J.FieldAccess ? ((J.FieldAccess) select).getName() :
                 select instanceof J.Identifier ? (J.Identifier) select : null;
         JavaType.Variable variable = name == null ? null : name.getFieldType();
@@ -925,9 +925,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
             }
 
             private void given(Expression value) {
-                if (value instanceof J.NewClass && ((J.NewClass) value).getBody() == null &&
-                        (TypeUtils.isOfClassType(value.getType(), OBJECT_MAPPER) ||
-                                ALL_MAPPERS.stream().anyMatch(m -> TypeUtils.isOfClassType(value.getType(), m)))) {
+                if (createsJacksonMapper(value)) {
                     created.set(true);
                 } else if (!isOwnRebuild(value)) {
                     unknown.set(true);
@@ -947,6 +945,12 @@ public class MigrateMapperSettersToBuilder extends Recipe {
             }
         }.visit(sourceFile, 0);
         return created.get() && !unknown.get();
+    }
+
+    static boolean createsJacksonMapper(Expression value) {
+        return value instanceof J.NewClass && ((J.NewClass) value).getBody() == null &&
+               (TypeUtils.isOfClassType(value.getType(), OBJECT_MAPPER) ||
+                ALL_MAPPERS.stream().anyMatch(m -> TypeUtils.isOfClassType(value.getType(), m)));
     }
 
     private static J.@Nullable VariableDeclarations findLocalDeclaration(J.Identifier ident, Cursor cursor) {
