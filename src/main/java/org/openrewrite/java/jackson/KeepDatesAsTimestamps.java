@@ -54,6 +54,7 @@ public class KeepDatesAsTimestamps extends Recipe {
     private static final MethodMatcher MAPPER_BUILDER_FACTORY = new MethodMatcher("com.fasterxml.jackson..*Mapper builder()");
     private static final MethodMatcher SET_DATE_FORMAT = new MethodMatcher(OBJECT_MAPPER + " setDateFormat(..)");
     private static final MethodMatcher DEFAULT_DATE_FORMAT = new MethodMatcher(MAPPER_BUILDER + " defaultDateFormat(..)");
+    private static final String HANDLED_MAPPERS = "HANDLED_MAPPERS";
 
     @Getter
     final String displayName = "Keep writing dates and durations as timestamps";
@@ -88,6 +89,12 @@ public class KeepDatesAsTimestamps extends Recipe {
                         }
                         JavaSourceFile sourceFile = getCursor().firstEnclosingOrThrow(JavaSourceFile.class);
                         Set<Object> mapper = mapperKeys(getCursor());
+                        Set<Object> handled = getCursor().dropParentUntil(JavaSourceFile.class::isInstance)
+                                .computeMessageIfAbsent(HANDLED_MAPPERS, k -> new HashSet<>());
+                        if (!disjoint(handled, mapper)) {
+                            return m;
+                        }
+                        handled.addAll(mapper);
                         boolean escapes = escapes(sourceFile, mapper);
                         List<String> features = new ArrayList<>();
                         for (String feature : Arrays.asList(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)) {

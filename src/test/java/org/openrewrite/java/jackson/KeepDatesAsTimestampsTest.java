@@ -551,6 +551,72 @@ class KeepDatesAsTimestampsTest implements RewriteTest {
         );
     }
 
+    @Test
+    void enableOnceWhenRegisteringModulesTwice() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.registerModule(new JavaTimeModule());
+                      mapper.findAndRegisterModules();
+                      return mapper;
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.registerModule(new JavaTimeModule()).enable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+                      mapper.findAndRegisterModules();
+                      return mapper;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void enableOnceInChainRegisteringModulesTwice() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return new ObjectMapper().findAndRegisterModules().registerModule(new JavaTimeModule());
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return new ObjectMapper().findAndRegisterModules().enable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS).registerModule(new JavaTimeModule());
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 
@@ -622,5 +688,6 @@ class KeepDatesAsTimestampsTest implements RewriteTest {
               )
             );
         }
+
     }
 }
