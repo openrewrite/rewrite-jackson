@@ -1705,14 +1705,20 @@ description: >-
   Code that `CodehausToFasterXML` migrates calls Jackson 2 API that arrived in 2.6, such as `ObjectMapper#readerFor`.
   Runs after `CodehausDependencyToFasterXML`. In a module that Jackson 1 still reaches transitively, where that recipe
   took the Jackson 2 it found there rather than add its own, upgrades the Jackson 2 artifacts that reach it
-  transitively below 2.6 to 2.6.7. Modules whose Jackson 1 was declared, and swapped for the newest Jackson 2, are left
-  alone, so their Jackson 2 artifacts aren't held back.
+  transitively below 2.6 to 2.6.7. Modules that declare `jackson-databind` 2.6 or newer, as where a declared Jackson 1
+  was swapped for the newest Jackson 2, are left alone, so their Jackson 2 artifacts aren't held back.
 tags:
   - jackson-2
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.codehaus.jackson
       artifactIdPattern: "*"
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: com.fasterxml.jackson.core
+      artifactIdPattern: jackson-databind
+      version: "[2.6,)"
+      onlyDirect: true
+      invertMarking: true
 recipeList:
   - org.openrewrite.java.dependencies.UpgradeTransitiveDependencyVersion:
       groupId: com.fasterxml.jackson*
