@@ -516,6 +516,7 @@ class UpgradeJackson_2_3Test implements RewriteTest {
                   ObjectMapper pretty(ObjectMapper mapper) {
                       return mapper.rebuild()
                               .enable(SerializationFeature.INDENT_OUTPUT)
+                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                               .configure(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY, true)
                               .build();
                   }
@@ -738,6 +739,67 @@ class UpgradeJackson_2_3Test implements RewriteTest {
                   }
               }
               """
+          )
+        );
+    }
+
+    @Test
+    void lombokBuilderGetsPublicConstructor() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion().classpath("lombok")),
+          mavenProject("app",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>org.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0.0</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-databind</artifactId>
+                            <version>2.19.0</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(pom -> assertThat(pom).contains("<groupId>tools.jackson.core</groupId>").actual())
+            ),
+            srcMainJava(
+              //language=java
+              java(
+                """
+                  import lombok.Builder;
+                  import lombok.Getter;
+                  import lombok.Setter;
+
+                  @Getter
+                  @Setter
+                  @Builder
+                  public class LoginRequest {
+                      private String email;
+                      private String password;
+                  }
+                  """,
+                """
+                  import lombok.AllArgsConstructor;
+                  import lombok.Builder;
+                  import lombok.Getter;
+                  import lombok.Setter;
+
+                  @AllArgsConstructor
+                  @Getter
+                  @Setter
+                  @Builder
+                  public class LoginRequest {
+                      private String email;
+                      private String password;
+                  }
+                  """
+              )
+            )
           )
         );
     }

@@ -40,6 +40,7 @@ recipeList:
   - org.openrewrite.java.jackson.UpgradeJackson_2_3_RemoveRedundantFeatureFlags
   - org.openrewrite.java.jackson.RemoveBuiltInModuleBeans
   - org.openrewrite.java.jackson.RemoveBuiltInModuleRegistrations
+  - org.openrewrite.java.jackson.MigrateRegisterKotlinModule  # Before the mutator steps, which then treat it as any registerModule
   - org.openrewrite.java.jackson.CommentMutatorsInObjectMapperSubclasses  # Before the setters are folded into a builder, which a subclass has none of
   - org.openrewrite.java.jackson.MigrateMapperSettersToBuilder
   - org.openrewrite.java.jackson.MigrateFactorySettersToBuilder
@@ -70,6 +71,7 @@ recipeList:
   - org.openrewrite.java.jackson.UseModernDateTimeSerialization
   - org.openrewrite.java.jackson.ReplaceStreamWriteCapability
   - org.openrewrite.java.jackson.AddJsonCreatorToPrivateConstructors
+  - org.openrewrite.java.jackson.KeepLombokBuildersDeserializable
   - org.openrewrite.java.AddCommentToMethodInvocations:
       methodPattern: "com.fasterxml.jackson.databind.ObjectMapper canSerialize(..)"
       comment: "TODO canSerialize was removed in Jackson 3 with no replacement (see https://github.com/FasterXML/jackson-databind/issues/1917). Attempt serialization/deserialization and catch exceptions instead."
@@ -564,8 +566,17 @@ recipeList:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ObjectMapper$DefaultTyping
       newFullyQualifiedTypeName: tools.jackson.databind.DefaultTyping
   - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.JsonMappingException$Reference
+      newFullyQualifiedTypeName: tools.jackson.core.JacksonException$Reference
+  - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.JsonMappingException
       newFullyQualifiedTypeName: tools.jackson.databind.DatabindException
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.exc.MissingInjectableValueExcepion
+      newFullyQualifiedTypeName: tools.jackson.databind.exc.MissingInjectableValueException
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: tools.jackson.databind.exc.MissingInjectableValueExcepion
+      newFullyQualifiedTypeName: tools.jackson.databind.exc.MissingInjectableValueException
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.core.JsonFactory
       newFullyQualifiedTypeName: tools.jackson.core.json.JsonFactory
@@ -661,6 +672,12 @@ recipeList:
   - org.openrewrite.java.ChangeMethodName:
       methodPattern: com.fasterxml.jackson.databind.JsonMappingException.Reference getFieldName()
       newMethodName: getPropertyName
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.fasterxml.jackson.databind.JsonMappingException.Reference setFieldName(String)
+      newMethodName: setPropertyName
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.fasterxml.jackson.databind.JsonMappingException.Reference getFrom()
+      newMethodName: from
   # `SerializerProvider` becomes `SerializationContext`, where these were renamed
   - org.openrewrite.java.ReorderMethodArguments:
       methodPattern: com.fasterxml.jackson.databind.SerializerProvider defaultSerializeValue(Object, com.fasterxml.jackson.core.JsonGenerator)
@@ -1199,3 +1216,19 @@ recipeList:
   - org.openrewrite.java.RemoveMethodThrows:
       methodPattern: "*..* <constructor>(..)"
       exceptionTypePattern: tools.jackson.core.JacksonException
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.KeepLombokBuildersDeserializable
+displayName: Keep Lombok `@Builder` classes deserializable with Jackson 3
+description: >-
+  Make the all-args constructor of Lombok `@Builder` classes visible to Jackson 3 in modules that use
+  `com.fasterxml.jackson.core:jackson-databind`, so they are still deserialized through the constructor that Jackson 2 used.
+tags:
+  - jackson-3
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: com.fasterxml.jackson.core
+      artifactIdPattern: jackson-databind
+recipeList:
+  - org.openrewrite.java.jackson.AddAllArgsConstructorToLombokBuilders

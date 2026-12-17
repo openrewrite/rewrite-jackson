@@ -808,6 +808,35 @@ class Jackson3MethodRenamesTest implements RewriteTest {
     }
 
     @Test
+    void referenceSetFieldNameAndGetFrom() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.JsonMappingException;
+
+              class Test {
+                  Object owner(JsonMappingException.Reference reference) {
+                      reference.setFieldName("renamed");
+                      return reference.getFrom();
+                  }
+              }
+              """,
+            """
+              import tools.jackson.core.JacksonException;
+
+              class Test {
+                  Object owner(JacksonException.Reference reference) {
+                      reference.setPropertyName("renamed");
+                      return reference.from();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void objectNodePutJsonNode() {
         rewriteRun(
           //language=java

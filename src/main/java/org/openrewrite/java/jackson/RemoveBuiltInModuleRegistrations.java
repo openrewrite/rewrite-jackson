@@ -17,6 +17,7 @@ package org.openrewrite.java.jackson;
 
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
+import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
@@ -27,6 +28,7 @@ import org.openrewrite.java.JavaParser;
 import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.MethodMatcher;
+import org.openrewrite.java.search.SemanticallyEqual;
 import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
@@ -48,6 +50,7 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
     private static final String PARAMETER_NAMES_MODULE = "com.fasterxml.jackson.module.paramnames.ParameterNamesModule";
     private static final String JSON_CREATOR = "com.fasterxml.jackson.annotation.JsonCreator";
     private static final String JSON_CREATOR_MODE = JSON_CREATOR + "$Mode";
+    private static final String REMOVE_STATEMENT = "REMOVE_STATEMENT";
     private static final String CONSTRUCTOR_DETECTOR = "com.fasterxml.jackson.databind.cfg.ConstructorDetector";
     private static final Map<String, String> CONSTRUCTOR_DETECTORS = new HashMap<>();
 
@@ -92,10 +95,19 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
                             }
                             maybeRemoveImport(JSON_CREATOR);
                             maybeRemoveImport(JSON_CREATOR_MODE);
-                            // If it's part of a chain, return the select; otherwise remove the statement
-                            if (method.getSelect() instanceof J.MethodInvocation || method.getSelect() instanceof J.NewClass) {
+                            // A registration returns its receiver, which takes its place in a chain or where its value is used
+                            Cursor parent = getCursor().getParentTreeCursor();
+                            boolean statement = parent.getValue() instanceof J.Block || isTransparentWrapper(parent.getValue()) &&
+                                                                                       parent.getParentTreeCursor().getValue() instanceof J.Block;
+                            if (method.getSelect() instanceof J.MethodInvocation || method.getSelect() instanceof J.NewClass ||
+                                method.getSelect() != null && !statement && !isSelfAssignment(parent, method.getSelect())) {
                                 J visited = visit(method.getSelect(), ctx);
                                 return visited != null ? visited.withPrefix(method.getPrefix()) : null;
+                            }
+                            if (parent.getValue() instanceof J.Assignment && parent.getParentTreeCursor().getValue() instanceof J.Block) {
+                                // `mapper = mapper.registerModule(..)`
+                                getCursor().putMessageOnFirstEnclosing(J.Assignment.class, REMOVE_STATEMENT, true);
+                                return method;
                             }
                             return null;
                         }
@@ -123,6 +135,23 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
                         }
 
                         return super.visitMethodInvocation(method, ctx);
+                    }
+
+                    @Override
+                    public @Nullable J visitAssignment(J.Assignment assignment, ExecutionContext ctx) {
+                        J a = super.visitAssignment(assignment, ctx);
+                        return getCursor().pollMessage(REMOVE_STATEMENT) != null ? null : a;
+                    }
+
+                    private boolean isSelfAssignment(Cursor parent, Expression select) {
+                        return parent.getValue() instanceof J.Assignment &&
+                               SemanticallyEqual.areEqual(((J.Assignment) parent.getValue()).getVariable(), select);
+                    }
+
+                    private boolean isTransparentWrapper(Object tree) {
+                        Class<?> c = tree.getClass();
+                        return c.getName().startsWith("org.openrewrite.kotlin.") &&
+                               ("ExpressionStatement".equals(c.getSimpleName()) || "StatementExpression".equals(c.getSimpleName()));
                     }
 
                     @Override

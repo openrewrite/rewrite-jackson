@@ -384,6 +384,64 @@ class Jackson3TypeChangesTest implements RewriteTest {
     }
 
     @Test
+    void qualifiedJsonMappingExceptionReference() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.JsonMappingException;
+
+              class Test {
+                  JsonMappingException.Reference ref(Object o) {
+                      return new JsonMappingException.Reference(o, "name");
+                  }
+              }
+              """,
+            """
+              import tools.jackson.core.JacksonException;
+
+              class Test {
+                  JacksonException.Reference ref(Object o) {
+                      return new JacksonException.Reference(o, "name");
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void jsonMappingExceptionReference() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.JsonMappingException;
+              import com.fasterxml.jackson.databind.JsonMappingException.Reference;
+
+              class Test {
+                  String firstProperty(JsonMappingException e) {
+                      Reference reference = e.getPath().get(0);
+                      return reference.getFieldName();
+                  }
+              }
+              """,
+            """
+              import tools.jackson.core.JacksonException;
+              import tools.jackson.databind.DatabindException;
+
+              class Test {
+                  String firstProperty(DatabindException e) {
+                      JacksonException.Reference reference = e.getPath().get(0);
+                      return reference.getPropertyName();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void jsonFactoryWithFeatureFlags() {
         // End-to-end: legacy JsonParser.Feature/JsonGenerator.Feature constants, plus a mix of
         // constants whose names changed across Jackson 2 modern → Jackson 3, should all land at
@@ -451,6 +509,83 @@ class Jackson3TypeChangesTest implements RewriteTest {
                       return JsonMapper.builder()
                         .activateDefaultTyping(ptv, DefaultTyping.EVERYTHING)
                         .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void missingInjectableValueExceptionTypoFixed() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion()
+            .classpathFromResources(new InMemoryExecutionContext(), "jackson-core-2", "jackson-databind-2")
+            //language=java
+            .dependsOn(
+              """
+                package com.fasterxml.jackson.databind.exc;
+
+                public class MissingInjectableValueExcepion extends RuntimeException {
+                }
+                """
+            )),
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.exc.MissingInjectableValueExcepion;
+
+              class Test {
+                  boolean handle(Runnable r) {
+                      try {
+                          r.run();
+                          return true;
+                      } catch (MissingInjectableValueExcepion e) {
+                          return false;
+                      }
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.exc.MissingInjectableValueException;
+
+              class Test {
+                  boolean handle(Runnable r) {
+                      try {
+                          r.run();
+                          return true;
+                      } catch (MissingInjectableValueException e) {
+                          return false;
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void missingInjectableValueExceptionTypoFixedInCodeAlreadyOnJackson3() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion()
+            .classpathFromResources(new InMemoryExecutionContext(), "jackson-core-3", "jackson-databind-3")),
+          //language=java
+          java(
+            """
+              import tools.jackson.databind.exc.MissingInjectableValueExcepion;
+
+              class Test {
+                  boolean isMissing(Exception e) {
+                      return e instanceof MissingInjectableValueExcepion;
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.exc.MissingInjectableValueException;
+
+              class Test {
+                  boolean isMissing(Exception e) {
+                      return e instanceof MissingInjectableValueException;
                   }
               }
               """

@@ -55,6 +55,8 @@ recipeDependencies {
     parserClasspath("org.codehaus.jackson:jackson-core-asl:1.9.13")
     parserClasspath("org.codehaus.jackson:jackson-mapper-asl:1.9.13")
 
+    parserClasspath("org.projectlombok:lombok:1.18.44")
+
     testParserClasspath("com.fasterxml.jackson.jaxrs:jackson-jaxrs-base:2.19.2")
     testParserClasspath("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.19.2")
     testParserClasspath("com.fasterxml.jackson.module:jackson-module-jaxb-annotations:2.19.2")

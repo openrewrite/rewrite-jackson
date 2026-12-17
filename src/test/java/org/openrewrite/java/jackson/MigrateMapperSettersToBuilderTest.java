@@ -1481,6 +1481,112 @@ class MigrateMapperSettersToBuilderTest implements RewriteTest {
         }
 
         @Test
+        void objectMapperFieldHoldingAJacksonMapperIsRebuilt() {
+            rewriteRun(
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.databind.SerializationFeature;
+
+                  class A {
+                      private ObjectMapper mapper = new ObjectMapper();
+
+                      String print(Object value) throws Exception {
+                          mapper.enable(SerializationFeature.INDENT_OUTPUT);
+                          return mapper.writeValueAsString(value);
+                      }
+                  }
+                  """,
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.databind.SerializationFeature;
+
+                  class A {
+                      private ObjectMapper mapper = new ObjectMapper();
+
+                      String print(Object value) throws Exception {
+                          mapper = mapper.rebuild()
+                                  .enable(SerializationFeature.INDENT_OUTPUT)
+                                  .build();
+                          return mapper.writeValueAsString(value);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void objectMapperFieldOfUnknownClassKeepsTodo() {
+            rewriteRun(
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.databind.SerializationFeature;
+
+                  class A {
+                      private ObjectMapper injected;
+                      ObjectMapper shared = new ObjectMapper();
+                      @Deprecated
+                      private ObjectMapper annotated = new ObjectMapper();
+
+                      A(ObjectMapper injected) {
+                          this.injected = injected;
+                      }
+
+                      void configure() {
+                          injected.enable(SerializationFeature.INDENT_OUTPUT);
+                          shared.enable(SerializationFeature.INDENT_OUTPUT);
+                          annotated.enable(SerializationFeature.INDENT_OUTPUT);
+                      }
+
+                      void captured(java.util.List<Object> values) {
+                          ObjectMapper local = new ObjectMapper();
+                          if (values.isEmpty()) {
+                              local.enable(SerializationFeature.INDENT_OUTPUT);
+                          }
+                          values.forEach(v -> local.convertValue(v, Object.class));
+                      }
+                  }
+                  """,
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.databind.SerializationFeature;
+
+                  class A {
+                      private ObjectMapper injected;
+                      ObjectMapper shared = new ObjectMapper();
+                      @Deprecated
+                      private ObjectMapper annotated = new ObjectMapper();
+
+                      A(ObjectMapper injected) {
+                          this.injected = injected;
+                      }
+
+                      void configure() {
+                          // TODO enable could not be folded to the builder of ObjectMapper. Use mapper.rebuild().enable(...).build() or move to the mapper's instantiation site.
+                          injected.enable(SerializationFeature.INDENT_OUTPUT);
+                          // TODO enable could not be folded to the builder of ObjectMapper. Use mapper.rebuild().enable(...).build() or move to the mapper's instantiation site.
+                          shared.enable(SerializationFeature.INDENT_OUTPUT);
+                          // TODO enable could not be folded to the builder of ObjectMapper. Use mapper.rebuild().enable(...).build() or move to the mapper's instantiation site.
+                          annotated.enable(SerializationFeature.INDENT_OUTPUT);
+                      }
+
+                      void captured(java.util.List<Object> values) {
+                          ObjectMapper local = new ObjectMapper();
+                          if (values.isEmpty()) {
+                              // TODO enable could not be folded to the builder of ObjectMapper. Use mapper.rebuild().enable(...).build() or move to the mapper's instantiation site.
+                              local.enable(SerializationFeature.INDENT_OUTPUT);
+                          }
+                          values.forEach(v -> local.convertValue(v, Object.class));
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
         void finalFieldStillGetsTodoComment() {
             rewriteRun(
               java(

@@ -22,6 +22,7 @@ import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.properties.Assertions.properties;
 import static org.openrewrite.yaml.Assertions.yaml;
@@ -486,7 +487,152 @@ class RemoveRedundantFeatureFlagsTest implements RewriteTest {
         );
     }
 
+    @Test
+    void keepDisableOnMapperReceivedAsMethodParameter() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
 
+              class Test {
+                  void customize(ObjectMapper mapper) {
+                      mapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepDisableOnMapperReceivedAsLambdaParameter() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              import java.util.function.Consumer;
+
+              class Test {
+                  Consumer<ObjectMapper> customizer() {
+                      return mapper -> mapper.disable(SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepChainedFlagsOnBuilderReceivedAsParameter() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.MapperFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  void customize(JsonMapper.Builder builder) {
+                      builder.enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+                          .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepFlagsOnCopyOfMapperReceivedAsParameter() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              class Test {
+                  ObjectMapper pretty(ObjectMapper mapper) {
+                      return mapper.copy()
+                              .enable(SerializationFeature.INDENT_OUTPUT)
+                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepFlagOnRebuildOfMapperReceivedAsParameter() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  JsonMapper lenient(JsonMapper mapper) {
+                      return mapper.rebuild()
+                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                              .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void removeFlagOnCopyOfLocalMapper() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  ObjectMapper lenient() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      return mapper.copy()
+                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  ObjectMapper lenient() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      return mapper.copy();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void instanceNameNamesTheFeature() {
+        assertThat(new RemoveRedundantFeatureFlags("MapperFeature.SORT_PROPERTIES_ALPHABETICALLY", true).getInstanceName())
+          .isEqualTo("Remove redundant Jackson 3 feature flag configurations for `MapperFeature.SORT_PROPERTIES_ALPHABETICALLY`");
+    }
+
+    @Test
+    void instanceNameWithoutOptions() {
+        assertThat(new RemoveRedundantFeatureFlags(null, null).getInstanceName())
+          .isEqualTo("Remove redundant Jackson 3 feature flag configurations");
+    }
 
     @Nested
     class MapperBuilder {
