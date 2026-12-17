@@ -22,7 +22,6 @@ import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
-import org.openrewrite.java.JavaParser;
 import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.search.UsesMethod;
@@ -107,13 +106,13 @@ public class KeepDatesAsTimestamps extends Recipe {
                         }
                         maybeAddImport(SERIALIZATION_FEATURE);
                         JavaType.FullyQualified builderType = TypeUtils.asFullyQualified(method.getType());
-                        String receiver = !onBuilder ? OBJECT_MAPPER : builderType == null ? MAPPER_BUILDER :
-                                builderType.getFullyQualifiedName().replace('$', '.');
+                        String builderFqn = builderType == null ? null : builderType.getFullyQualifiedName().replace('$', '.');
+                        String receiver = !onBuilder ? OBJECT_MAPPER : builderFqn == null || !hasTemplateClasspath(builderFqn) ?
+                                MAPPER_BUILDER : builderFqn;
                         J.MethodInvocation enabled = JavaTemplate.builder("#{any(" + receiver + ")}.enable(SerializationFeature." +
                                                                           String.join(", SerializationFeature.", features) + ")")
                                 .imports(SERIALIZATION_FEATURE)
-                                .javaParser(JavaParser.fromJavaVersion()
-                                        .classpathFromResources(ctx, "jackson-annotations-2", "jackson-core-2", "jackson-databind-2"))
+                                .javaParser(MigrateMapperSettersToBuilder.templateParser(receiver, false, ctx))
                                 .build()
                                 .apply(getCursor(), m.getCoordinates().replace(), m);
                         // Keep the registration as it was, and in a chain spread over several lines put `enable` on a line of its own
@@ -235,6 +234,11 @@ public class KeepDatesAsTimestamps extends Recipe {
             }
         }
         return keys;
+    }
+
+    // The template parser only bundles the jars of these formats, and fails for others such as `JavaPropsMapper`
+    private static boolean hasTemplateClasspath(String builderFqn) {
+        return MigrateMapperSettersToBuilder.ALL_MAPPERS.stream().anyMatch(mapper -> builderFqn.startsWith(mapper + "."));
     }
 
     private static Expression rootOf(Expression select) {

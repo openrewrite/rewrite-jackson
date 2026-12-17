@@ -18,6 +18,7 @@ package org.openrewrite.java.jackson;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
+import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.kotlin.KotlinParser;
 import org.openrewrite.test.RecipeSpec;
@@ -304,6 +305,43 @@ class KeepDatesAsTimestampsTest implements RewriteTest {
                   ObjectMapper objectMapper() {
                       return JsonMapper.builder()
                               .addModule(new JavaTimeModule())
+                              .enable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+                              .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void enableOnFormatModuleBuilder() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+            "jackson-annotations-2", "jackson-core-2", "jackson-databind-2", "jackson-dataformat-xml-2")),
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.dataformat.xml.XmlMapper;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return XmlMapper.builder()
+                              .findAndAddModules()
+                              .build();
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.dataformat.xml.XmlMapper;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return XmlMapper.builder()
+                              .findAndAddModules()
                               .enable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
                               .build();
                   }

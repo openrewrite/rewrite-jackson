@@ -48,7 +48,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
      * All format-aligned mapper types that support the builder pattern.
      * Includes JsonMapper and all format-specific mappers from UseFormatAlignedObjectMappers.
      */
-    private static final List<String> ALL_MAPPERS = Arrays.asList(
+    static final List<String> ALL_MAPPERS = Arrays.asList(
             JSON_MAPPER,
             "com.fasterxml.jackson.dataformat.avro.AvroMapper",
             "com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper",
