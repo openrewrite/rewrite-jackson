@@ -452,6 +452,109 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void streamsOfOtherLibrariesThatAreAlsoDataStreamsAreCast() {
+        rewriteRun(
+          // the calls keep the exceptions their Jackson 1 methods declare, where a parse against Jackson 2 gives those methods' own
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(ParserTypes.Erasure).build()),
+          // Netty's ByteBufOutputStream and ChannelBufferInputStream are streams that also implement DataOutput and
+          // DataInput, which nicksellen/reka and cgbystrom/sockjs-netty pass to Jackson
+          //language=java
+          java(
+            """
+              package io.netty.buffer;
+
+              import java.io.DataOutput;
+              import java.io.OutputStream;
+
+              public abstract class ByteBufOutputStream extends OutputStream implements DataOutput {
+              }
+              """
+          ),
+          //language=java
+          java(
+            """
+              package org.jboss.netty.buffer;
+
+              import java.io.DataInput;
+              import java.io.InputStream;
+
+              public abstract class ChannelBufferInputStream extends InputStream implements DataInput {
+              }
+              """
+          ),
+          //language=java
+          java(
+            """
+              import io.netty.buffer.ByteBufOutputStream;
+              import org.codehaus.jackson.JsonEncoding;
+              import org.codehaus.jackson.JsonFactory;
+              import org.codehaus.jackson.JsonGenerator;
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.jboss.netty.buffer.ChannelBufferInputStream;
+
+              import java.io.IOException;
+
+              class Codec {
+                  JsonGenerator writer(JsonFactory factory, ByteBufOutputStream out) throws IOException {
+                      return factory.createJsonGenerator(out, JsonEncoding.UTF8);
+                  }
+
+                  String[] read(ObjectMapper mapper, ChannelBufferInputStream in) throws IOException {
+                      return mapper.readValue(in, String[].class);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.core.JsonEncoding;
+              import com.fasterxml.jackson.core.JsonFactory;
+              import com.fasterxml.jackson.core.JsonGenerator;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import io.netty.buffer.ByteBufOutputStream;
+              import org.jboss.netty.buffer.ChannelBufferInputStream;
+
+              import java.io.IOException;
+              import java.io.InputStream;
+              import java.io.OutputStream;
+
+              class Codec {
+                  JsonGenerator writer(JsonFactory factory, ByteBufOutputStream out) throws IOException {
+                      return factory.createGenerator((OutputStream) out, JsonEncoding.UTF8);
+                  }
+
+                  String[] read(ObjectMapper mapper, ChannelBufferInputStream in) throws IOException {
+                      return mapper.readValue((InputStream) in, String[].class);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void bareFullyQualifiedJsonSerializeMovesToJackson2() {
+        rewriteRun(
+          // Jackson 2's @JsonSerialize also makes a private field a property, as Jackson 1's did
+          //language=java
+          java(
+            """
+              class Bean {
+                  @org.codehaus.jackson.map.annotate.JsonSerialize
+                  private String field;
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+
+              class Bean {
+                  @JsonSerialize
+                  private String field;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void jodaModuleIsRegisteredOnMappersOfModuleThatDependsOnJoda() {
         rewriteRun(
           // ChangeType leaves Jackson 1's exceptions among those the method type says writeValueAsString throws
