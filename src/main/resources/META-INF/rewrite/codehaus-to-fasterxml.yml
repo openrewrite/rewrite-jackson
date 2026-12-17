@@ -75,6 +75,13 @@ recipeList:
       methodPattern: org.codehaus.jackson.map.MapperConfig withDateFormat(java.text.DateFormat)
       newMethodName: with
       matchOverrides: true
+  # Jackson 2 deprecated ObjectNode.put(String, JsonNode) and putAll in favour of replace and setAll, which return the same
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.node.ObjectNode put(java.lang.String, org.codehaus.jackson.JsonNode)
+      newMethodName: replace
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.node.ObjectNode putAll(..)
+      newMethodName: setAll
   - org.openrewrite.java.ChangeMethodName:
       methodPattern: org.codehaus.jackson.JsonNode getFieldNames()
       newMethodName: fieldNames
@@ -1538,8 +1545,9 @@ displayName: Migrate the Jackson Codehaus (legacy) companion modules to Jackson 
 description: >-
   Moves the types of the Jackson 1 `jackson-jaxrs`, `jackson-xc`, `jackson-smile` and `jackson-mrbean` modules to their
   counterparts in `jackson-jaxrs-json-provider`, `jackson-module-jaxb-annotations`, `jackson-dataformat-smile` and
-  `jackson-module-mrbean`. Types with no Jackson 2 counterpart, such as `XmlAdapterJsonSerializer`, keep their Jackson 1
-  names.
+  `jackson-module-mrbean`. Types with no Jackson 2 counterpart, such as `XmlAdapterJsonSerializer`, and those whose counterpart
+  Jackson 2 deprecated, `DomElementJsonSerializer` and `DomElementJsonDeserializer`, keep their Jackson 1 names, for
+  `FindJackson1TypesWithoutJackson2Equivalent` to mark.
 tags:
   - jackson-2
 preconditions:
@@ -1573,12 +1581,6 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.xc.DataHandlerJsonSerializer
       newFullyQualifiedTypeName: com.fasterxml.jackson.module.jaxb.ser.DataHandlerJsonSerializer
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.codehaus.jackson.xc.DomElementJsonDeserializer
-      newFullyQualifiedTypeName: com.fasterxml.jackson.module.jaxb.deser.DomElementJsonDeserializer
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.codehaus.jackson.xc.DomElementJsonSerializer
-      newFullyQualifiedTypeName: com.fasterxml.jackson.module.jaxb.ser.DomElementJsonSerializer
   # smile
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.smile.SmileGenerator$Feature
@@ -1639,16 +1641,14 @@ description: >-
   moved that support to the `jackson-datatype-joda` module. Where the Jackson 1 Joda serializers are added to a
   `SimpleModule` registered on a mapper, registers `JodaModule` on that mapper instead. Moves each other Jackson 1 Joda
   serializer and deserializer, such as the one named in `@JsonSerialize(using = JodaSerializers.DateTimeSerializer.class)`,
-  to its counterpart in `jackson-datatype-joda`, which `CodehausDependencyToFasterXML` adds where they are used.
+  to its counterpart in `jackson-datatype-joda`, which `CodehausDependencyToFasterXML` adds where they are used, other
+  than those of `DateMidnight`, which Joda and `jackson-datatype-joda` deprecated.
   `FindJackson1TypesWithoutJackson2Equivalent` marks the other references to `JodaSerializers` and `JodaDeserializers`,
   where registering `JodaModule` takes their place.
 tags:
   - jackson-2
 recipeList:
   - org.openrewrite.java.jackson.codehaus.MigrateJodaModuleRegistration
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaSerializers$DateMidnightSerializer
-      newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.ser.DateMidnightSerializer
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaSerializers$DateTimeSerializer
       newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.ser.DateTimeSerializer
@@ -1658,9 +1658,6 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaSerializers$LocalDateTimeSerializer
       newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.ser.LocalDateTimeSerializer
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaDeserializers$DateMidnightDeserializer
-      newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.deser.DateMidnightDeserializer
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaDeserializers$DateTimeDeserializer
       newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.deser.DateTimeDeserializer

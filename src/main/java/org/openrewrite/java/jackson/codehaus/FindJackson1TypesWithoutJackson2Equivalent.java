@@ -252,6 +252,14 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<S
     }
 
     static String advice(String type) {
+        if (type.startsWith("org.codehaus.jackson.map.ext.Joda") && type.contains("DateMidnight")) {
+            return "Joda deprecated DateMidnight, and jackson-datatype-joda its serializers with it: hold the value in a " +
+                   "LocalDate or DateTime, and register com.fasterxml.jackson.datatype.joda.JodaModule with ObjectMapper.registerModule";
+        }
+        if (type.startsWith("org.codehaus.jackson.xc.DomElementJson")) {
+            return "Jackson 2 deprecated its counterpart in jackson-module-jaxb-annotations: write the DOM element with a " +
+                   "serializer of your own, or as XML text with com.fasterxml.jackson.databind.ext.DOMSerializer, which changes the JSON";
+        }
         if (type.startsWith("org.codehaus.jackson.map.ext.Joda")) {
             return "Jackson 2 handles Joda types in jackson-datatype-joda: register com.fasterxml.jackson.datatype.joda.JodaModule " +
                    "with ObjectMapper.registerModule, or name its serializers in com.fasterxml.jackson.datatype.joda.ser and .deser";

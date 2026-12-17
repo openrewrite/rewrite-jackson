@@ -354,14 +354,14 @@ class CodehausToFasterXMLTest implements RewriteTest {
 
     @Test
     void everyCompanionModuleTargetTypeExistsInJackson2() throws Exception {
-        assertTargetTypesExist("org.openrewrite.java.jackson.CodehausModulesToFasterXML", 25,
+        assertTargetTypesExist("org.openrewrite.java.jackson.CodehausModulesToFasterXML", 24,
           "jackson-jaxrs-base", "jackson-jaxrs-json-provider", "jackson-module-jaxb-annotations",
           "jackson-dataformat-smile-2", "jackson-module-mrbean");
     }
 
     @Test
     void everyJodaTargetTypeExistsInJackson2() throws Exception {
-        assertTargetTypesExist("org.openrewrite.java.jackson.codehaus.MigrateJodaSerializers", 9,
+        assertTargetTypesExist("org.openrewrite.java.jackson.codehaus.MigrateJodaSerializers", 7,
           "jackson-datatype-joda");
     }
 
@@ -630,6 +630,83 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   int count(ObjectMapper mapper, JsonNode node) throws Exception {
                       return mapper.readerFor(new TypeReference<List<String>>() {}).<List<String>>readValue(node).size();
                   }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void objectNodePutOfNodeBecomesReplace() {
+        rewriteRun(
+          // the calls keep the method types of Jackson 1's ObjectNode, whose put of a value returns nothing
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.JsonNode;
+              import org.codehaus.jackson.node.ObjectNode;
+
+              import java.util.Map;
+
+              class Test {
+                  JsonNode copy(ObjectNode target, JsonNode value, Map<String, JsonNode> values, ObjectNode other) {
+                      target.put("name", "value");
+                      target.putAll(values);
+                      target.putAll(other);
+                      return target.put("node", value);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.JsonNode;
+              import com.fasterxml.jackson.databind.node.ObjectNode;
+
+              import java.util.Map;
+
+              class Test {
+                  JsonNode copy(ObjectNode target, JsonNode value, Map<String, JsonNode> values, ObjectNode other) {
+                      target.put("name", "value");
+                      target.setAll(values);
+                      target.setAll(other);
+                      return target.replace("node", value);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void typesWhoseCounterpartIsDeprecatedAreMarked() {
+        rewriteRun(
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(ParserTypes.Erasure).build()),
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+              import org.codehaus.jackson.map.ext.JodaSerializers;
+              import org.codehaus.jackson.xc.DomElementJsonSerializer;
+              import org.joda.time.DateMidnight;
+
+              class Test {
+                  @JsonSerialize(using = JodaSerializers.DateMidnightSerializer.class)
+                  DateMidnight day;
+
+                  DomElementJsonSerializer serializer = new DomElementJsonSerializer();
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+              import org.codehaus.jackson.map.ext.JodaSerializers;
+              import org.codehaus.jackson.xc.DomElementJsonSerializer;
+              import org.joda.time.DateMidnight;
+
+              class Test {
+                  @JsonSerialize(using = /*~~(Joda deprecated DateMidnight, and jackson-datatype-joda its serializers with it: hold the value in a LocalDate or DateTime, and register com.fasterxml.jackson.datatype.joda.JodaModule with ObjectMapper.registerModule)~~>*/JodaSerializers.DateMidnightSerializer.class)
+                  DateMidnight day;
+
+                  /*~~(Jackson 2 deprecated its counterpart in jackson-module-jaxb-annotations: write the DOM element with a serializer of your own, or as XML text with com.fasterxml.jackson.databind.ext.DOMSerializer, which changes the JSON)~~>*/DomElementJsonSerializer serializer = new /*~~(Jackson 2 deprecated its counterpart in jackson-module-jaxb-annotations: write the DOM element with a serializer of your own, or as XML text with com.fasterxml.jackson.databind.ext.DOMSerializer, which changes the JSON)~~>*/DomElementJsonSerializer();
               }
               """
           )
