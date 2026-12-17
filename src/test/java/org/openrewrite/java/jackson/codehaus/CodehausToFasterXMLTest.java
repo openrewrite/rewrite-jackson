@@ -714,6 +714,50 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void callOfAnotherLibrarysJackson1ApiIsMarkedAfterTheMigration() {
+        rewriteRun(
+          // the marked call doesn't compile against the library, which ChangeType moves to Jackson 2 in the call's type
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build())
+            .parser(JavaParser.fromJavaVersion()
+            .classpathFromResources(new InMemoryExecutionContext(), "jackson-core-asl", "jackson-mapper-asl",
+              "jackson-annotations-2", "jackson-core-2", "jackson-databind-2")
+            //language=java
+            .dependsOn("""
+              package org.apache.avro;
+
+              import org.codehaus.jackson.JsonNode;
+
+              public class Schema {
+                  public JsonNode getJsonProp(String name) { return null; }
+              }
+              """)),
+          //language=java
+          java(
+            """
+              import org.apache.avro.Schema;
+              import org.codehaus.jackson.JsonNode;
+
+              class Props {
+                  JsonNode prop(Schema schema) {
+                      return schema.getJsonProp("x");
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.JsonNode;
+              import org.apache.avro.Schema;
+
+              class Props {
+                  JsonNode prop(Schema schema) {
+                      return /*~~(org.apache.avro.Schema.getJsonProp is declared with the Jackson 1 type org.codehaus.jackson.JsonNode, which stays Jackson 1 where the code around it moves to Jackson 2: upgrade the library that declares it to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here)~~>*/schema.getJsonProp("x");
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void featuresThatJackson2MovedToMapperFeature() {
         rewriteRun(
           // the configure calls keep the method types of Jackson 1's configure(Feature, boolean), which Jackson 2 overloads
