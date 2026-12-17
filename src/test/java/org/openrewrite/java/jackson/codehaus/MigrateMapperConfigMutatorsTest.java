@@ -68,7 +68,7 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
 
               class Sink {
                   void configure(ObjectMapper mapper) {
-                      mapper.setDateFormat(new SimpleDateFormat("yyyy-MM-dd"));
+                      mapper.setSerializationConfig(mapper.getSerializationConfig().withDateFormat(new SimpleDateFormat("yyyy-MM-dd")));
                       mapper.disable( SerializationConfig.Feature.FLUSH_AFTER_WRITE_VALUE );
                       mapper.enable(SerializationConfig.Feature.INDENT_OUTPUT);
                       mapper.configure(SerializationConfig.Feature.WRAP_ROOT_VALUE, false);
@@ -316,12 +316,11 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
     }
 
     @Test
-    void mixInsOnMapperConfigBecomeMapperMixIns() {
+    void mixInsOnMapperConfigAreMarked() {
         rewriteRun(
           //language=java
           java(
             """
-              import org.codehaus.jackson.map.AnnotationIntrospector;
               import org.codehaus.jackson.map.ObjectMapper;
 
               import java.util.HashMap;
@@ -330,22 +329,17 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
               class JsonMetadataParser {
                   private final ObjectMapper objectMapper = new ObjectMapper();
 
-                  JsonMetadataParser(AnnotationIntrospector introspector) {
+                  JsonMetadataParser() {
                       objectMapper.getDeserializationConfig().addMixInAnnotations(MetadataType.class, MetadataTypeMixin.class);
-                      objectMapper.getDeserializationConfig().addMixInAnnotations(ListMetadataType.class, ListMetadataTypeMixin.class);
                       Map<Class<?>, Class<?>> mixIns = new HashMap<>();
                       objectMapper.getSerializationConfig().setMixInAnnotations(mixIns);
-                      objectMapper.getSerializationConfig().setAnnotationIntrospector(introspector);
                   }
 
                   static class MetadataType {}
                   static class MetadataTypeMixin {}
-                  static class ListMetadataType {}
-                  static class ListMetadataTypeMixin {}
               }
               """,
             """
-              import org.codehaus.jackson.map.AnnotationIntrospector;
               import org.codehaus.jackson.map.ObjectMapper;
 
               import java.util.HashMap;
@@ -354,18 +348,14 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
               class JsonMetadataParser {
                   private final ObjectMapper objectMapper = new ObjectMapper();
 
-                  JsonMetadataParser(AnnotationIntrospector introspector) {
-                      objectMapper.addMixIn(MetadataType.class, MetadataTypeMixin.class);
-                      objectMapper.addMixIn(ListMetadataType.class, ListMetadataTypeMixin.class);
+                  JsonMetadataParser() {
+                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addMixInAnnotations: Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper)~~>*/objectMapper.getDeserializationConfig().addMixInAnnotations(MetadataType.class, MetadataTypeMixin.class);
                       Map<Class<?>, Class<?>> mixIns = new HashMap<>();
-                      objectMapper.setMixIns(mixIns);
-                      objectMapper.setAnnotationIntrospector(introspector);
+                      /*~~(Jackson 2's SerializationConfig is immutable and has no setMixInAnnotations: Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, call ObjectMapper.setMixIns(Map<Class<?>, Class<?>>) on the mapper)~~>*/objectMapper.getSerializationConfig().setMixInAnnotations(mixIns);
                   }
 
                   static class MetadataType {}
                   static class MetadataTypeMixin {}
-                  static class ListMetadataType {}
-                  static class ListMetadataTypeMixin {}
               }
               """
           )
@@ -373,7 +363,127 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
     }
 
     @Test
-    void localConfigWithMixIn() {
+    void dateFormatAndIntrospectorStayOnTheirConfig() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.AnnotationIntrospector;
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              import java.text.SimpleDateFormat;
+
+              class Sink {
+                  ObjectMapper mapper = new ObjectMapper();
+
+                  void configure(AnnotationIntrospector introspector) {
+                      mapper.getDeserializationConfig().setDateFormat(new SimpleDateFormat("yyyy-MM-dd"));
+                      this.mapper.getSerializationConfig().setAnnotationIntrospector(introspector);
+                  }
+              }
+              """,
+            """
+              import org.codehaus.jackson.map.AnnotationIntrospector;
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              import java.text.SimpleDateFormat;
+
+              class Sink {
+                  ObjectMapper mapper = new ObjectMapper();
+
+                  void configure(AnnotationIntrospector introspector) {
+                      mapper.setDeserializationConfig(mapper.getDeserializationConfig().withDateFormat(new SimpleDateFormat("yyyy-MM-dd")));
+                      this.mapper.setSerializationConfig(this.mapper.getSerializationConfig().withAnnotationIntrospector(introspector));
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void dateFormatOnLocalConfigAndInSubclass() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.DeserializationConfig;
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              import java.text.DateFormat;
+
+              class Codec extends ObjectMapper {
+                  Codec(DateFormat df) {
+                      getDeserializationConfig().setDateFormat(df);
+                  }
+
+                  static void configure(ObjectMapper m, DateFormat df) {
+                      DeserializationConfig dc = m.getDeserializationConfig();
+                      dc.setDateFormat(df);
+                      m.setDeserializationConfig(dc);
+                  }
+              }
+              """,
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              import java.text.DateFormat;
+
+              class Codec extends ObjectMapper {
+                  Codec(DateFormat df) {
+                      setDeserializationConfig(getDeserializationConfig().withDateFormat(df));
+                  }
+
+                  static void configure(ObjectMapper m, DateFormat df) {
+                      m.setDeserializationConfig(m.getDeserializationConfig().withDateFormat(df));
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void dateFormatOnMapperOfACallIsMarked() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              import java.text.DateFormat;
+
+              class Sink {
+                  ObjectMapper mapper() {
+                      return new ObjectMapper();
+                  }
+
+                  void configure(DateFormat df) {
+                      mapper().getDeserializationConfig().setDateFormat(df);
+                  }
+              }
+              """,
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              import java.text.DateFormat;
+
+              class Sink {
+                  ObjectMapper mapper() {
+                      return new ObjectMapper();
+                  }
+
+                  void configure(DateFormat df) {
+                      /*~~(Jackson 2's DeserializationConfig is immutable and has no setDateFormat: call ObjectMapper.setConfig(mapper.getDeserializationConfig().with(DateFormat)) on the mapper, which changes the DeserializationConfig alone)~~>*/mapper().getDeserializationConfig().setDateFormat(df);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void localConfigWithMixInIsMarked() {
         rewriteRun(
           //language=java
           java(
@@ -396,8 +506,10 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
 
               class Sink {
                   void configure(ObjectMapper m) {
-                      m.addMixIn(String.class, Object.class);
-                      m.disable(DeserializationConfig.Feature.FAIL_ON_UNKNOWN_PROPERTIES);
+                      DeserializationConfig dc = m.getDeserializationConfig();
+                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addMixInAnnotations: Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper)~~>*/dc.addMixInAnnotations(String.class, Object.class);
+                      /*~~(Jackson 2's DeserializationConfig is immutable and has no disable: call ObjectMapper.disable(DeserializationFeature) on the mapper)~~>*/dc.disable(DeserializationConfig.Feature.FAIL_ON_UNKNOWN_PROPERTIES);
+                      m.setDeserializationConfig(dc);
                   }
               }
               """
@@ -434,7 +546,7 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
                       /*~~(Jackson 2's SerializationConfig is immutable and has no insertAnnotationIntrospector: call ObjectMapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(introspector, mapper.getSerializationConfig().getAnnotationIntrospector())) on the mapper, or setAnnotationIntrospectors to keep the configs apart)~~>*/mapper.getSerializationConfig().insertAnnotationIntrospector(introspector);
                       /*~~(Jackson 2's DeserializationConfig is immutable and has no appendAnnotationIntrospector: call ObjectMapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(mapper.getSerializationConfig().getAnnotationIntrospector(), introspector)) on the mapper, or setAnnotationIntrospectors to keep the configs apart)~~>*/mapper.getDeserializationConfig().appendAnnotationIntrospector(introspector);
                       /*~~(Jackson 2's SerializationConfig is immutable and has no setSerializationView: call ObjectMapper.setConfig(mapper.getSerializationConfig().withView(view)) on the mapper, or write with mapper.writerWithView(view))~~>*/mapper.getSerializationConfig().setSerializationView(String.class);
-                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addMixInAnnotations: call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper)~~>*/config.addMixInAnnotations(String.class, Object.class);
+                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addMixInAnnotations: Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper)~~>*/config.addMixInAnnotations(String.class, Object.class);
                   }
               }
               """

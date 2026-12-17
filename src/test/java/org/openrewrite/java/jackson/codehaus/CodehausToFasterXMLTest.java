@@ -616,7 +616,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   void read(String json) throws Exception {
                       SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ");
                       ObjectMapper objectMapper = new ObjectMapper();
-                      objectMapper.setDateFormat(simpleDateFormat);
+                      objectMapper.setConfig(objectMapper.getSerializationConfig().with(simpleDateFormat));
                       objectMapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
                   }
 
@@ -633,7 +633,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
-    void mixInsOnMapperConfigBecomeJackson2MapperMixIns() {
+    void mixInsOnOneMapperConfigAreMarked() {
         rewriteRun(
           //language=java
           java(
@@ -664,8 +664,8 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   private final ObjectMapper objectMapper = new ObjectMapper();
 
                   JsonMetadataParser() {
-                      objectMapper.addMixIn(MetadataType.class, MetadataTypeMixin.class);
-                      objectMapper.addMixIn(ListMetadataType.class, ListMetadataTypeMixin.class);
+                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addMixInAnnotations: Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper)~~>*/objectMapper.getDeserializationConfig().addMixInAnnotations(MetadataType.class, MetadataTypeMixin.class);
+                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addMixInAnnotations: Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper)~~>*/objectMapper.getDeserializationConfig().addMixInAnnotations(ListMetadataType.class, ListMetadataTypeMixin.class);
                   }
 
                   static class MetadataType {}

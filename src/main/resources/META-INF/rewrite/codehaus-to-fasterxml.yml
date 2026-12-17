@@ -70,6 +70,10 @@ recipeList:
       newMethodName: with
       matchOverrides: true
   - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.map.MapperConfig withDateFormat(java.text.DateFormat)
+      newMethodName: with
+      matchOverrides: true
+  - org.openrewrite.java.ChangeMethodName:
       methodPattern: org.codehaus.jackson.JsonNode getFieldNames()
       newMethodName: fieldNames
       matchOverrides: true
