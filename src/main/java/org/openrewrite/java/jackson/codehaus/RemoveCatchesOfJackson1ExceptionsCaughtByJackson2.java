@@ -25,6 +25,7 @@ import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.*;
+import org.openrewrite.marker.SearchResult;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,7 +48,12 @@ public class RemoveCatchesOfJackson1ExceptionsCaughtByJackson2 extends Recipe {
                                "an earlier `catch` of the same `try`, or another alternative of the same multi-catch, " +
                                "names a Jackson 2 exception whose Jackson 1 counterpart is that exception or one of its " +
                                "supertypes. Once the migration moves the Jackson 1 exception, the compiler rejects such a " +
-                               "catch as already caught.";
+                               "catch as already caught. A catch whose handling differs from the earlier catch's is " +
+                               "marked rather than removed, so no handling is lost.";
+
+    private static final String DIFFERENT_HANDLER = "An earlier catch of a Jackson 2 exception covers this once the " +
+                                                    "Jackson 1 exception moves to Jackson 2, but handles it differently; " +
+                                                    "merge this handling into that catch by hand";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -56,41 +62,70 @@ public class RemoveCatchesOfJackson1ExceptionsCaughtByJackson2 extends Recipe {
             public J.Try visitTry(J.Try tryable, ExecutionContext ctx) {
                 J.Try t = super.visitTry(tryable, ctx);
                 List<JavaType> earlier = new ArrayList<>();
-                J.Try result = t.withCatches(ListUtils.map(t.getCatches(), c -> {
+                List<J.Try.Catch> earlierCatches = new ArrayList<>();
+                return t.withCatches(ListUtils.map(t.getCatches(), c -> {
                     TypeTree caught = c.getParameter().getTree().getTypeExpression();
                     List<JavaType> types = caughtTypes(caught);
+                    J.Try.Catch result = c;
                     if (caught instanceof J.MultiCatch) {
                         J.MultiCatch multi = (J.MultiCatch) caught;
                         List<NameTree> alternatives = multi.getAlternatives();
-                        List<NameTree> kept = ListUtils.map(alternatives, a ->
-                                isCovered(a.getType(), earlier, others(types, a.getType())) ? null : a);
-                        earlier.addAll(types);
-                        if (kept.isEmpty()) {
-                            return null;
+                        List<NameTree> kept = new ArrayList<>();
+                        boolean differentHandler = false;
+                        for (NameTree a : alternatives) {
+                            if (covering(a.getType(), others(types, a.getType())) != null) {
+                                // the same handler catches it beside the Jackson 2 alternative
+                                continue;
+                            }
+                            JavaType by = covering(a.getType(), earlier);
+                            if (by != null && sameHandler(earlierCatches.get(earlier.indexOf(by)), c)) {
+                                continue;
+                            }
+                            differentHandler |= by != null;
+                            kept.add(a);
                         }
-                        if (kept.size() == alternatives.size()) {
-                            return c;
+                        if (kept.size() < alternatives.size()) {
+                            removeImports(alternatives, kept);
+                            TypeTree replacement = kept.size() == 1 ?
+                                    kept.get(0).withPrefix(multi.getPrefix()) :
+                                    multi.getPadding().withAlternatives(keepPadding(multi, kept));
+                            result = c.withParameter(c.getParameter().withTree(
+                                    c.getParameter().getTree().withTypeExpression(replacement)));
                         }
-                        removeImports(alternatives, kept);
-                        TypeTree replacement = kept.size() == 1 ?
-                                kept.get(0).withPrefix(multi.getPrefix()) :
-                                multi.getPadding().withAlternatives(keepPadding(multi, kept));
-                        return c.withParameter(c.getParameter().withTree(
-                                c.getParameter().getTree().withTypeExpression(replacement)));
+                        if (differentHandler) {
+                            result = SearchResult.found(result, DIFFERENT_HANDLER);
+                        }
+                    } else {
+                        JavaType by = covering(caught == null ? null : caught.getType(), earlier);
+                        if (by != null) {
+                            if (sameHandler(earlierCatches.get(earlier.indexOf(by)), c)) {
+                                removeImport(caught.getType());
+                                result = null;
+                            } else {
+                                result = SearchResult.found(c, DIFFERENT_HANDLER);
+                            }
+                        }
                     }
-                    boolean covered = isCovered(caught == null ? null : caught.getType(), earlier, new ArrayList<>());
-                    earlier.addAll(types);
-                    if (covered && caught != null) {
-                        removeImport(caught.getType());
-                        return null;
+                    for (JavaType type : types) {
+                        earlier.add(type);
+                        earlierCatches.add(c);
                     }
-                    return c;
+                    return result;
                 }));
-                if (result.getCatches().isEmpty() && result.getFinally() == null) {
-                    // Every catch was covered and removed, which leaves the try invalid; keep it as it was
-                    return t;
-                }
-                return result;
+            }
+
+            /**
+             * Whether removing the later catch loses nothing: it names its exception as the earlier catch does and
+             * handles it the same way.
+             */
+            private boolean sameHandler(J.Try.Catch earlierCatch, J.Try.Catch later) {
+                return earlierCatch.getParameter().getTree().getVariables().get(0).getSimpleName()
+                               .equals(later.getParameter().getTree().getVariables().get(0).getSimpleName()) &&
+                       normalized(earlierCatch.getBody()).equals(normalized(later.getBody()));
+            }
+
+            private String normalized(J.Block body) {
+                return body.withPrefix(Space.EMPTY).printTrimmed(getCursor()).replaceAll("\\s+", " ");
             }
 
             private void removeImports(List<NameTree> alternatives, List<NameTree> kept) {
@@ -149,17 +184,15 @@ public class RemoveCatchesOfJackson1ExceptionsCaughtByJackson2 extends Recipe {
     }
 
     /**
-     * Whether the Jackson 1 exception will be a subtype of, or the same as, one of the Jackson 2 exceptions caught
-     * before it or beside it once it moves to Jackson 2.
+     * The Jackson 2 exception, among those caught before the Jackson 1 exception or beside it, that will cover it once
+     * it moves to Jackson 2: the same type or one of its supertypes. {@code null} when there is none.
      */
-    private static boolean isCovered(@Nullable JavaType type, List<JavaType> earlier, List<JavaType> beside) {
+    private static @Nullable JavaType covering(@Nullable JavaType type, List<JavaType> candidates) {
         JavaType.FullyQualified jackson1 = TypeUtils.asFullyQualified(type);
         if (jackson1 == null || !jackson1.getFullyQualifiedName().startsWith("org.codehaus.jackson.")) {
-            return false;
+            return null;
         }
-        List<JavaType> covering = new ArrayList<>(earlier);
-        covering.addAll(beside);
-        for (JavaType c : covering) {
+        for (JavaType c : candidates) {
             JavaType.FullyQualified jackson2 = TypeUtils.asFullyQualified(c);
             if (jackson2 == null || !jackson2.getFullyQualifiedName().startsWith("com.fasterxml.jackson.")) {
                 continue;
@@ -167,10 +200,10 @@ public class RemoveCatchesOfJackson1ExceptionsCaughtByJackson2 extends Recipe {
             for (Map.Entry<String, String> counterpart : Jackson2Counterparts.types().entrySet()) {
                 if (counterpart.getValue().replace('$', '.').equals(jackson2.getFullyQualifiedName().replace('$', '.')) &&
                     TypeUtils.isAssignableTo(counterpart.getKey().replace('$', '.'), jackson1)) {
-                    return true;
+                    return c;
                 }
             }
         }
-        return false;
+        return null;
     }
 }

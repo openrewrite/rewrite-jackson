@@ -89,6 +89,59 @@ class RemoveCatchesOfJackson1ExceptionsCaughtByJackson2Test implements RewriteTe
     }
 
     @Test
+    void coveredCatchThatHandlesDifferentlyIsMarkedNotRemoved() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.core.JsonProcessingException;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import org.codehaus.jackson.map.JsonMappingException;
+
+              import java.io.IOException;
+
+              class Writer {
+                  void write(ObjectMapper mapper, Object value) {
+                      try {
+                          System.out.println(mapper.writeValueAsString(value));
+                          new org.codehaus.jackson.map.ObjectMapper().writeValueAsString(value);
+                      } catch (JsonProcessingException e) {
+                          e.printStackTrace();
+                      } catch (JsonMappingException e) {
+                          throw new IllegalArgumentException(e);
+                      } catch (IOException e) {
+                          e.printStackTrace();
+                      }
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.core.JsonProcessingException;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import org.codehaus.jackson.map.JsonMappingException;
+
+              import java.io.IOException;
+
+              class Writer {
+                  void write(ObjectMapper mapper, Object value) {
+                      try {
+                          System.out.println(mapper.writeValueAsString(value));
+                          new org.codehaus.jackson.map.ObjectMapper().writeValueAsString(value);
+                      } catch (JsonProcessingException e) {
+                          e.printStackTrace();
+                      } /*~~(An earlier catch of a Jackson 2 exception covers this once the Jackson 1 exception moves to Jackson 2, but handles it differently; merge this handling into that catch by hand)~~>*/catch (JsonMappingException e) {
+                          throw new IllegalArgumentException(e);
+                      } catch (IOException e) {
+                          e.printStackTrace();
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void alternativeOfMultiCatchCoveredByJackson2IsRemoved() {
         rewriteRun(
           //language=java

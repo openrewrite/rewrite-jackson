@@ -23,6 +23,8 @@ import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.Recipe;
 import org.openrewrite.config.Environment;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.maven.tree.MavenResolutionResult;
+import org.openrewrite.maven.tree.Scope;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
@@ -720,6 +722,66 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     .doesNotContain("org.codehaus.jackson")
                     .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.(?!6\\.)\\d+\\.\\d+</version>");
                   return actual;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
+    void jodaModuleAndJacksonCoreFollowTransitiveJackson2RaisedTo267() {
+        rewriteRun(
+          spec -> spec.recipe(Environment.builder()
+            .scanRuntimeClasspath("org.openrewrite.java.jackson")
+            .build()
+            .activateRecipes(
+              "org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules",
+              "org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML",
+              "org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules",
+              "org.openrewrite.java.jackson.codehaus.AddJodaModuleToJackson1ModulesOfJoda",
+              "org.openrewrite.java.jackson.codehaus.AlignJackson2ForJackson1Modules")),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER)),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.apache.avro</groupId>
+                            <artifactId>avro</artifactId>
+                            <version>1.7.7</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>io.dropwizard.metrics</groupId>
+                            <artifactId>metrics-json</artifactId>
+                            <version>3.1.0</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>joda-time</groupId>
+                            <artifactId>joda-time</artifactId>
+                            <version>2.9.9</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> actual).afterRecipe(doc -> {
+                  // jackson-datatype-joda added directly at an older version would bring an older jackson-core
+                  // nearer than jackson-databind does, which fails at runtime with NoSuchMethodError
+                  MavenResolutionResult mrr = doc.getMarkers().findFirst(MavenResolutionResult.class).orElseThrow();
+                  for (String ga : List.of("com.fasterxml.jackson.core:jackson-core", "com.fasterxml.jackson.core:jackson-databind",
+                    "com.fasterxml.jackson.core:jackson-annotations", "com.fasterxml.jackson.datatype:jackson-datatype-joda")) {
+                      String artifactId = ga.substring(ga.indexOf(':') + 1);
+                      assertThat(mrr.findDependencies(ga.substring(0, ga.indexOf(':')), artifactId, Scope.Runtime))
+                        .as(artifactId)
+                        .isNotEmpty()
+                        .allSatisfy(d -> assertThat(d.getVersion()).as(artifactId).isEqualTo("2.6.7"));
+                  }
               })
             )
           )

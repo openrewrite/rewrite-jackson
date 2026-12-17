@@ -35,6 +35,7 @@ recipeList:
       version: 2.x
   - org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules
   - org.openrewrite.java.jackson.codehaus.AddJodaModuleToJackson1ModulesOfJoda
+  - org.openrewrite.java.jackson.codehaus.AlignJackson2ForJackson1Modules
   - org.openrewrite.java.jackson.codehaus.FindJackson1TypesWithoutJackson2Equivalent
 
 ---
@@ -1771,3 +1772,38 @@ recipeList:
       onlyIfUsing: org.codehaus.jackson.map.ObjectMapper
       familyPattern: com.fasterxml.jackson*
       acceptTransitive: true
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.codehaus.AlignJackson2ForJackson1Modules
+displayName: Align Jackson 2 artifacts at 2.6.7 or newer in modules that get Jackson 1 only transitively
+description: >-
+  Runs after `AddJodaModuleToJackson1ModulesOfJoda`, in the modules where `UpgradeTransitiveJackson2ForJackson1Modules`
+  raises transitive Jackson 2 to 2.6.7. Upgrades the Jackson 2 artifacts the module declares below 2.6.7, such as a
+  `jackson-datatype-joda` added at the version of the older transitive Jackson 2, and raises `jackson-core` that reaches
+  the module below 2.6.7. Otherwise an older `jackson-core`, brought nearer than `jackson-databind` brings its own,
+  fails at runtime with `NoSuchMethodError` beside `jackson-databind` 2.6.7. Newer versions are left alone.
+tags:
+  - jackson-2
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.codehaus.jackson
+      artifactIdPattern: "*"
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.codehaus.jackson
+      artifactIdPattern: "*"
+      onlyDirect: true
+      invertMarking: true
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: com.fasterxml.jackson.core
+      artifactIdPattern: jackson-databind
+      version: "(,2.6)"
+recipeList:
+  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
+      groupId: com.fasterxml.jackson*
+      artifactId: "*"
+      newVersion: 2.6.7
+  - org.openrewrite.java.dependencies.UpgradeTransitiveDependencyVersion:
+      groupId: com.fasterxml.jackson.core
+      artifactId: jackson-core
+      version: 2.6.7
