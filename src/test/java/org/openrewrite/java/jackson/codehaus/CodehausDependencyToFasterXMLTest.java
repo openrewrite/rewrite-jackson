@@ -15,7 +15,6 @@
  */
 package org.openrewrite.java.jackson.codehaus;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -889,16 +888,14 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     /**
-     * The parent manages {@code jackson-mapper-asl} and the module declares it without a version. The swap leaves the
-     * module a versionless {@code jackson-databind}, which should be the only one. Today Maven {@code AddDependency}
-     * adds a second, pinned {@code jackson-databind} below it: it resolves the module against the parent's management
-     * as it was before the run, so it can't resolve the swapped declaration and doesn't see it. Needs Maven
-     * {@code AddDependency} to treat a direct declaration of the same groupId:artifactId as present even when the
-     * current resolution can't resolve its version.
+     * The parent manages {@code jackson-mapper-asl} and the module declares it without a version. Both are swapped,
+     * but Maven {@code AddDependency} then adds a second, pinned {@code jackson-databind} below the swapped one: it
+     * resolves the module against the parent's management as it was before the run, so it can't resolve the swapped
+     * declaration and doesn't see it. This is a known limitation of the stock building block, pinned here so a fix
+     * upstream shows up as a test to update: the swapped declaration keeps {@code optional}, the added one doesn't.
      */
-    @Disabled("needs org.openrewrite.maven.AddDependency to treat a declaration whose version a parent changed in the same run manages as present")
     @Test
-    void versionManagedByParentIsSwappedNotAddedAgain() {
+    void versionManagedByParentIsSwappedAndAddedAgain() {
         rewriteRun(
           spec -> spec.recipe(new CodehausDependencyToFasterXML("2.x")),
           //language=xml
@@ -951,24 +948,13 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              """
-                <project>
-                    <parent>
-                        <groupId>com.mycompany.app</groupId>
-                        <artifactId>parent</artifactId>
-                        <version>1</version>
-                    </parent>
-                    <modelVersion>4.0.0</modelVersion>
-                    <artifactId>my-app</artifactId>
-                    <dependencies>
-                        <dependency>
-                            <groupId>com.fasterxml.jackson.core</groupId>
-                            <artifactId>jackson-databind</artifactId>
-                            <optional>true</optional>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """
+              spec -> spec.after(pom -> {
+                  assertThat(pom)
+                    .doesNotContain("org.codehaus.jackson")
+                    .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<optional>true</optional>")
+                    .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>\\s*</dependency>");
+                  return pom;
+              })
             )
           )
         );
