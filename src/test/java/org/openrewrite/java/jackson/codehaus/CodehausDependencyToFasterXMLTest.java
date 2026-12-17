@@ -492,8 +492,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     @Test
     void jackson2Below26IsUpgradedTo267() {
         rewriteRun(
-          // jackson-databind has patch releases of 2.6.7, the latest of which the upgrade picks once it is added
-          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2).expectedCyclesThatMakeChanges(2),
+          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2),
           mavenProject("my-app",
             //language=java
             srcMainJava(java(MAPPER_USER)),
@@ -534,7 +533,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                         <dependency>
                             <groupId>com.fasterxml.jackson.core</groupId>
                             <artifactId>jackson-databind</artifactId>
-                            <version>2.6.7.5</version>
+                            <version>2.6.7</version>
                         </dependency>
                         <dependency>
                             <groupId>org.apache.avro</groupId>
@@ -544,6 +543,59 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """
+            )
+          )
+        );
+    }
+
+    @Test
+    void jodaModuleIsAddedAtAVersionItHasWhereJackson2IsRaised() {
+        rewriteRun(
+          spec -> spec.recipe(Environment.builder()
+            .scanRuntimeClasspath("org.openrewrite.java.jackson")
+            .build()
+            .activateRecipes(
+              "org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules",
+              "org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML",
+              "org.openrewrite.java.jackson.codehaus.AddJodaModuleToJackson1ModulesOfJoda")),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER)),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-databind</artifactId>
+                            <version>2.6.6</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>joda-time</groupId>
+                            <artifactId>joda-time</artifactId>
+                            <version>2.9.9</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.apache.avro</groupId>
+                            <artifactId>avro</artifactId>
+                            <version>1.7.7</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> {
+                  // jackson-databind alone has 2.6.7.x patch releases, which jackson-datatype-joda can't take
+                  assertThat(actual)
+                    .doesNotContain("2.6.7.")
+                    .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.6\\.7</version>")
+                    .containsPattern("<artifactId>jackson-datatype-joda</artifactId>\\s*<version>2\\.6\\.7</version>");
+                  return actual;
+              })
             )
           )
         );
@@ -594,7 +646,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                             <dependency>
                                 <groupId>com.fasterxml.jackson.core</groupId>
                                 <artifactId>jackson-databind</artifactId>
-                                <version>2.6.7.5</version>
+                                <version>2.6.7</version>
                             </dependency>
                         </dependencies>
                     </dependencyManagement>

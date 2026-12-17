@@ -1682,8 +1682,8 @@ displayName: Upgrade Jackson 2 below 2.6 in modules that use Jackson 1
 description: >-
   Code that `CodehausToFasterXML` migrates calls Jackson 2 API that arrived in 2.6, such as `ObjectMapper#readerFor`.
   In a module that depends on Jackson 1, upgrades the Jackson 2 artifacts it already has below 2.6, declared or
-  reaching it transitively, to the latest 2.6 release. Newer versions are left alone, and so are modules that don't
-  depend on Jackson 1.
+  reaching it transitively, to 2.6.7. That is the last 2.6 release every Jackson 2 artifact has, so artifacts added at
+  the version of the others resolve. Newer versions are left alone, and so are modules that don't depend on Jackson 1.
 tags:
   - jackson-2
 preconditions:
@@ -1694,11 +1694,11 @@ recipeList:
   - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
       groupId: com.fasterxml.jackson*
       artifactId: "*"
-      newVersion: 2.6.x
+      newVersion: 2.6.7
   - org.openrewrite.java.dependencies.UpgradeTransitiveDependencyVersion:
       groupId: com.fasterxml.jackson*
       artifactId: "*"
-      version: 2.6.x
+      version: 2.6.7
 
 ---
 type: specs.openrewrite.org/v1beta/recipe
