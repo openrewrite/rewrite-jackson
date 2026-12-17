@@ -685,6 +685,48 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void transitiveJackson2IsNotHeldBackWhereJackson1IsDeclared() {
+        rewriteRun(
+          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER)),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.glassfish.jersey.media</groupId>
+                            <artifactId>jersey-media-json-jackson</artifactId>
+                            <version>2.22.2</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> {
+                  // the swapped jackson-databind is the newest 2.x, which jersey's transitive Jackson 2 mustn't be pinned below
+                  assertThat(actual)
+                    .doesNotContain("<dependencyManagement>")
+                    .doesNotContain("org.codehaus.jackson")
+                    .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.(?!6\\.)\\d+\\.\\d+</version>");
+                  return actual;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
     void transitiveJackson2Below26IsUpgraded() {
         rewriteRun(
           spec -> spec.recipe(WITH_MINIMUM_JACKSON_2),

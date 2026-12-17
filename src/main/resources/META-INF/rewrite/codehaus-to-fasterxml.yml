@@ -1700,19 +1700,24 @@ recipeList:
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules
-displayName: Upgrade transitive Jackson 2 below 2.6 in modules that still get Jackson 1 transitively
+displayName: Upgrade transitive Jackson 2 below 2.6 in modules that get Jackson 1 only transitively
 description: >-
   Code that `CodehausToFasterXML` migrates calls Jackson 2 API that arrived in 2.6, such as `ObjectMapper#readerFor`.
-  Runs after `CodehausDependencyToFasterXML`. In a module that Jackson 1 still reaches transitively, where that recipe
-  took the Jackson 2 it found there rather than add its own, upgrades the Jackson 2 artifacts that reach it
-  transitively below 2.6 to 2.6.7. Modules that declare `jackson-databind` 2.6 or newer, as where a declared Jackson 1
-  was swapped for the newest Jackson 2, are left alone, so their Jackson 2 artifacts aren't held back.
+  In a module that Jackson 1 reaches only transitively, `CodehausDependencyToFasterXML` takes the Jackson 2 that
+  reaches it too rather than add its own, so this upgrades the Jackson 2 artifacts that reach it transitively below 2.6
+  to 2.6.7. Modules that declare Jackson 1, which `CodehausDependencyToFasterXML` swaps for the newest Jackson 2, and
+  modules that declare `jackson-databind` 2.6 or newer are left alone, so their Jackson 2 artifacts aren't held back.
 tags:
   - jackson-2
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.codehaus.jackson
       artifactIdPattern: "*"
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.codehaus.jackson
+      artifactIdPattern: "*"
+      onlyDirect: true
+      invertMarking: true
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: com.fasterxml.jackson.core
       artifactIdPattern: jackson-databind
