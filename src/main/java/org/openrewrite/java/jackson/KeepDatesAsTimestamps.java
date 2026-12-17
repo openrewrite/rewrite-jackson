@@ -37,21 +37,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static java.util.Collections.disjoint;
 import static java.util.Collections.singleton;
+import static org.openrewrite.java.jackson.JacksonMappers.*;
 
 public class KeepDatesAsTimestamps extends Recipe {
 
-    private static final String OBJECT_MAPPER = "com.fasterxml.jackson.databind.ObjectMapper";
-    private static final String MAPPER_BUILDER = "com.fasterxml.jackson.databind.cfg.MapperBuilder";
     private static final String SERIALIZATION_FEATURE = "com.fasterxml.jackson.databind.SerializationFeature";
     private static final String WRITE_DATES_AS_TIMESTAMPS = "WRITE_DATES_AS_TIMESTAMPS";
     private static final String WRITE_DURATIONS_AS_TIMESTAMPS = "WRITE_DURATIONS_AS_TIMESTAMPS";
-    private static final String JAVA_TIME_MODULE = "com.fasterxml.jackson.datatype.jsr310.JavaTimeModule";
-    private static final String JSR310_MODULE = "com.fasterxml.jackson.datatype.jsr310.JSR310Module";
-    private static final MethodMatcher REGISTER_MODULE = new MethodMatcher(OBJECT_MAPPER + " registerModule*(..)");
-    private static final MethodMatcher FIND_AND_REGISTER_MODULES = new MethodMatcher(OBJECT_MAPPER + " findAndRegisterModules()");
-    private static final MethodMatcher ADD_MODULE = new MethodMatcher(MAPPER_BUILDER + " addModule*(..)");
-    private static final MethodMatcher FIND_AND_ADD_MODULES = new MethodMatcher(MAPPER_BUILDER + " findAndAddModules()");
-    private static final MethodMatcher MAPPER_BUILDER_FACTORY = new MethodMatcher("com.fasterxml.jackson..*Mapper builder()");
     private static final MethodMatcher SET_DATE_FORMAT = new MethodMatcher(OBJECT_MAPPER + " setDateFormat(..)");
     private static final MethodMatcher DEFAULT_DATE_FORMAT = new MethodMatcher(MAPPER_BUILDER + " defaultDateFormat(..)");
     private static final String HANDLED_MAPPERS = "HANDLED_MAPPERS";
@@ -82,7 +74,7 @@ public class KeepDatesAsTimestamps extends Recipe {
                     @Override
                     public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                         J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
-                        if (!registersJavaTimeModule(method) || method.getSelect() == null ||
+                        if (!registersTimeModule(method) || method.getSelect() == null ||
                             !isCreatedHere(rootOf(method.getSelect()), getCursor())) {
                             return m;
                         }
@@ -114,7 +106,7 @@ public class KeepDatesAsTimestamps extends Recipe {
                         J.MethodInvocation enabled = JavaTemplate.builder("#{any(" + receiver + ")}.enable(SerializationFeature." +
                                                                           String.join(", SerializationFeature.", features) + ")")
                                 .imports(SERIALIZATION_FEATURE)
-                                .javaParser(MigrateMapperSettersToBuilder.templateParser(receiver, false, ctx))
+                                .javaParser(templateParser(receiver, false, ctx))
                                 .build()
                                 .apply(getCursor(), m.getCoordinates().replace(), m);
                         // Keep the registration as it was, and in a chain spread over several lines put `enable` on a line of its own
@@ -123,23 +115,7 @@ public class KeepDatesAsTimestamps extends Recipe {
                                 .withElement(m.withPrefix(select.getElement().getPrefix()))
                                 .withAfter(m.getPadding().getSelect().getAfter()));
                     }
-
-                    private boolean registersJavaTimeModule(J.MethodInvocation method) {
-                        // `findAndRegisterModules` finds `JavaTimeModule` when it is on the classpath; either way,
-                        // keeping Jackson 2's defaults keeps the output the same
-                        return FIND_AND_REGISTER_MODULES.matches(method) || FIND_AND_ADD_MODULES.matches(method) ||
-                               (REGISTER_MODULE.matches(method) || ADD_MODULE.matches(method)) &&
-                               method.getArguments().stream().anyMatch(arg -> TypeUtils.isAssignableTo(JAVA_TIME_MODULE, arg.getType()) ||
-                                                                         TypeUtils.isOfClassType(arg.getType(), JSR310_MODULE));
-                    }
                 });
-    }
-
-    // A mapper that comes from elsewhere, such as Spring Boot's, may already write dates as strings
-    private static boolean isCreatedHere(Expression root, Cursor cursor) {
-        return root instanceof J.MethodInvocation && MAPPER_BUILDER_FACTORY.matches((J.MethodInvocation) root) ||
-               MigrateMapperSettersToBuilder.createsJacksonMapper(root) ||
-               MigrateMapperSettersToBuilder.holdsJacksonMapper(root, cursor);
     }
 
     // Whether the file configures the feature on the given mapper, or where it cannot rule out that this is the mapper:
@@ -216,7 +192,7 @@ public class KeepDatesAsTimestamps extends Recipe {
     private static Set<Object> mapperKeys(Cursor call) {
         Set<Object> keys = new HashSet<>();
         Expression root = rootOf(((J.MethodInvocation) call.getValue()).getSelect());
-        J.Identifier name = MigrateMapperSettersToBuilder.variableName(root);
+        J.Identifier name = variableName(root);
         keys.add(name != null && name.getFieldType() != null ? name.getFieldType() : root.getId());
         Cursor c = call.getParentTreeCursor();
         while (c.getValue() instanceof J.MethodInvocation) {
@@ -228,25 +204,11 @@ public class KeepDatesAsTimestamps extends Recipe {
                 keys.add(variable);
             }
         } else if (c.getValue() instanceof J.Assignment) {
-            J.Identifier assigned = MigrateMapperSettersToBuilder.variableName(((J.Assignment) c.getValue()).getVariable());
+            J.Identifier assigned = variableName(((J.Assignment) c.getValue()).getVariable());
             if (assigned != null && assigned.getFieldType() != null) {
                 keys.add(assigned.getFieldType());
             }
         }
         return keys;
-    }
-
-    // The template parser only bundles the jars of these formats, and fails for others such as `JavaPropsMapper`
-    private static boolean hasTemplateClasspath(String builderFqn) {
-        return MigrateMapperSettersToBuilder.ALL_MAPPERS.stream().anyMatch(mapper -> builderFqn.startsWith(mapper + "."));
-    }
-
-    private static Expression rootOf(Expression select) {
-        Expression root = select;
-        while (root instanceof J.MethodInvocation && ((J.MethodInvocation) root).getSelect() != null &&
-               !MAPPER_BUILDER_FACTORY.matches((J.MethodInvocation) root)) {
-            root = ((J.MethodInvocation) root).getSelect();
-        }
-        return root;
     }
 }

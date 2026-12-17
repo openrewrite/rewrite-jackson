@@ -29,19 +29,14 @@ import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.TypeUtils;
 
-import java.util.Arrays;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
+
+import static org.openrewrite.java.jackson.JacksonMappers.BUILT_IN_MODULES;
 
 public class RemoveBuiltInModuleBeans extends ScanningRecipe<Set<String>> {
     private static final String BEAN = "org.springframework.context.annotation.Bean";
     private static final AnnotationMatcher BEAN_ANNOTATION = new AnnotationMatcher("@" + BEAN);
-    private static final List<String> BUILT_IN_MODULES = Arrays.asList(
-            "com.fasterxml.jackson.module.paramnames.ParameterNamesModule",
-            "com.fasterxml.jackson.datatype.jdk8.Jdk8Module",
-            "com.fasterxml.jackson.datatype.jsr310.JavaTimeModule"
-    );
 
     @Getter
     final String displayName = "Remove Spring beans for modules built-in to Jackson 3";
