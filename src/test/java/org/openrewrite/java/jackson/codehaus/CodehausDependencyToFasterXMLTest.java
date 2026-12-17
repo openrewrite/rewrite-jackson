@@ -15,7 +15,6 @@
  */
 package org.openrewrite.java.jackson.codehaus;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -1200,7 +1199,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
      * but Maven {@code AddDependency} then adds a second, pinned {@code jackson-databind} below the swapped one: it
      * resolves the module against the parent's management as it was before the run, so it can't resolve the swapped
      * declaration and doesn't see it. This is a known limitation of the stock building block, pinned here so a fix
-     * upstream shows up as a test to update, with {@link #versionManagedByParentLeavesOneDeclaration()} enabled.
+     * upstream shows up as a test to update: the swapped declaration keeps {@code optional}, the added one doesn't.
      */
     @Test
     void versionManagedByParentIsSwappedAndAddedAgain() {
@@ -1263,90 +1262,6 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>\\s*</dependency>");
                   return pom;
               })
-            )
-          )
-        );
-    }
-
-    /**
-     * The same build as {@link #versionManagedByParentIsSwappedAndAddedAgain()}, as it should come out: the swapped,
-     * versionless {@code jackson-databind} is the module's only declaration of it, and keeps {@code optional}. Maven
-     * {@code AddDependency} checks only the module's resolved dependencies, which don't hold the swapped declaration
-     * yet, so it adds a second one.
-     */
-    @Disabled("needs Maven AddDependency to skip an artifact the module's dependencies already declare")
-    @Test
-    void versionManagedByParentLeavesOneDeclaration() {
-        rewriteRun(
-          spec -> spec.recipe(new CodehausDependencyToFasterXML("2.x")),
-          //language=xml
-          pomXml(
-            """
-              <project>
-                  <modelVersion>4.0.0</modelVersion>
-                  <groupId>com.mycompany.app</groupId>
-                  <artifactId>parent</artifactId>
-                  <version>1</version>
-                  <packaging>pom</packaging>
-                  <modules>
-                      <module>my-app</module>
-                  </modules>
-                  <dependencyManagement>
-                      <dependencies>
-                          <dependency>
-                              <groupId>org.codehaus.jackson</groupId>
-                              <artifactId>jackson-mapper-asl</artifactId>
-                              <version>1.9.13</version>
-                          </dependency>
-                      </dependencies>
-                  </dependencyManagement>
-              </project>
-              """,
-            spec -> spec.after(pom -> {
-                assertThat(pom).containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>");
-                return pom;
-            })
-          ),
-          mavenProject("my-app",
-            srcMainJava(java(MAPPER_USER)),
-            //language=xml
-            pomXml(
-              """
-                <project>
-                    <parent>
-                        <groupId>com.mycompany.app</groupId>
-                        <artifactId>parent</artifactId>
-                        <version>1</version>
-                    </parent>
-                    <modelVersion>4.0.0</modelVersion>
-                    <artifactId>my-app</artifactId>
-                    <dependencies>
-                        <dependency>
-                            <groupId>org.codehaus.jackson</groupId>
-                            <artifactId>jackson-mapper-asl</artifactId>
-                            <optional>true</optional>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """,
-              """
-                <project>
-                    <parent>
-                        <groupId>com.mycompany.app</groupId>
-                        <artifactId>parent</artifactId>
-                        <version>1</version>
-                    </parent>
-                    <modelVersion>4.0.0</modelVersion>
-                    <artifactId>my-app</artifactId>
-                    <dependencies>
-                        <dependency>
-                            <groupId>com.fasterxml.jackson.core</groupId>
-                            <artifactId>jackson-databind</artifactId>
-                            <optional>true</optional>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """
             )
           )
         );
