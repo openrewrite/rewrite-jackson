@@ -878,7 +878,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
 
               class Props {
                   JsonNode prop(Schema schema) {
-                      return /*~~(org.apache.avro.Schema.getJsonProp is declared with the Jackson 1 type org.codehaus.jackson.JsonNode, which stays Jackson 1 where the code around it moves to Jackson 2: upgrade the library that declares it to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here)~~>*/schema.getJsonProp("x");
+                      return /*~~(org.apache.avro.Schema.getJsonProp is declared with the Jackson 1 type org.codehaus.jackson.JsonNode, which stays Jackson 1 while the code around it moves to Jackson 2, so this code no longer compiles after the migration: upgrade the library that declares it to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here, such as through their JSON text)~~>*/schema.getJsonProp("x");
                   }
               }
               """
