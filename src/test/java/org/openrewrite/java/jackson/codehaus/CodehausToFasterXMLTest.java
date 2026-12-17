@@ -42,6 +42,9 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
+import static org.openrewrite.maven.Assertions.pomXml;
+import static org.openrewrite.java.Assertions.srcMainJava;
+import static org.openrewrite.java.Assertions.mavenProject;
 import static org.openrewrite.xml.Assertions.xml;
 
 class CodehausToFasterXMLTest implements RewriteTest {
@@ -385,6 +388,71 @@ class CodehausToFasterXMLTest implements RewriteTest {
         return recipe instanceof ChangeType changeType ?
           Stream.of(changeType.getNewFullyQualifiedTypeName()) :
           recipe.getRecipeList().stream().flatMap(CodehausToFasterXMLTest::targetTypes);
+    }
+
+    @Test
+    void jodaModuleIsRegisteredOnMappersOfModuleThatDependsOnJoda() {
+        rewriteRun(
+          // ChangeType leaves Jackson 1's exceptions among those the method type says writeValueAsString throws
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(ParserTypes.Erasure).build()),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(
+              """
+                import org.codehaus.jackson.map.ObjectMapper;
+                import org.joda.time.DateTime;
+
+                class Mapper {
+                    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+                    String write(DateTime value) throws Exception {
+                        return MAPPER.writeValueAsString(value);
+                    }
+                }
+                """,
+              """
+                import com.fasterxml.jackson.databind.ObjectMapper;
+                import com.fasterxml.jackson.datatype.joda.JodaModule;
+                import org.joda.time.DateTime;
+
+                class Mapper {
+                    private static final ObjectMapper MAPPER = new ObjectMapper().registerModule(new JodaModule());
+
+                    String write(DateTime value) throws Exception {
+                        return MAPPER.writeValueAsString(value);
+                    }
+                }
+                """
+            )),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>joda-time</groupId>
+                            <artifactId>joda-time</artifactId>
+                            <version>2.12.7</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> {
+                  assertThat(actual).contains("<artifactId>jackson-databind</artifactId>", "<artifactId>jackson-datatype-joda</artifactId>")
+                    .doesNotContain("org.codehaus.jackson");
+                  return actual;
+              }))
+          )
+        );
     }
 
     @Test

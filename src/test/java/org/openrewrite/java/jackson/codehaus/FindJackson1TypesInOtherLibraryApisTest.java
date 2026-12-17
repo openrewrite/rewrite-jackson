@@ -54,13 +54,33 @@ class FindJackson1TypesInOtherLibraryApisTest implements RewriteTest {
       }
       """;
 
+    /**
+     * A library that declares a generic method a subclass inherits, as Mockito's {@code ArgumentMatchers.any} is.
+     */
+    //language=java
+    private static final String MATCHERS = """
+      package org.mockito;
+
+      public class ArgumentMatchers {
+          public static <T> T any(Class<T> type) { return null; }
+      }
+      """;
+
+    //language=java
+    private static final String MOCKITO = """
+      package org.mockito;
+
+      public class Mockito extends ArgumentMatchers {
+      }
+      """;
+
     @Override
     public void defaults(RecipeSpec spec) {
         spec
           .recipe(new FindJackson1TypesInOtherLibraryApis())
           .parser(JavaParser.fromJavaVersion()
             .classpathFromResources(new InMemoryExecutionContext(), "jackson-core-asl", "jackson-mapper-asl")
-            .dependsOn(SCHEMA, VISITOR));
+            .dependsOn(SCHEMA, VISITOR, MATCHERS, MOCKITO));
     }
 
     @DocumentExample
@@ -129,6 +149,56 @@ class FindJackson1TypesInOtherLibraryApisTest implements RewriteTest {
                       List<JsonNode> copy = new ArrayList<>(nodes);
                       copy.add(mapper.readTree("{}"));
                       return Optional.ofNullable(copy.get(0)).orElse(null);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void genericMethodsInheritedFromAnotherClassAreLeftAlone() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.JsonNode;
+              import org.mockito.Mockito;
+
+              import static org.mockito.Mockito.any;
+
+              class Matching {
+                  JsonNode match() {
+                      JsonNode node = Mockito.any(JsonNode.class);
+                      return node == null ? any(JsonNode.class) : node;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void anonymousSubclassesOfJackson1TypesAreLeftAlone() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.JsonFactory;
+              import org.codehaus.jackson.JsonParser;
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.util.JsonParserDelegate;
+
+              class Anonymous {
+                  JsonParser wrap(JsonParser parser, ObjectMapper mapper) {
+                      JsonFactory factory = new JsonFactory(mapper) {
+                      };
+                      return new JsonParserDelegate(parser) {
+                          @Override
+                          public String getText() throws java.io.IOException {
+                              return super.getText().trim();
+                          }
+                      };
                   }
               }
               """

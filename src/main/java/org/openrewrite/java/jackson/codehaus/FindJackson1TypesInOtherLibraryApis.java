@@ -86,7 +86,14 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
             @Override
             public J.NewClass visitNewClass(J.NewClass newClass, ExecutionContext ctx) {
                 J.NewClass n = super.visitNewClass(newClass, ctx);
-                String message = message(n.getConstructorType(), declared);
+                JavaType.Method constructor = n.getConstructorType();
+                if (constructor != null && n.getBody() != null) {
+                    // An anonymous class's constructor is declared by the anonymous class, and passes its arguments
+                    // on to the constructor of the class it extends, which decides
+                    JavaType.FullyQualified supertype = n.getClazz() == null ? null : TypeUtils.asFullyQualified(n.getClazz().getType());
+                    constructor = supertype == null ? null : constructor.withDeclaringType(supertype);
+                }
+                String message = message(constructor, declared);
                 return message == null ? n : SearchResult.found(n, message);
             }
 
@@ -117,7 +124,11 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
         }
         // The type of a call gives a type argument of its receiver in place of a type variable, such as the E of a
         // List<JsonNode>, so the signature the library declares decides
-        JavaType.Method signature = declaredSignature(method, owner);
+        JavaType.Method signature = declaredSignature(method, owner, new HashSet<>());
+        if (signature == null) {
+            // Without the declaration, a type argument can't be told from what the library declares
+            return null;
+        }
         String jackson1 = jackson1In(signature.getReturnType(), new HashSet<>());
         for (int i = 0; jackson1 == null && i < signature.getParameterTypes().size(); i++) {
             jackson1 = jackson1In(signature.getParameterTypes().get(i), new HashSet<>());
@@ -130,7 +141,15 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
                "it to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here";
     }
 
-    private static JavaType.Method declaredSignature(JavaType.Method method, JavaType.FullyQualified owner) {
+    /**
+     * The method as the owner or one of its supertypes declares it, such as a static method a class inherits, or null
+     * where none of them does.
+     */
+    private static JavaType.@Nullable Method declaredSignature(JavaType.Method method, JavaType.@Nullable FullyQualified owner,
+                                                               Set<String> seen) {
+        if (owner == null || !seen.add(owner.getFullyQualifiedName())) {
+            return null;
+        }
         for (JavaType.Method candidate : owner.getMethods()) {
             if (candidate.getName().equals(method.getName()) &&
                 candidate.getParameterTypes().size() == method.getParameterTypes().size() &&
@@ -138,7 +157,14 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
                 return candidate;
             }
         }
-        return method;
+        if ("<constructor>".equals(method.getName())) {
+            return null;
+        }
+        JavaType.Method inherited = declaredSignature(method, owner.getSupertype(), seen);
+        for (int i = 0; inherited == null && i < owner.getInterfaces().size(); i++) {
+            inherited = declaredSignature(method, owner.getInterfaces().get(i), seen);
+        }
+        return inherited;
     }
 
     private static boolean erasuresMatch(JavaType.Method declared, JavaType.Method called) {

@@ -115,8 +115,8 @@ public class MigrateMapperFeatureSettings extends Recipe {
                         Expression mapper = m.getSelect();
                         boolean stable = mapper == null || isStable(mapper);
                         if (writeNullProperties) {
-                            if (features.size() == 1 && state != null && stable) {
-                                return setSerializationInclusion(m, state ? "ALWAYS" : "NON_NULL", ctx);
+                            if (features.size() == 1) {
+                                return setSerializationInclusion(m, state, ctx);
                             }
                             return SearchResult.found(m, "Jackson 2 has no WRITE_NULL_PROPERTIES: call " +
                                                          "ObjectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL) " +
@@ -136,11 +136,25 @@ public class MigrateMapperFeatureSettings extends Recipe {
                                                      "().with(MapperFeature...)) or without(MapperFeature...)");
                     }
 
-                    private J.MethodInvocation setSerializationInclusion(J.MethodInvocation m, String inclusion, ExecutionContext ctx) {
-                        String call = "setSerializationInclusion(JsonSerialize.Inclusion." + inclusion + ")";
+                    /**
+                     * The mapper is evaluated once either way, so it needn't be stable. A state known only when it
+                     * runs picks the inclusion with a conditional.
+                     */
+                    private J.MethodInvocation setSerializationInclusion(J.MethodInvocation m, @Nullable Boolean state, ExecutionContext ctx) {
+                        String inclusion = state == null ?
+                                "#{any(boolean)} ? JsonSerialize.Inclusion.ALWAYS : JsonSerialize.Inclusion.NON_NULL" :
+                                "JsonSerialize.Inclusion." + (state ? "ALWAYS" : "NON_NULL");
+                        String call = "setSerializationInclusion(" + inclusion + ")";
                         JavaTemplate.Builder template = m.getSelect() == null ?
                                 JavaTemplate.builder(call).contextSensitive() :
                                 JavaTemplate.builder("#{any(" + OBJECT_MAPPER + ")}." + call);
+                        List<Object> arguments = new ArrayList<>();
+                        if (m.getSelect() != null) {
+                            arguments.add(m.getSelect());
+                        }
+                        if (state == null) {
+                            arguments.add(m.getArguments().get(1));
+                        }
                         maybeAddImport("org.codehaus.jackson.map.annotate.JsonSerialize");
                         maybeRemoveImport("org.codehaus.jackson.map.SerializationConfig");
                         maybeRemoveImport("org.codehaus.jackson.map.SerializationConfig.Feature");
@@ -148,8 +162,7 @@ public class MigrateMapperFeatureSettings extends Recipe {
                                 .imports("org.codehaus.jackson.map.annotate.JsonSerialize")
                                 .javaParser(jackson1(ctx))
                                 .build()
-                                .apply(getCursor(), m.getCoordinates().replace(),
-                                        m.getSelect() == null ? new Object[0] : new Object[]{m.getSelect()});
+                                .apply(getCursor(), m.getCoordinates().replace(), arguments.toArray());
                         return set.withPrefix(m.getPrefix());
                     }
 
