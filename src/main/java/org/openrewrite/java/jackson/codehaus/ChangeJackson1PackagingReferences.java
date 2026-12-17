@@ -28,6 +28,7 @@ import java.util.*;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptySet;
+import static java.util.Collections.singletonList;
 import static org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML.ARTIFACTS;
 import static org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML.CODEHAUS;
 
@@ -113,11 +114,9 @@ class ChangeJackson1PackagingReferences extends ScanningRecipe<Jackson1Modules> 
                 if ("relocations".equals(t.getName()) && keep && inShadePlugin()) {
                     return addJackson2Relocations(t, getCursor());
                 }
-                if (!keep && inRelocation() && ("pattern".equals(t.getName()) ||
-                                                "include".equals(t.getName()) || "exclude".equals(t.getName()))) {
-                    String value = t.getValue().orElse("").trim();
-                    String changed = jackson2Package(value);
-                    return changed == null ? t : t.withValue(changed);
+                if (!keep && "relocation".equals(t.getName()) && inShadePlugin()) {
+                    Xml.Tag moved = relocated(t);
+                    return moved == null ? t : moved;
                 }
                 return t;
             }
@@ -136,14 +135,6 @@ class ChangeJackson1PackagingReferences extends ScanningRecipe<Jackson1Modules> 
                 return false;
             }
 
-            private boolean inRelocation() {
-                for (Cursor c = getCursor(); c != null; c = c.getParent()) {
-                    if (c.getValue() instanceof Xml.Tag && "relocation".equals(((Xml.Tag) c.getValue()).getName())) {
-                        return inShadePlugin();
-                    }
-                }
-                return false;
-            }
         };
     }
 
@@ -263,24 +254,56 @@ class ChangeJackson1PackagingReferences extends ScanningRecipe<Jackson1Modules> 
             }
             Xml.Tag relocation = (Xml.Tag) c;
             String pattern = jackson2Package(relocation.getChildValue("pattern").orElse("").trim());
-            if (pattern == null || !present.add(pattern)) {
+            Xml.Tag moved = relocated(relocation);
+            if (pattern == null || moved == null || !present.add(pattern)) {
                 continue;
             }
-            Xml.Tag moved = (Xml.Tag) new XmlIsoVisitor<Integer>() {
-                @Override
-                public Xml.Tag visitTag(Xml.Tag tag, Integer p) {
-                    Xml.Tag t = super.visitTag(tag, p);
-                    if ("pattern".equals(t.getName()) || "include".equals(t.getName()) || "exclude".equals(t.getName())) {
-                        String changed = jackson2Package(t.getValue().orElse("").trim());
-                        return changed == null ? t : t.withValue(changed);
-                    }
-                    return t;
-                }
-            }.visitNonNull(relocation, 0, cursor);
             changedAny = true;
             content.add(copy(moved, cursor));
         }
         return changedAny ? relocations.withContent(content) : relocations;
+    }
+
+    /**
+     * The relocation of the Jackson 2 counterparts of what a relocation of Jackson 1 classes moves, or null for one that
+     * moves no Jackson 1 classes. A class pattern among its includes and excludes can have several counterparts, such
+     * as the classes of the {@code org.codehaus.jackson} package, which Jackson 2 split between {@code jackson-core}
+     * and {@code jackson-databind}.
+     */
+    private static Xml.@Nullable Tag relocated(Xml.Tag relocation) {
+        String pattern = jackson2Package(relocation.getChildValue("pattern").orElse("").trim());
+        if (pattern == null) {
+            return null;
+        }
+        Xml.Tag moved = relocation.withChildValue("pattern", pattern);
+        if (moved.getContent() == null) {
+            return moved;
+        }
+        List<Content> content = new ArrayList<>(moved.getContent().size());
+        for (Content c : moved.getContent()) {
+            if (!(c instanceof Xml.Tag) || !("includes".equals(((Xml.Tag) c).getName()) || "excludes".equals(((Xml.Tag) c).getName())) ||
+                ((Xml.Tag) c).getContent() == null) {
+                content.add(c);
+                continue;
+            }
+            Xml.Tag list = (Xml.Tag) c;
+            List<Content> patterns = new ArrayList<>();
+            for (Content p : list.getContent()) {
+                List<String> changed = p instanceof Xml.Tag ? jackson2Packages(((Xml.Tag) p).getValue().orElse("").trim()) : emptyList();
+                if (changed.isEmpty()) {
+                    patterns.add(p);
+                    continue;
+                }
+                Xml.Tag child = (Xml.Tag) p;
+                patterns.add(child.withValue(changed.get(0)));
+                for (String also : changed.subList(1, changed.size())) {
+                    patterns.add(Xml.Tag.build("<" + child.getName() + ">" + also + "</" + child.getName() + ">")
+                            .withPrefix(child.getPrefix()));
+                }
+            }
+            content.add(list.withContent(patterns));
+        }
+        return moved.withContent(content);
     }
 
     /**
@@ -337,47 +360,43 @@ class ChangeJackson1PackagingReferences extends ScanningRecipe<Jackson1Modules> 
     }
 
     /**
-     * Jackson 1 subpackages whose Jackson 2 counterpart has another name, as the type migration moves them. A
-     * subpackage not listed here, and a class or wildcard in the root package, moves to
-     * {@code com.fasterxml.jackson.core}, where Jackson 2 keeps the streaming API.
-     */
-    private static final String[][] PACKAGES = {
-            {"map", "databind"},
-            {"node", "databind.node"},
-            {"schema", "databind.jsonschema"},
-            {"annotate", "annotation"},
-            {"jaxrs", "jaxrs.json"},
-            {"xc", "module.jaxb"},
-            {"smile", "dataformat.smile"},
-            {"mrbean", "module.mrbean"}
-    };
-
-    /**
-     * The Jackson 2 package or class pattern for one of the {@code org.codehaus.jackson} package, in dotted or
-     * slashed form, or null for any other. The package itself, alone or with a wildcard that reaches into its
-     * subpackages, becomes {@code com.fasterxml.jackson}; a subpackage becomes its Jackson 2 counterpart.
+     * The Jackson 2 counterpart of a package or class pattern of the {@code org.codehaus.jackson} package, in dotted or
+     * slashed form, as the migration moves its types, or null for any other. A package, alone or with {@code **},
+     * becomes the package that holds the counterparts of all of its types; a class, its counterpart; and a package
+     * with {@code *}, the first of the packages that hold the counterparts of its classes, which
+     * {@link #jackson2Packages} gives all of.
      */
     static @Nullable String jackson2Package(String pattern) {
-        for (String sep : new String[]{".", "/"}) {
-            String codehaus = "org.codehaus.jackson".replace(".", sep);
-            String fasterxml = "com.fasterxml.jackson".replace(".", sep);
-            if (pattern.equals(codehaus) || pattern.equals(codehaus + sep + "**")) {
-                return fasterxml + pattern.substring(codehaus.length());
-            }
-            if (!pattern.startsWith(codehaus + sep)) {
-                continue;
-            }
-            String rest = pattern.substring(codehaus.length() + 1);
-            int end = rest.indexOf(sep);
-            String first = end < 0 ? rest : rest.substring(0, end);
-            String tail = end < 0 ? "" : rest.substring(end);
-            for (String[] pkg : PACKAGES) {
-                if (pkg[0].equals(first)) {
-                    return fasterxml + sep + pkg[1].replace(".", sep) + tail;
-                }
-            }
-            return fasterxml + sep + "core" + sep + rest;
+        List<String> packages = jackson2Packages(pattern);
+        return packages.isEmpty() ? null : packages.get(0);
+    }
+
+    /**
+     * Each Jackson 2 counterpart of a package or class pattern of the {@code org.codehaus.jackson} package, as
+     * {@link Jackson2Counterparts} gives them from the migration's type changes, or none for any other.
+     */
+    static List<String> jackson2Packages(String pattern) {
+        String sep = pattern.contains("/") ? "/" : ".";
+        String dotted = pattern.replace('/', '.');
+        if (!dotted.equals(CODEHAUS) && !dotted.startsWith(CODEHAUS + ".")) {
+            return emptyList();
         }
-        return null;
+        String type = Jackson2Counterparts.type(dotted);
+        if (type != null) {
+            return singletonList(type.replace(".", sep));
+        }
+        if (dotted.endsWith(".**")) {
+            String pkg = Jackson2Counterparts.packageOfTree(dotted.substring(0, dotted.length() - 3));
+            return pkg == null ? emptyList() : singletonList(pkg.replace(".", sep) + sep + "**");
+        }
+        if (dotted.endsWith(".*")) {
+            List<String> patterns = new ArrayList<>();
+            for (String pkg : Jackson2Counterparts.packagesOfClassesIn(dotted.substring(0, dotted.length() - 2))) {
+                patterns.add(pkg.replace(".", sep) + sep + "*");
+            }
+            return patterns;
+        }
+        String pkg = Jackson2Counterparts.packageOfTree(dotted);
+        return pkg == null ? emptyList() : singletonList(pkg.replace(".", sep));
     }
 }

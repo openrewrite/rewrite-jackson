@@ -1760,6 +1760,69 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void relocationOfASubpackageFollowsWhereItsTypesMove() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML("2.12.x")),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER)),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                    <build>
+                        <plugins>
+                            <plugin>
+                                <groupId>org.apache.maven.plugins</groupId>
+                                <artifactId>maven-shade-plugin</artifactId>
+                                <version>3.2.4</version>
+                                <configuration>
+                                    <relocations>
+                                        <relocation>
+                                            <pattern>org.codehaus.jackson.jaxrs</pattern>
+                                            <shadedPattern>com.mycompany.shaded.jaxrs</shadedPattern>
+                                        </relocation>
+                                        <relocation>
+                                            <pattern>org.codehaus.jackson</pattern>
+                                            <shadedPattern>com.mycompany.shaded.jackson</shadedPattern>
+                                            <includes>
+                                                <include>org.codehaus.jackson.*</include>
+                                            </includes>
+                                        </relocation>
+                                    </relocations>
+                                </configuration>
+                            </plugin>
+                        </plugins>
+                    </build>
+                </project>
+                """,
+              spec -> spec.after(pom -> {
+                  assertThat(pom)
+                    .doesNotContain("org.codehaus.jackson")
+                    // Jackson 2 split jaxrs between the json, base and cfg packages, and the classes of the root
+                    // package between jackson-core and jackson-databind
+                    .contains("<pattern>com.fasterxml.jackson.jaxrs</pattern>")
+                    .contains("<include>com.fasterxml.jackson.core.*</include>")
+                    .contains("<include>com.fasterxml.jackson.databind.*</include>");
+                  return pom;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
     void groupPatternAlsoSelectsTheCompanionCounterpartsGroups() {
         rewriteRun(
           spec -> spec.recipe(new CodehausDependencyToFasterXML("2.12.x")),
@@ -1850,16 +1913,28 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
           .isEqualTo("com.fasterxml.jackson");
         assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.annotate.*"))
           .isEqualTo("com.fasterxml.jackson.annotation.*");
+        // map holds annotate, whose annotations Jackson 2 split between databind and jackson-annotations
         assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.map"))
-          .isEqualTo("com.fasterxml.jackson.databind");
+          .isEqualTo("com.fasterxml.jackson");
+        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.map.annotate"))
+          .isEqualTo("com.fasterxml.jackson");
+        // ext holds the Joda serializers, which moved to jackson-datatype-joda
         assertThat(ChangeJackson1PackagingReferences.jackson2Package("org/codehaus/jackson/map/ext/**"))
-          .isEqualTo("com/fasterxml/jackson/databind/ext/**");
+          .isEqualTo("com/fasterxml/jackson/**");
+        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.node"))
+          .isEqualTo("com.fasterxml.jackson.databind.node");
+        // jaxrs moved to the json, base and cfg packages of jackson-jaxrs-providers
+        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.jaxrs"))
+          .isEqualTo("com.fasterxml.jackson.jaxrs");
+        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.map.ObjectMapper"))
+          .isEqualTo("com.fasterxml.jackson.databind.ObjectMapper");
         assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.xc.JaxbAnnotationIntrospector"))
           .isEqualTo("com.fasterxml.jackson.module.jaxb.JaxbAnnotationIntrospector");
         assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.JsonParser"))
           .isEqualTo("com.fasterxml.jackson.core.JsonParser");
-        assertThat(ChangeJackson1PackagingReferences.jackson2Package("org.codehaus.jackson.*"))
-          .isEqualTo("com.fasterxml.jackson.core.*");
+        // the classes of the root package moved to jackson-core and, like JsonNode, to jackson-databind
+        assertThat(ChangeJackson1PackagingReferences.jackson2Packages("org.codehaus.jackson.*"))
+          .containsExactly("com.fasterxml.jackson.core.*", "com.fasterxml.jackson.databind.*");
     }
 
     @Test
