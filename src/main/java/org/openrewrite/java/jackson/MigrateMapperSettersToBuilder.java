@@ -314,7 +314,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
                         String rebuildType = !OBJECT_MAPPER.equals(matchedMapper) ? matchedMapper :
                                 knownMappers.computeIfAbsent(select instanceof J.FieldAccess ?
                                                 ((J.FieldAccess) select).getName().getFieldType() : ((J.Identifier) select).getFieldType(),
-                                        v -> holdsJacksonMapper(select, getCursor(), false)) ? JSON_MAPPER : null;
+                                        v -> isPrivateOrLocal(v) && holdsJacksonMapper(select, getCursor())) ? JSON_MAPPER : null;
                         if (rebuildType != null && isTopLevelStatement(getCursor()) && isReassignableReceiver(select, getCursor())) {
                             J rebuilt = rewriteAsRebuildAssignment(mi, select, rebuildType, mapping, ctx);
                             if (rebuilt != null) {
@@ -881,15 +881,18 @@ public class MigrateMapperSettersToBuilder extends Recipe {
     }
 
     // Jackson 3's `ObjectMapper.rebuild()` throws for a subclass that doesn't override it, so only a variable
-    // that this file alone assigns, and only with Jackson mappers or its own rebuilds, is rebuilt. `nonPrivateFields`
-    // lets callers that don't rebuild accept a non-private field, which other files may also assign.
-    static boolean holdsJacksonMapper(Expression select, Cursor cursor, boolean nonPrivateFields) {
+    // that this file alone assigns, and only with Jackson mappers or its own rebuilds, is rebuilt.
+    private static boolean isPrivateOrLocal(JavaType.@Nullable Variable variable) {
+        return variable != null && (!(variable.getOwner() instanceof JavaType.FullyQualified) || variable.hasFlags(Flag.Private));
+    }
+
+    // Whether every assignment in this file gives the variable a Jackson mapper it creates or its own rebuild
+    static boolean holdsJacksonMapper(Expression select, Cursor cursor) {
         J.Identifier name = select instanceof J.FieldAccess ? ((J.FieldAccess) select).getName() :
                 select instanceof J.Identifier ? (J.Identifier) select : null;
         JavaType.Variable variable = name == null ? null : name.getFieldType();
         JavaSourceFile sourceFile = cursor.firstEnclosing(JavaSourceFile.class);
-        if (variable == null || sourceFile == null ||
-                !nonPrivateFields && variable.getOwner() instanceof JavaType.FullyQualified && !variable.hasFlags(Flag.Private)) {
+        if (variable == null || sourceFile == null) {
             return false;
         }
         AtomicBoolean created = new AtomicBoolean();

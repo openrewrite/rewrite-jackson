@@ -139,7 +139,7 @@ public class KeepDatesAsTimestamps extends Recipe {
     private static boolean isCreatedHere(Expression root, Cursor cursor) {
         return root instanceof J.MethodInvocation && MAPPER_BUILDER_FACTORY.matches((J.MethodInvocation) root) ||
                MigrateMapperSettersToBuilder.createsJacksonMapper(root) ||
-               MigrateMapperSettersToBuilder.holdsJacksonMapper(root, cursor, true);
+               MigrateMapperSettersToBuilder.holdsJacksonMapper(root, cursor);
     }
 
     // Whether the file configures the feature on the given mapper, or where it cannot rule out that this is the mapper:
