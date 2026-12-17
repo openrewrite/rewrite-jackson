@@ -37,7 +37,9 @@ recipeList:
   - org.openrewrite.java.jackson.LombokJacksonizedConfig
   - org.openrewrite.java.jackson.UseFormatAlignedObjectMappers
   - org.openrewrite.java.jackson.UpgradeJackson_2_3_ModernizeJacksonCoreFeatures
-  - org.openrewrite.java.jackson.KeepDatesAsTimestamps  # Before the redundant flags are removed, which hides a `disable` of the feature
+  # Before the redundant flags are removed, which hides a `disable` of the feature, before the module registrations
+  # it looks for are removed, and before its `enable` is folded into a builder
+  - org.openrewrite.java.jackson.KeepDatesAsTimestamps
   - org.openrewrite.java.jackson.UpgradeJackson_2_3_RemoveRedundantFeatureFlags
   - org.openrewrite.java.jackson.RemoveBuiltInModuleBeans
   - org.openrewrite.java.jackson.RemoveBuiltInModuleRegistrations
