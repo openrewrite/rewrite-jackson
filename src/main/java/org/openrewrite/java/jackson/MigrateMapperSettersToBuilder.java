@@ -881,7 +881,8 @@ public class MigrateMapperSettersToBuilder extends Recipe {
     }
 
     // Jackson 3's `ObjectMapper.rebuild()` throws for a subclass that doesn't override it, so only a variable
-    // that this file alone assigns, and only with Jackson mappers or its own rebuilds, is rebuilt.
+    // that this file alone assigns, and only with Jackson mappers or its own rebuilds, is rebuilt. `nonPrivateFields`
+    // lets callers that don't rebuild accept a non-private field, which other files may also assign.
     static boolean holdsJacksonMapper(Expression select, Cursor cursor, boolean nonPrivateFields) {
         J.Identifier name = select instanceof J.FieldAccess ? ((J.FieldAccess) select).getName() :
                 select instanceof J.Identifier ? (J.Identifier) select : null;
