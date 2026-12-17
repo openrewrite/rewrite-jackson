@@ -115,9 +115,13 @@ public class RemoveDoublyAnnotatedCodehausAnnotations extends Recipe {
         }
     }
 
+    /**
+     * Whether the annotation is the one the migration moves the Jackson 1 annotation to.
+     */
     private static boolean isJackson2Counterpart(J.Annotation annotation, JavaType.FullyQualified jackson1) {
         JavaType.FullyQualified type = TypeUtils.asFullyQualified(annotation.getType());
-        return type != null && type.getFullyQualifiedName().startsWith("com.fasterxml.jackson.") &&
-               type.getClassName().equals(jackson1.getClassName());
+        String counterpart = Jackson2Counterparts.type(jackson1.getFullyQualifiedName());
+        return type != null && counterpart != null &&
+               TypeUtils.fullyQualifiedNamesAreEqual(counterpart, type.getFullyQualifiedName());
     }
 }
