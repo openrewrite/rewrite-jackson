@@ -27,6 +27,7 @@ import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.Space;
 
 import static java.util.Collections.singletonList;
@@ -84,9 +85,9 @@ public class MigrateReadValueOfTreeAsJavaType extends Recipe {
                                     .apply(getCursor(), m.getCoordinates().replace(), valueType, node);
                             // The template reformats the arguments, such as the body of an anonymous TypeReference
                             J.MethodInvocation reader = (J.MethodInvocation) read.getSelect();
-                            return read
+                            return keepTypeArguments(m, read
                                     .withSelect(reader.withArguments(singletonList(valueType.withPrefix(Space.EMPTY))))
-                                    .withArguments(singletonList(node.withPrefix(Space.EMPTY)));
+                                    .withArguments(singletonList(node.withPrefix(Space.EMPTY))));
                         }
                         J.MethodInvocation read = JavaTemplate.builder("#{any(org.codehaus.jackson.map.ObjectMapper)}.reader(#{any(" + type + ")}).readValue(#{any(org.codehaus.jackson.JsonNode)})")
                                 .contextSensitive()
@@ -95,10 +96,26 @@ public class MigrateReadValueOfTreeAsJavaType extends Recipe {
                                 .apply(getCursor(), m.getCoordinates().replace(), m.getSelect(), valueType, node);
                         // The template reformats the arguments, such as the body of an anonymous TypeReference
                         J.MethodInvocation reader = (J.MethodInvocation) read.getSelect();
-                        return read
+                        return keepTypeArguments(m, read
                                 .withSelect(reader.withArguments(singletonList(valueType.withPrefix(Space.EMPTY))))
-                                .withArguments(singletonList(node.withPrefix(Space.EMPTY)));
+                                .withArguments(singletonList(node.withPrefix(Space.EMPTY))));
                     }
                 });
+    }
+
+    /**
+     * Moves explicit type arguments, as in {@code mapper.<List<String>>readValue(node, type)}, to the
+     * {@code readValue} of the reader, whose result type they give where nothing else does, as in a chained call.
+     */
+    private static J.MethodInvocation keepTypeArguments(J.MethodInvocation original, J.MethodInvocation read) {
+        if (original.getPadding().getTypeParameters() == null) {
+            return read;
+        }
+        J.MethodInvocation typed = read.getPadding().withTypeParameters(original.getPadding().getTypeParameters());
+        if (typed.getMethodType() != null && original.getMethodType() != null) {
+            JavaType.Method methodType = typed.getMethodType().withReturnType(original.getMethodType().getReturnType());
+            typed = typed.withMethodType(methodType).withName(typed.getName().withType(methodType));
+        }
+        return typed;
     }
 }

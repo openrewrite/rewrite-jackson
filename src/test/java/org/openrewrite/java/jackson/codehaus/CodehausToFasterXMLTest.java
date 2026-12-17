@@ -601,6 +601,42 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void explicitTypeArgumentsOfReadValueOfTreeAreKept() {
+        rewriteRun(
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(ParserTypes.Erasure).build()),
+          //language=java
+          java(
+            """
+              import java.util.List;
+
+              import org.codehaus.jackson.JsonNode;
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.type.TypeReference;
+
+              class Test {
+                  int count(ObjectMapper mapper, JsonNode node) throws Exception {
+                      return mapper.<List<String>>readValue(node, new TypeReference<List<String>>() {}).size();
+                  }
+              }
+              """,
+            """
+              import java.util.List;
+
+              import com.fasterxml.jackson.core.type.TypeReference;
+              import com.fasterxml.jackson.databind.JsonNode;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  int count(ObjectMapper mapper, JsonNode node) throws Exception {
+                      return mapper.readerFor(new TypeReference<List<String>>() {}).<List<String>>readValue(node).size();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void featuresThatJackson2MovedToMapperFeature() {
         rewriteRun(
           // the configure calls keep the method types of Jackson 1's configure(Feature, boolean), which Jackson 2 overloads
