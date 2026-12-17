@@ -133,6 +133,11 @@ public class JsonIncludeAnnotation extends Recipe {
                 return ann;
             }
 
+            // Without arguments it makes the member a property, as Jackson 2's @JsonSerialize does, so it stays
+            if (ann.getArguments() == null || ann.getArguments().stream().allMatch(arg -> arg instanceof J.Empty)) {
+                return ann;
+            }
+
             // Strip out the include argument from the old JsonSerialize annotation
             ann = ann.withArguments(ListUtils.map(ann.getArguments(), arg -> {
                 J.Assignment assignment = (J.Assignment) arg;

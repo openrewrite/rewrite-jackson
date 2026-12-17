@@ -57,6 +57,7 @@ recipeList:
   - org.openrewrite.java.jackson.codehaus.MigrateMapperConfigMutators
   - org.openrewrite.java.jackson.codehaus.MigrateMapperFeatureSettings
   - org.openrewrite.java.jackson.codehaus.MigrateStaticTypeFactoryMethods
+  - org.openrewrite.java.jackson.codehaus.CastDataStreamArgumentsOfJackson1Calls
   - org.openrewrite.java.jackson.codehaus.MigrateSerializationInclusion
   - org.openrewrite.java.jackson.codehaus.RemoveDoublyAnnotatedCodehausAnnotations
   - org.openrewrite.java.jackson.codehaus.MigrateReadValueOfTreeAsJavaType

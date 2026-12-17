@@ -391,6 +391,67 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void jsonSerializeWithoutArgumentsKeepsThePrivateFieldAProperty() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+
+              class Test {
+                  @JsonSerialize
+                  private String field;
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+
+              class Test {
+                  @JsonSerialize
+                  private String field;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void dataInputStreamStaysOnTheStreamOverload() {
+        rewriteRun(
+          // the call keeps the exceptions its Jackson 1 method declares, where a parse against Jackson 2 gives that method's own
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(ParserTypes.Erasure).build()),
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              import java.io.DataInputStream;
+              import java.io.IOException;
+
+              class Streams {
+                  String read(ObjectMapper mapper, DataInputStream in) throws IOException {
+                      return mapper.readValue(in, String.class);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              import java.io.DataInputStream;
+              import java.io.IOException;
+              import java.io.InputStream;
+
+              class Streams {
+                  String read(ObjectMapper mapper, DataInputStream in) throws IOException {
+                      return mapper.readValue((InputStream) in, String.class);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void jodaModuleIsRegisteredOnMappersOfModuleThatDependsOnJoda() {
         rewriteRun(
           // ChangeType leaves Jackson 1's exceptions among those the method type says writeValueAsString throws
