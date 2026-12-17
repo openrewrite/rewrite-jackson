@@ -24,6 +24,7 @@ tags:
   - jackson-2
 recipeList:
   - org.openrewrite.java.jackson.codehaus.FindJackson1TypesInOtherLibraryApis
+  - org.openrewrite.java.jackson.codehaus.FindJackson1MappersOfJodaModules
   - org.openrewrite.java.jackson.codehaus.TransferJsonSerializeArgumentsFromCodehausToFasterXML
   - org.openrewrite.java.jackson.codehaus.MigrateCustomSerializerFactory
   - org.openrewrite.java.jackson.codehaus.MigrateJodaSerializers
@@ -1691,3 +1692,20 @@ recipeList:
       groupId: com.fasterxml.jackson*
       artifactId: "*"
       newVersion: 2.6.x
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.codehaus.FindJackson1MappersOfJodaModules
+displayName: Find Jackson Codehaus (legacy) mappers in modules that depend on Joda
+description: >-
+  Jackson 1 handled Joda types by itself, where Jackson 2 needs `JodaModule` of `jackson-datatype-joda` registered on
+  the mapper. In each module that depends on `joda-time`, marks each Jackson 1 `ObjectMapper` created in a file that
+  registers no `JodaModule` and uses no Jackson 1 Joda serializers.
+tags:
+  - jackson-2
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: joda-time
+      artifactIdPattern: joda-time
+recipeList:
+  - org.openrewrite.java.jackson.codehaus.FindJackson1MappersWithoutJodaModule
