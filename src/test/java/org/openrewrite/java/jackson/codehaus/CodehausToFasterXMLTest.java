@@ -531,6 +531,40 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void classNamesInStringsOfFilesWithoutJackson1Types() {
+        rewriteRun(
+          // yadickson/jsonpath-debs loads Jackson 1 by name, which fails once the migration takes it off the classpath
+          //language=java
+          java(
+            """
+              class JsonProviders {
+                  boolean jacksonPresent() {
+                      try {
+                          Class.forName("org.codehaus.jackson.map.ObjectMapper");
+                          return true;
+                      } catch (ClassNotFoundException e) {
+                          return false;
+                      }
+                  }
+              }
+              """,
+            """
+              class JsonProviders {
+                  boolean jacksonPresent() {
+                      try {
+                          Class.forName("com.fasterxml.jackson.databind.ObjectMapper");
+                          return true;
+                      } catch (ClassNotFoundException e) {
+                          return false;
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void bareFullyQualifiedJsonSerializeMovesToJackson2() {
         rewriteRun(
           // Jackson 2's @JsonSerialize also makes a private field a property, as Jackson 1's did
