@@ -33,6 +33,7 @@ recipeList:
   - org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules
   - org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML:
       version: 2.x
+  - org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules
   - org.openrewrite.java.jackson.codehaus.AddJodaModuleToJackson1ModulesOfJoda
   - org.openrewrite.java.jackson.codehaus.FindJackson1TypesWithoutJackson2Equivalent
 
@@ -1681,9 +1682,9 @@ name: org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules
 displayName: Upgrade Jackson 2 below 2.6 in modules that use Jackson 1
 description: >-
   Code that `CodehausToFasterXML` migrates calls Jackson 2 API that arrived in 2.6, such as `ObjectMapper#readerFor`.
-  In a module that depends on Jackson 1, upgrades the Jackson 2 artifacts it already has below 2.6, declared or
-  reaching it transitively, to 2.6.7. That is the last 2.6 release every Jackson 2 artifact has, so artifacts added at
-  the version of the others resolve. Newer versions are left alone, and so are modules that don't depend on Jackson 1.
+  In a module that depends on Jackson 1, upgrades the Jackson 2 artifacts it declares below 2.6 to 2.6.7. That is the
+  last 2.6 release every Jackson 2 artifact has, so artifacts added at the version of the others resolve. Newer
+  versions are left alone, and so are modules that don't depend on Jackson 1.
 tags:
   - jackson-2
 preconditions:
@@ -1695,6 +1696,24 @@ recipeList:
       groupId: com.fasterxml.jackson*
       artifactId: "*"
       newVersion: 2.6.7
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules
+displayName: Upgrade transitive Jackson 2 below 2.6 in modules that still get Jackson 1 transitively
+description: >-
+  Code that `CodehausToFasterXML` migrates calls Jackson 2 API that arrived in 2.6, such as `ObjectMapper#readerFor`.
+  Runs after `CodehausDependencyToFasterXML`. In a module that Jackson 1 still reaches transitively, where that recipe
+  took the Jackson 2 it found there rather than add its own, upgrades the Jackson 2 artifacts that reach it
+  transitively below 2.6 to 2.6.7. Modules whose Jackson 1 was declared, and swapped for the newest Jackson 2, are left
+  alone, so their Jackson 2 artifacts aren't held back.
+tags:
+  - jackson-2
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.codehaus.jackson
+      artifactIdPattern: "*"
+recipeList:
   - org.openrewrite.java.dependencies.UpgradeTransitiveDependencyVersion:
       groupId: com.fasterxml.jackson*
       artifactId: "*"

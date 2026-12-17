@@ -56,7 +56,8 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
       .build()
       .activateRecipes(
         "org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules",
-        "org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML");
+        "org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML",
+        "org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules");
 
     //language=java
     private static final String MAPPER_USER = """
@@ -557,6 +558,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
             .activateRecipes(
               "org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules",
               "org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML",
+              "org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules",
               "org.openrewrite.java.jackson.codehaus.AddJodaModuleToJackson1ModulesOfJoda")),
           mavenProject("my-app",
             //language=java
@@ -594,6 +596,48 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     .doesNotContain("2.6.7.")
                     .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.6\\.7</version>")
                     .containsPattern("<artifactId>jackson-datatype-joda</artifactId>\\s*<version>2\\.6\\.7</version>");
+                  return actual;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
+    void transitiveJackson2IsNotHeldBackWhereDeclaredJackson1IsSwapped() {
+        rewriteRun(
+          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER)),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-databind</artifactId>
+                            <version>2.0.0</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> {
+                  // jackson-annotations reaches the module through the swapped jackson-databind, at its version
+                  assertThat(actual)
+                    .doesNotContain("<dependencyManagement>")
+                    .doesNotContain("jackson-annotations")
+                    .doesNotContain("org.codehaus.jackson");
                   return actual;
               })
             )
