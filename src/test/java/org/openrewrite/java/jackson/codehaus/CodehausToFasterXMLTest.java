@@ -572,6 +572,35 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void staticTypeFactoryMethodsBecomeInstanceMethods() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.type.TypeFactory;
+              import org.codehaus.jackson.type.JavaType;
+
+              import java.util.List;
+
+              class Types {
+                  JavaType list = TypeFactory.collectionType(List.class, String.class);
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.JavaType;
+              import com.fasterxml.jackson.databind.type.TypeFactory;
+
+              import java.util.List;
+
+              class Types {
+                  JavaType list = TypeFactory.defaultInstance().constructCollectionType(List.class, String.class);
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void featuresThatJackson2MovedToMapperFeature() {
         rewriteRun(
           // the configure calls keep the method types of Jackson 1's configure(Feature, boolean), which Jackson 2 overloads
