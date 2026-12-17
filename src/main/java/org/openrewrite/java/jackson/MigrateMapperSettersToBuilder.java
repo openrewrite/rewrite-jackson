@@ -314,7 +314,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
                         String rebuildType = !OBJECT_MAPPER.equals(matchedMapper) ? matchedMapper :
                                 knownMappers.computeIfAbsent(select instanceof J.FieldAccess ?
                                                 ((J.FieldAccess) select).getName().getFieldType() : ((J.Identifier) select).getFieldType(),
-                                        v -> holdsJacksonMapper(select, getCursor())) ? JSON_MAPPER : null;
+                                        v -> holdsJacksonMapper(select, getCursor(), false)) ? JSON_MAPPER : null;
                         if (rebuildType != null && isTopLevelStatement(getCursor()) && isReassignableReceiver(select, getCursor())) {
                             J rebuilt = rewriteAsRebuildAssignment(mi, select, rebuildType, mapping, ctx);
                             if (rebuilt != null) {
@@ -882,13 +882,13 @@ public class MigrateMapperSettersToBuilder extends Recipe {
 
     // Jackson 3's `ObjectMapper.rebuild()` throws for a subclass that doesn't override it, so only a variable
     // that this file alone assigns, and only with Jackson mappers or its own rebuilds, is rebuilt.
-    static boolean holdsJacksonMapper(Expression select, Cursor cursor) {
+    static boolean holdsJacksonMapper(Expression select, Cursor cursor, boolean nonPrivateFields) {
         J.Identifier name = select instanceof J.FieldAccess ? ((J.FieldAccess) select).getName() :
                 select instanceof J.Identifier ? (J.Identifier) select : null;
         JavaType.Variable variable = name == null ? null : name.getFieldType();
         JavaSourceFile sourceFile = cursor.firstEnclosing(JavaSourceFile.class);
         if (variable == null || sourceFile == null ||
-                variable.getOwner() instanceof JavaType.FullyQualified && !variable.hasFlags(Flag.Private)) {
+                !nonPrivateFields && variable.getOwner() instanceof JavaType.FullyQualified && !variable.hasFlags(Flag.Private)) {
             return false;
         }
         AtomicBoolean created = new AtomicBoolean();

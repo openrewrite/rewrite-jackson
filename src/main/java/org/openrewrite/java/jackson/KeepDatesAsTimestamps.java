@@ -16,6 +16,7 @@
 package org.openrewrite.java.jackson;
 
 import lombok.Getter;
+import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
@@ -24,29 +25,35 @@ import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.MethodMatcher;
-import org.openrewrite.java.search.UsesField;
 import org.openrewrite.java.search.UsesMethod;
-import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JRightPadded;
 import org.openrewrite.java.tree.JavaSourceFile;
+import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.TypeUtils;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+import static java.util.Collections.disjoint;
 import static java.util.Collections.singleton;
 
 public class KeepDatesAsTimestamps extends Recipe {
 
     private static final String OBJECT_MAPPER = "com.fasterxml.jackson.databind.ObjectMapper";
+    private static final String MAPPER_BUILDER = "com.fasterxml.jackson.databind.cfg.MapperBuilder";
     private static final String SERIALIZATION_FEATURE = "com.fasterxml.jackson.databind.SerializationFeature";
     private static final String WRITE_DATES_AS_TIMESTAMPS = "WRITE_DATES_AS_TIMESTAMPS";
     private static final String WRITE_DURATIONS_AS_TIMESTAMPS = "WRITE_DURATIONS_AS_TIMESTAMPS";
     private static final String JAVA_TIME_MODULE = "com.fasterxml.jackson.datatype.jsr310.JavaTimeModule";
-    private static final MethodMatcher REGISTER_MODULE = new MethodMatcher(OBJECT_MAPPER + " registerModule(..)");
+    private static final MethodMatcher REGISTER_MODULE = new MethodMatcher(OBJECT_MAPPER + " registerModule*(..)");
+    private static final MethodMatcher FIND_AND_REGISTER_MODULES = new MethodMatcher(OBJECT_MAPPER + " findAndRegisterModules()");
+    private static final MethodMatcher ADD_MODULE = new MethodMatcher(MAPPER_BUILDER + " addModule*(..)");
+    private static final MethodMatcher FIND_AND_ADD_MODULES = new MethodMatcher(MAPPER_BUILDER + " findAndAddModules()");
+    private static final MethodMatcher MAPPER_BUILDER_FACTORY = new MethodMatcher("com.fasterxml.jackson..*Mapper builder()");
     private static final MethodMatcher SET_DATE_FORMAT = new MethodMatcher(OBJECT_MAPPER + " setDateFormat(..)");
+    private static final MethodMatcher DEFAULT_DATE_FORMAT = new MethodMatcher(MAPPER_BUILDER + " defaultDateFormat(..)");
 
     @Getter
     final String displayName = "Keep writing dates and durations as timestamps";
@@ -54,9 +61,10 @@ public class KeepDatesAsTimestamps extends Recipe {
     @Getter
     final String description = "Jackson 3 disables `SerializationFeature.WRITE_DATES_AS_TIMESTAMPS` and " +
             "`SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS` by default, so dates and durations are written as " +
-            "ISO-8601 strings instead of timestamps. This recipe enables these features on mappers created with a plain " +
-            "constructor such as `new ObjectMapper()` that register `JavaTimeModule`, so their JSON output stays the same. " +
-            "A feature the file already configures is left alone, and so are dates when the file sets a date format.";
+            "ISO-8601 strings instead of timestamps. This recipe enables these features where a mapper created in the " +
+            "same file, such as `new ObjectMapper()` or `JsonMapper.builder()`, registers `JavaTimeModule` or finds its " +
+            "modules, so its JSON output stays the same. A feature the mapper already configures is left alone, and so " +
+            "are dates when it sets a date format.";
 
     @Getter
     final Set<String> tags = singleton("jackson-3");
@@ -64,52 +72,170 @@ public class KeepDatesAsTimestamps extends Recipe {
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return Preconditions.check(
-                Preconditions.and(new UsesType<>(JAVA_TIME_MODULE, false), new UsesMethod<>(REGISTER_MODULE)),
+                Preconditions.or(
+                        new UsesMethod<>(REGISTER_MODULE),
+                        new UsesMethod<>(FIND_AND_REGISTER_MODULES),
+                        new UsesMethod<>(ADD_MODULE),
+                        new UsesMethod<>(FIND_AND_ADD_MODULES)),
                 new JavaIsoVisitor<ExecutionContext>() {
                     @Override
                     public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                         J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
-                        if (!REGISTER_MODULE.matches(m) || m.getSelect() == null ||
-                            m.getArguments().stream().noneMatch(arg -> TypeUtils.isOfClassType(arg.getType(), JAVA_TIME_MODULE)) ||
-                            !isCreatedHere(m.getSelect())) {
+                        boolean onBuilder = ADD_MODULE.matches(method) || FIND_AND_ADD_MODULES.matches(method);
+                        if (!registersJavaTimeModule(method) || method.getSelect() == null ||
+                            !isCreatedHere(rootOf(method.getSelect()), getCursor())) {
                             return m;
                         }
                         JavaSourceFile sourceFile = getCursor().firstEnclosingOrThrow(JavaSourceFile.class);
+                        Set<Object> mapper = mapperKeys(getCursor());
+                        boolean escapes = escapes(sourceFile, mapper);
                         List<String> features = new ArrayList<>();
-                        if (!configures(sourceFile, WRITE_DATES_AS_TIMESTAMPS, ctx) &&
-                            new UsesMethod<>(SET_DATE_FORMAT).visit(sourceFile, ctx) == sourceFile) {
-                            features.add(WRITE_DATES_AS_TIMESTAMPS);
-                        }
-                        if (!configures(sourceFile, WRITE_DURATIONS_AS_TIMESTAMPS, ctx)) {
-                            features.add(WRITE_DURATIONS_AS_TIMESTAMPS);
+                        for (String feature : Arrays.asList(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)) {
+                            if (!configures(sourceFile, mapper, escapes, feature)) {
+                                features.add(feature);
+                            }
                         }
                         if (features.isEmpty()) {
                             return m;
                         }
                         maybeAddImport(SERIALIZATION_FEATURE);
-                        String template = "#{any(" + OBJECT_MAPPER + ")}.enable(SerializationFeature." +
-                                          String.join(", SerializationFeature.", features) + ")";
-                        return JavaTemplate.builder(template)
+                        JavaType.FullyQualified builderType = TypeUtils.asFullyQualified(method.getType());
+                        String receiver = !onBuilder ? OBJECT_MAPPER : builderType == null ? MAPPER_BUILDER :
+                                builderType.getFullyQualifiedName().replace('$', '.');
+                        J.MethodInvocation enabled = JavaTemplate.builder("#{any(" + receiver + ")}.enable(SerializationFeature." +
+                                                                          String.join(", SerializationFeature.", features) + ")")
                                 .imports(SERIALIZATION_FEATURE)
                                 .javaParser(JavaParser.fromJavaVersion()
                                         .classpathFromResources(ctx, "jackson-annotations-2", "jackson-core-2", "jackson-databind-2"))
                                 .build()
                                 .apply(getCursor(), m.getCoordinates().replace(), m);
+                        // Keep the registration as it was, and in a chain spread over several lines put `enable` on a line of its own
+                        JRightPadded<Expression> select = enabled.getPadding().getSelect();
+                        return enabled.getPadding().withSelect(select
+                                .withElement(m.withPrefix(select.getElement().getPrefix()))
+                                .withAfter(m.getPadding().getSelect().getAfter()));
                     }
 
-                    // A mapper that comes from elsewhere, such as Spring Boot's, may already write dates as strings
-                    private boolean isCreatedHere(Expression select) {
-                        Expression root = select;
-                        while (root instanceof J.MethodInvocation && ((J.MethodInvocation) root).getSelect() != null) {
-                            root = ((J.MethodInvocation) root).getSelect();
-                        }
-                        return MigrateMapperSettersToBuilder.createsJacksonMapper(root) ||
-                               MigrateMapperSettersToBuilder.holdsJacksonMapper(root, getCursor());
+                    private boolean registersJavaTimeModule(J.MethodInvocation method) {
+                        // `findAndRegisterModules` finds `JavaTimeModule` when it is on the classpath; either way,
+                        // keeping Jackson 2's defaults keeps the output the same
+                        return FIND_AND_REGISTER_MODULES.matches(method) || FIND_AND_ADD_MODULES.matches(method) ||
+                               (REGISTER_MODULE.matches(method) || ADD_MODULE.matches(method)) &&
+                               method.getArguments().stream().anyMatch(arg -> TypeUtils.isOfClassType(arg.getType(), JAVA_TIME_MODULE));
                     }
                 });
     }
 
-    private static boolean configures(JavaSourceFile sourceFile, String feature, ExecutionContext ctx) {
-        return new UsesField<>(SERIALIZATION_FEATURE, feature).visit(sourceFile, ctx) != sourceFile;
+    // A mapper that comes from elsewhere, such as Spring Boot's, may already write dates as strings
+    private static boolean isCreatedHere(Expression root, Cursor cursor) {
+        return root instanceof J.MethodInvocation && MAPPER_BUILDER_FACTORY.matches((J.MethodInvocation) root) ||
+               MigrateMapperSettersToBuilder.createsJacksonMapper(root) ||
+               MigrateMapperSettersToBuilder.holdsJacksonMapper(root, cursor, true);
+    }
+
+    // Whether the file configures the feature on the given mapper, or where it cannot rule out that this is the mapper:
+    // outside a mapper call, or on a mapper from elsewhere when the given mapper is handed on
+    private static boolean configures(JavaSourceFile sourceFile, Set<Object> mapper, boolean escapes, String feature) {
+        boolean dates = WRITE_DATES_AS_TIMESTAMPS.equals(feature);
+        return new JavaIsoVisitor<AtomicBoolean>() {
+            @Override
+            public J.Identifier visitIdentifier(J.Identifier identifier, AtomicBoolean found) {
+                JavaType.Variable field = identifier.getFieldType();
+                if (field != null && feature.equals(field.getName()) &&
+                    TypeUtils.isOfClassType(field.getOwner(), SERIALIZATION_FEATURE)) {
+                    Cursor call = getCursor();
+                    while (call != null && !(call.getValue() instanceof J.MethodInvocation)) {
+                        call = call.getParent();
+                    }
+                    if (call == null) {
+                        found.set(true);
+                    } else {
+                        check(call, found);
+                    }
+                }
+                return identifier;
+            }
+
+            @Override
+            public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, AtomicBoolean found) {
+                if (dates && (SET_DATE_FORMAT.matches(method) || DEFAULT_DATE_FORMAT.matches(method))) {
+                    check(getCursor(), found);
+                }
+                return super.visitMethodInvocation(method, found);
+            }
+
+            private void check(Cursor call, AtomicBoolean found) {
+                J.MethodInvocation mi = call.getValue();
+                if (mi.getSelect() == null ||
+                    !TypeUtils.isAssignableTo(OBJECT_MAPPER, mi.getSelect().getType()) &&
+                    !TypeUtils.isAssignableTo(MAPPER_BUILDER, mi.getSelect().getType()) ||
+                    !disjoint(mapperKeys(call), mapper) ||
+                    escapes && !isCreatedHere(rootOf(mi.getSelect()), call)) {
+                    found.set(true);
+                }
+            }
+        }.reduce(sourceFile, new AtomicBoolean()).get();
+    }
+
+    // Whether the mapper is passed as an argument or assigned to another variable, where it may be configured unseen
+    private static boolean escapes(JavaSourceFile sourceFile, Set<Object> mapper) {
+        return new JavaIsoVisitor<AtomicBoolean>() {
+            @Override
+            public J.Identifier visitIdentifier(J.Identifier identifier, AtomicBoolean found) {
+                if (identifier.getFieldType() != null && mapper.contains(identifier.getFieldType())) {
+                    Cursor parentCursor = getCursor().getParentTreeCursor();
+                    Expression reference = identifier;
+                    if (parentCursor.getValue() instanceof J.FieldAccess && ((J.FieldAccess) parentCursor.getValue()).getName() == identifier) {
+                        reference = parentCursor.getValue();
+                        parentCursor = parentCursor.getParentTreeCursor();
+                    }
+                    Object parent = parentCursor.getValue();
+                    if (parent instanceof J.MethodInvocation && ((J.MethodInvocation) parent).getArguments().contains(reference) ||
+                        parent instanceof J.NewClass && ((J.NewClass) parent).getArguments().contains(reference) ||
+                        parent instanceof J.VariableDeclarations.NamedVariable && ((J.VariableDeclarations.NamedVariable) parent).getInitializer() == reference ||
+                        parent instanceof J.Assignment && ((J.Assignment) parent).getAssignment() == reference) {
+                        found.set(true);
+                    }
+                }
+                return identifier;
+            }
+        }.reduce(sourceFile, new AtomicBoolean()).get();
+    }
+
+    // What identifies the mapper a call is made on: the variable it is held in, or the expression it is created by,
+    // plus a variable the call chain is assigned to
+    private static Set<Object> mapperKeys(Cursor call) {
+        Set<Object> keys = new HashSet<>();
+        Expression root = rootOf(((J.MethodInvocation) call.getValue()).getSelect());
+        J.Identifier name = root instanceof J.FieldAccess ? ((J.FieldAccess) root).getName() :
+                root instanceof J.Identifier ? (J.Identifier) root : null;
+        keys.add(name != null && name.getFieldType() != null ? name.getFieldType() : root.getId());
+        Cursor c = call.getParentTreeCursor();
+        while (c.getValue() instanceof J.MethodInvocation) {
+            c = c.getParentTreeCursor();
+        }
+        if (c.getValue() instanceof J.VariableDeclarations.NamedVariable) {
+            JavaType.Variable variable = ((J.VariableDeclarations.NamedVariable) c.getValue()).getVariableType();
+            if (variable != null) {
+                keys.add(variable);
+            }
+        } else if (c.getValue() instanceof J.Assignment) {
+            Expression target = ((J.Assignment) c.getValue()).getVariable();
+            J.Identifier assigned = target instanceof J.FieldAccess ? ((J.FieldAccess) target).getName() :
+                    target instanceof J.Identifier ? (J.Identifier) target : null;
+            if (assigned != null && assigned.getFieldType() != null) {
+                keys.add(assigned.getFieldType());
+            }
+        }
+        return keys;
+    }
+
+    private static Expression rootOf(Expression select) {
+        Expression root = select;
+        while (root instanceof J.MethodInvocation && ((J.MethodInvocation) root).getSelect() != null &&
+               !MAPPER_BUILDER_FACTORY.matches((J.MethodInvocation) root)) {
+            root = ((J.MethodInvocation) root).getSelect();
+        }
+        return root;
     }
 }

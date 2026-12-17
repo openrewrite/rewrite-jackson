@@ -212,6 +212,345 @@ class KeepDatesAsTimestampsTest implements RewriteTest {
         );
     }
 
+    @Test
+    void enableWhenRegisteringSeveralModules() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.registerModules(new JavaTimeModule());
+                      return mapper;
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.registerModules(new JavaTimeModule()).enable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+                      return mapper;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void enableWhenFindingModules() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return new ObjectMapper().findAndRegisterModules();
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return new ObjectMapper().findAndRegisterModules().enable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void enableOnBuilder() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return JsonMapper.builder()
+                              .addModule(new JavaTimeModule())
+                              .build();
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return JsonMapper.builder()
+                              .addModule(new JavaTimeModule())
+                              .enable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+                              .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void enableOnPublicField() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              public class Test {
+                  public static final ObjectMapper MAPPER = new ObjectMapper();
+
+                  static {
+                      MAPPER.registerModule(new JavaTimeModule());
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              public class Test {
+                  public static final ObjectMapper MAPPER = new ObjectMapper();
+
+                  static {
+                      MAPPER.registerModule(new JavaTimeModule()).enable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void ignoreFeatureConfiguredOnAnotherMapper() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper(ObjectMapper injected) {
+                      injected.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.registerModule(new JavaTimeModule());
+                      return mapper;
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper(ObjectMapper injected) {
+                      injected.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.registerModule(new JavaTimeModule()).enable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+                      return mapper;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepDatesDisabledByHelper() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      configure(mapper);
+                      mapper.registerModule(new JavaTimeModule());
+                      return mapper;
+                  }
+
+                  void configure(ObjectMapper m) {
+                      m.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      configure(mapper);
+                      mapper.registerModule(new JavaTimeModule()).enable(SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+                      return mapper;
+                  }
+
+                  void configure(ObjectMapper m) {
+                      m.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepDatesDisabledByHelperForField() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  private final ObjectMapper mapper = new ObjectMapper();
+
+                  Test() {
+                      configure(this.mapper);
+                      this.mapper.registerModule(new JavaTimeModule());
+                  }
+
+                  void configure(ObjectMapper m) {
+                      m.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  private final ObjectMapper mapper = new ObjectMapper();
+
+                  Test() {
+                      configure(this.mapper);
+                      this.mapper.registerModule(new JavaTimeModule()).enable(SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+                  }
+
+                  void configure(ObjectMapper m) {
+                      m.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepDatesDisabledThroughAlias() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      ObjectMapper alias = mapper;
+                      alias.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                      mapper.registerModule(new JavaTimeModule());
+                      return mapper;
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      ObjectMapper alias = mapper;
+                      alias.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                      mapper.registerModule(new JavaTimeModule()).enable(SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+                      return mapper;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void enableOnBuilderWithFurtherConfiguration() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return JsonMapper.builder()
+                              .addModule(new JavaTimeModule())
+                              .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                              .build();
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return JsonMapper.builder()
+                              .addModule(new JavaTimeModule())
+                              .enable(SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+                              .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                              .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 
@@ -232,6 +571,32 @@ class KeepDatesAsTimestampsTest implements RewriteTest {
                           mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
                           mapper.disable(SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
                           return mapper;
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void featureConfiguredInAnotherCall() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.databind.SerializationFeature;
+                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+                  class Test {
+                      ObjectMapper objectMapper() {
+                          ObjectMapper mapper = new ObjectMapper();
+                          mapper.registerModule(new JavaTimeModule());
+                          configure(mapper, SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+                          return mapper;
+                      }
+
+                      void configure(ObjectMapper mapper, SerializationFeature... features) {
                       }
                   }
                   """

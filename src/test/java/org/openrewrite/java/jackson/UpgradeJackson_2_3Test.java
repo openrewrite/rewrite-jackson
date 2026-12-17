@@ -476,6 +476,73 @@ class UpgradeJackson_2_3Test implements RewriteTest {
     }
 
     @Test
+    void datesStayTimestampsOnBuilder() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return JsonMapper.builder()
+                              .addModule(new JavaTimeModule())
+                              .build();
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+              import tools.jackson.databind.cfg.DateTimeFeature;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return JsonMapper.builder()
+                              .enable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+                              .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void datesStayTimestampsWhenFindingModules() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return new ObjectMapper().findAndRegisterModules();
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+              import tools.jackson.databind.cfg.DateTimeFeature;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return JsonMapper.builder()
+                              .findAndAddModules()
+                              .enable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+                              .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void jsonFormatPatternIsKept() {
         rewriteRun(
           //language=java
