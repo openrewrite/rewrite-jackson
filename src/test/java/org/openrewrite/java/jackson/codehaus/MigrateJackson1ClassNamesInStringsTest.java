@@ -21,6 +21,7 @@ import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
+import static org.openrewrite.gradle.Assertions.buildGradle;
 import static org.openrewrite.java.Assertions.java;
 
 class MigrateJackson1ClassNamesInStringsTest implements RewriteTest {
@@ -40,7 +41,7 @@ class MigrateJackson1ClassNamesInStringsTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .recipe(new MigrateJackson1ClassNamesInStrings())
+          .recipe(new MigrateJackson1ClassNamesInStrings(null))
           .parser(JavaParser.fromJavaVersion().dependsOn(CLASS_UTILS));
     }
 
@@ -89,7 +90,188 @@ class MigrateJackson1ClassNamesInStringsTest implements RewriteTest {
     }
 
     @Test
-    void otherNamesAreMarked() {
+    void constantsNamingMovedClassesMove() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              class Names {
+                  private static final String MAPPER = "org.codehaus.jackson.map.ObjectMapper";
+
+                  Class<?> mapper() throws ClassNotFoundException {
+                      return Class.forName(MAPPER);
+                  }
+
+                  boolean present() {
+                      return classIsPresent("org.codehaus.jackson.JsonGenerator");
+                  }
+
+                  boolean isMapper(Object o) {
+                      return o.getClass().getName().equals("org.codehaus.jackson.map.ObjectMapper");
+                  }
+
+                  private static boolean classIsPresent(String name) {
+                      try {
+                          Class.forName(name);
+                          return true;
+                      } catch (ClassNotFoundException e) {
+                          return false;
+                      }
+                  }
+              }
+              """,
+            """
+              class Names {
+                  private static final String MAPPER = "com.fasterxml.jackson.databind.ObjectMapper";
+
+                  Class<?> mapper() throws ClassNotFoundException {
+                      return Class.forName(MAPPER);
+                  }
+
+                  boolean present() {
+                      return classIsPresent("com.fasterxml.jackson.core.JsonGenerator");
+                  }
+
+                  boolean isMapper(Object o) {
+                      return o.getClass().getName().equals("com.fasterxml.jackson.databind.ObjectMapper");
+                  }
+
+                  private static boolean classIsPresent(String name) {
+                      try {
+                          Class.forName(name);
+                          return true;
+                      } catch (ClassNotFoundException e) {
+                          return false;
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void onlyClassLoadingCallsMarksOtherNames() {
+        rewriteRun(
+          spec -> spec.recipe(new MigrateJackson1ClassNamesInStrings(true)),
+          //language=java
+          java(
+            """
+              class Names {
+                  static final String MAPPER = "org.codehaus.jackson.map.ObjectMapper";
+
+                  Class<?> mapper() throws ClassNotFoundException {
+                      return Class.forName("org.codehaus.jackson.map.ObjectMapper");
+                  }
+              }
+              """,
+            """
+              class Names {
+                  static final String MAPPER = /*~~(org.codehaus.jackson.map.ObjectMapper names Jackson 1, which the migration takes off the classpath: name its Jackson 2 counterpart com.fasterxml.jackson.databind.ObjectMapper here)~~>*/"org.codehaus.jackson.map.ObjectMapper";
+
+                  Class<?> mapper() throws ClassNotFoundException {
+                      return Class.forName("com.fasterxml.jackson.databind.ObjectMapper");
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void nestedClassesMoveWithTheClassThatHoldsThem() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              class Names {
+                  Class<?> feature() throws ClassNotFoundException {
+                      return Class.forName("org.codehaus.jackson.JsonParser$Feature");
+                  }
+
+                  static final String FEATURE = "org.codehaus.jackson.JsonParser.Feature";
+              }
+              """,
+            """
+              class Names {
+                  Class<?> feature() throws ClassNotFoundException {
+                      return Class.forName("com.fasterxml.jackson.core.JsonParser$Feature");
+                  }
+
+                  static final String FEATURE = "com.fasterxml.jackson.core.JsonParser.Feature";
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void mavenCoordinatesAreLeftAlone() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import java.util.HashMap;
+              import java.util.Map;
+
+              class Bundles {
+                  static Bundle bundle() {
+                      return mavenBundle().groupId("org.codehaus.jackson").artifactId("jackson-core-asl");
+                  }
+
+                  static Bundle mapper() {
+                      return mavenBundle("org.codehaus.jackson", "jackson-mapper-asl");
+                  }
+
+                  static Map<String, String> coordinates() {
+                      Map<String, String> coordinates = new HashMap<>();
+                      coordinates.put("group", "org.codehaus.jackson");
+                      return coordinates;
+                  }
+
+                  static Bundle mavenBundle() {
+                      return new Bundle();
+                  }
+
+                  static Bundle mavenBundle(String groupId, String artifactId) {
+                      return new Bundle();
+                  }
+
+                  static class Bundle {
+                      Bundle groupId(String groupId) {
+                          return this;
+                      }
+
+                      Bundle artifactId(String artifactId) {
+                          return this;
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void buildScriptsAreLeftAlone() {
+        rewriteRun(
+          //language=groovy
+          buildGradle(
+            """
+              plugins {
+                  id 'java'
+              }
+              repositories {
+                  mavenCentral()
+              }
+              def jacksonGroup = 'org.codehaus.jackson'
+              """
+          )
+        );
+    }
+
+    @Test
+    void namesWithoutCounterpartAreMarked() {
         rewriteRun(
           //language=java
           java(
@@ -109,7 +291,7 @@ class MigrateJackson1ClassNamesInStringsTest implements RewriteTest {
               """,
             """
               class Names {
-                  static final String MAPPER = /*~~(org.codehaus.jackson.map.ObjectMapper names Jackson 1, which the migration takes off the classpath: name its Jackson 2 counterpart com.fasterxml.jackson.databind.ObjectMapper here)~~>*/"org.codehaus.jackson.map.ObjectMapper";
+                  static final String MAPPER = "com.fasterxml.jackson.databind.ObjectMapper";
                   static final String PACKAGE = /*~~(org.codehaus.jackson names Jackson 1, which the migration takes off the classpath: name the Jackson 2 package com.fasterxml.jackson here)~~>*/"org.codehaus.jackson";
 
                   Class<?> factory() throws ClassNotFoundException {
