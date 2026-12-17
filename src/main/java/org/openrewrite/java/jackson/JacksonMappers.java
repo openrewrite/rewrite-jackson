@@ -76,7 +76,8 @@ final class JacksonMappers {
     static final Set<String> BUILT_IN_MODULES = new HashSet<>(Arrays.asList(
             PARAMETER_NAMES_MODULE,
             "com.fasterxml.jackson.datatype.jdk8.Jdk8Module",
-            JAVA_TIME_MODULE
+            JAVA_TIME_MODULE,
+            JSR310_MODULE
     ));
 
     private JacksonMappers() {

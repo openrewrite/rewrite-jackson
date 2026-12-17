@@ -124,6 +124,34 @@ class RemoveBuiltInModuleRegistrationsTest implements RewriteTest {
     }
 
     @Test
+    void removeJsr310ModuleRegistration() {
+        rewriteRun(
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JSR310Module;
+
+              class Test {
+                  void configure() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.registerModule(new JSR310Module());
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  void configure() {
+                      ObjectMapper mapper = new ObjectMapper();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void removeJdk8ModuleRegistration() {
         rewriteRun(
           java(
