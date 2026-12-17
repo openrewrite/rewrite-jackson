@@ -531,6 +531,47 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void settingsOfOneDirectionStayOnItAndWriteNullPropertiesBecomesInclusion() {
+        rewriteRun(
+          // the rewritten calls keep the method types of Jackson 1's config methods, which Jackson 2 overloads
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.DeserializationConfig;
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.SerializationConfig;
+
+              import java.text.SimpleDateFormat;
+
+              class Test {
+                  void configure(ObjectMapper mapper) {
+                      mapper.getDeserializationConfig().setDateFormat(new SimpleDateFormat("yyyy-MM-dd"));
+                      mapper.configure(DeserializationConfig.Feature.AUTO_DETECT_FIELDS, false);
+                      mapper.configure(SerializationConfig.Feature.WRITE_NULL_PROPERTIES, false);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.annotation.JsonInclude;
+              import com.fasterxml.jackson.databind.MapperFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              import java.text.SimpleDateFormat;
+
+              class Test {
+                  void configure(ObjectMapper mapper) {
+                      mapper.setConfig(mapper.getDeserializationConfig().with(new SimpleDateFormat("yyyy-MM-dd")));
+                      mapper.setConfig(mapper.getDeserializationConfig().without(MapperFeature.AUTO_DETECT_FIELDS));
+                      mapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void featuresThatJackson2MovedToMapperFeature() {
         rewriteRun(
           // the configure calls keep the method types of Jackson 1's configure(Feature, boolean), which Jackson 2 overloads
@@ -559,9 +600,9 @@ class CodehausToFasterXMLTest implements RewriteTest {
 
               class Test {
                   void configure(ObjectMapper mapper) {
-                      mapper.configure(MapperFeature.AUTO_DETECT_GETTERS, false);
+                      mapper.setConfig(mapper.getSerializationConfig().without(MapperFeature.AUTO_DETECT_GETTERS));
                       mapper.configure(SerializationFeature.INDENT_OUTPUT, true);
-                      mapper.configure(MapperFeature.AUTO_DETECT_SETTERS, false);
+                      mapper.setConfig(mapper.getDeserializationConfig().without(MapperFeature.AUTO_DETECT_SETTERS));
                       mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
                   }
               }
@@ -623,7 +664,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   void write(OutputStream out, Object value) throws Exception {
                       ObjectMapper mapper = new ObjectMapper();
                       mapper.enable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-                      mapper.configure(MapperFeature.AUTO_DETECT_GETTERS, false);
+                      mapper.setConfig(mapper.getSerializationConfig().without(MapperFeature.AUTO_DETECT_GETTERS));
                       mapper.writeValue(out, value);
                   }
               }
