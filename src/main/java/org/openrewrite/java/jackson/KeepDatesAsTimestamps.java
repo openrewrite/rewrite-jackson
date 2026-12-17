@@ -82,15 +82,14 @@ public class KeepDatesAsTimestamps extends Recipe {
                     @Override
                     public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                         J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
-                        boolean onBuilder = ADD_MODULE.matches(method) || FIND_AND_ADD_MODULES.matches(method);
                         if (!registersJavaTimeModule(method) || method.getSelect() == null ||
                             !isCreatedHere(rootOf(method.getSelect()), getCursor())) {
                             return m;
                         }
-                        JavaSourceFile sourceFile = getCursor().firstEnclosingOrThrow(JavaSourceFile.class);
+                        Cursor sourceFileCursor = getCursor().dropParentUntil(JavaSourceFile.class::isInstance);
+                        JavaSourceFile sourceFile = sourceFileCursor.getValue();
                         Set<Object> mapper = mapperKeys(getCursor());
-                        Set<Object> handled = getCursor().dropParentUntil(JavaSourceFile.class::isInstance)
-                                .computeMessageIfAbsent(HANDLED_MAPPERS, k -> new HashSet<>());
+                        Set<Object> handled = sourceFileCursor.computeMessageIfAbsent(HANDLED_MAPPERS, k -> new HashSet<>());
                         if (!disjoint(handled, mapper)) {
                             return m;
                         }
@@ -106,10 +105,12 @@ public class KeepDatesAsTimestamps extends Recipe {
                             return m;
                         }
                         maybeAddImport(SERIALIZATION_FEATURE);
-                        JavaType.FullyQualified builderType = TypeUtils.asFullyQualified(method.getType());
-                        String builderFqn = builderType == null ? null : builderType.getFullyQualifiedName().replace('$', '.');
-                        String receiver = !onBuilder ? OBJECT_MAPPER : builderFqn == null || !hasTemplateClasspath(builderFqn) ?
-                                MAPPER_BUILDER : builderFqn;
+                        String receiver = OBJECT_MAPPER;
+                        if (ADD_MODULE.matches(method) || FIND_AND_ADD_MODULES.matches(method)) {
+                            JavaType.FullyQualified builderType = TypeUtils.asFullyQualified(method.getType());
+                            String builderFqn = builderType == null ? null : builderType.getFullyQualifiedName().replace('$', '.');
+                            receiver = builderFqn != null && hasTemplateClasspath(builderFqn) ? builderFqn : MAPPER_BUILDER;
+                        }
                         J.MethodInvocation enabled = JavaTemplate.builder("#{any(" + receiver + ")}.enable(SerializationFeature." +
                                                                           String.join(", SerializationFeature.", features) + ")")
                                 .imports(SERIALIZATION_FEATURE)
