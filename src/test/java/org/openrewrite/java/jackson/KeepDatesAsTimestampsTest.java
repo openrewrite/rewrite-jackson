@@ -19,10 +19,12 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.kotlin.KotlinParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
 import static org.openrewrite.java.Assertions.java;
+import static org.openrewrite.kotlin.Assertions.kotlin;
 
 class KeepDatesAsTimestampsTest implements RewriteTest {
 
@@ -617,6 +619,37 @@ class KeepDatesAsTimestampsTest implements RewriteTest {
         );
     }
 
+    @Test
+    void enableInKotlin() {
+        rewriteRun(
+          spec -> spec.parser(KotlinParser.builder().classpath(
+            "jackson-annotations",
+            "jackson-core",
+            "jackson-databind",
+            "jackson-datatype-jsr310")),
+          //language=kotlin
+          kotlin(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+
+              class Test {
+                  val mapper: ObjectMapper = ObjectMapper().registerModule(JavaTimeModule())
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper
+              import com.fasterxml.jackson.databind.SerializationFeature
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+
+              class Test {
+                  val mapper: ObjectMapper = ObjectMapper().registerModule(JavaTimeModule()).enable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+              }
+              """
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 
@@ -689,5 +722,54 @@ class KeepDatesAsTimestampsTest implements RewriteTest {
             );
         }
 
+        @Test
+        void featuresDisabledThroughStaticImports() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+                  import static com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS;
+                  import static com.fasterxml.jackson.databind.SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
+
+                  class Test {
+                      ObjectMapper objectMapper() {
+                          ObjectMapper mapper = new ObjectMapper();
+                          mapper.registerModule(new JavaTimeModule());
+                          mapper.disable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS);
+                          return mapper;
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void fieldReassignedFromElsewhere() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+                  class Test {
+                      private ObjectMapper mapper = new ObjectMapper();
+
+                      void set(ObjectMapper injected) {
+                          mapper = injected;
+                      }
+
+                      void init() {
+                          mapper.registerModule(new JavaTimeModule());
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }
