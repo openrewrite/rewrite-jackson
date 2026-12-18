@@ -789,6 +789,64 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void transitiveJacksonCoreFollowsTheSwappedDatabind() {
+        rewriteRun(
+          spec -> spec.recipe(Environment.builder()
+            .scanRuntimeClasspath("org.openrewrite.java.jackson")
+            .build()
+            .activateRecipes("org.openrewrite.java.jackson.CodehausToFasterXML")),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER,
+              """
+                import com.fasterxml.jackson.databind.ObjectMapper;
+                import com.fasterxml.jackson.datatype.joda.JodaModule;
+
+                class Mapper {
+                    ObjectMapper mapper = new ObjectMapper().registerModule(new JodaModule());
+                }
+                """)),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.elasticsearch</groupId>
+                            <artifactId>elasticsearch</artifactId>
+                            <version>2.4.2</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> {
+                  assertThat(actual).doesNotContain("org.codehaus.jackson");
+                  return actual;
+              }).afterRecipe(doc -> {
+                  // elasticsearch, declared first, brings jackson-core 2.8.1 as near as the swapped jackson-databind
+                  // brings its own, so Maven would take the older one, against which jackson-databind doesn't compile
+                  MavenResolutionResult mrr = doc.getMarkers().findFirst(MavenResolutionResult.class).orElseThrow();
+                  String databind = mrr.findDependencies("com.fasterxml.jackson.core", "jackson-databind", Scope.Compile)
+                    .get(0).getVersion();
+                  assertThat(mrr.findDependencies("com.fasterxml.jackson.core", "jackson-core", Scope.Compile))
+                    .isNotEmpty()
+                    .allSatisfy(d -> assertThat(d.getVersion()).isEqualTo(databind));
+              })
+            )
+          )
+        );
+    }
+
+    @Test
     void transitiveJackson2Below26IsUpgraded() {
         rewriteRun(
           spec -> spec.recipe(WITH_MINIMUM_JACKSON_2),
