@@ -142,12 +142,13 @@ class KotlinUpgradeJackson_2_3Test implements RewriteTest {
             """
               import tools.jackson.databind.ObjectMapper
               import tools.jackson.databind.json.JsonMapper
-              import tools.jackson.databind.cfg.DateTimeFeature
+              import tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS
+              import tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS
 
               class Test {
                   fun objectMapper(): ObjectMapper {
                       return JsonMapper.builder()
-                          .enable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+                          .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
                           .build()
                   }
               }
@@ -189,14 +190,14 @@ class KotlinUpgradeJackson_2_3Test implements RewriteTest {
               import com.fasterxml.jackson.annotation.JsonInclude
               import tools.jackson.databind.ObjectMapper
               import tools.jackson.databind.json.JsonMapper
-              import tools.jackson.databind.cfg.DateTimeFeature
+              import tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS
 
               import java.util.TimeZone
 
               class Test {
                   fun objectMapper(): ObjectMapper {
                       return JsonMapper.builder()
-                          .enable(DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+                          .enable(WRITE_DURATIONS_AS_TIMESTAMPS)
                           .defaultTimeZone(TimeZone.getDefault())
                           .changeDefaultPropertyInclusion({ incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL).withValueInclusion(JsonInclude.Include.NON_NULL)})
                           .build()

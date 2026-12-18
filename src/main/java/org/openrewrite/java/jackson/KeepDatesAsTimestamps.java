@@ -96,16 +96,17 @@ public class KeepDatesAsTimestamps extends Recipe {
                         if (features.isEmpty()) {
                             return m;
                         }
-                        maybeAddImport(SERIALIZATION_FEATURE);
+                        for (String feature : features) {
+                            maybeAddImport(SERIALIZATION_FEATURE, feature, false);
+                        }
                         String receiver = OBJECT_MAPPER;
                         if (ADD_MODULE.matches(method) || FIND_AND_ADD_MODULES.matches(method)) {
                             JavaType.FullyQualified builderType = TypeUtils.asFullyQualified(method.getType());
                             String builderFqn = builderType == null ? null : builderType.getFullyQualifiedName().replace('$', '.');
                             receiver = builderFqn != null && hasTemplateClasspath(builderFqn) ? builderFqn : MAPPER_BUILDER;
                         }
-                        J.MethodInvocation enabled = JavaTemplate.builder("#{any(" + receiver + ")}.enable(SerializationFeature." +
-                                                                          String.join(", SerializationFeature.", features) + ")")
-                                .imports(SERIALIZATION_FEATURE)
+                        J.MethodInvocation enabled = JavaTemplate.builder("#{any(" + receiver + ")}.enable(" + String.join(", ", features) + ")")
+                                .staticImports(features.stream().map(f -> SERIALIZATION_FEATURE + "." + f).toArray(String[]::new))
                                 .javaParser(templateParser(receiver, false, ctx))
                                 .build()
                                 .apply(getCursor(), m.getCoordinates().replace(), m);

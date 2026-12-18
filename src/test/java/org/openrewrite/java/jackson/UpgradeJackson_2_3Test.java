@@ -463,11 +463,13 @@ class UpgradeJackson_2_3Test implements RewriteTest {
             """
               import tools.jackson.databind.ObjectMapper;
               import tools.jackson.databind.json.JsonMapper;
-              import tools.jackson.databind.cfg.DateTimeFeature;
+
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
 
               class Test {
                   private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder()
-                          .enable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+                          .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
                           .build();
               }
               """
@@ -496,12 +498,14 @@ class UpgradeJackson_2_3Test implements RewriteTest {
             """
               import tools.jackson.databind.ObjectMapper;
               import tools.jackson.databind.json.JsonMapper;
-              import tools.jackson.databind.cfg.DateTimeFeature;
+
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
 
               class Test {
                   ObjectMapper objectMapper() {
                       return JsonMapper.builder()
-                              .enable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+                              .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
                               .build();
                   }
               }
@@ -527,13 +531,15 @@ class UpgradeJackson_2_3Test implements RewriteTest {
             """
               import tools.jackson.databind.ObjectMapper;
               import tools.jackson.databind.json.JsonMapper;
-              import tools.jackson.databind.cfg.DateTimeFeature;
+
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
 
               class Test {
                   ObjectMapper objectMapper() {
                       return JsonMapper.builder()
                               .findAndAddModules()
-                              .enable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+                              .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
                               .build();
                   }
               }
@@ -612,14 +618,15 @@ class UpgradeJackson_2_3Test implements RewriteTest {
               import com.fasterxml.jackson.annotation.JsonInclude;
               import tools.jackson.databind.ObjectMapper;
               import tools.jackson.databind.json.JsonMapper;
-              import tools.jackson.databind.cfg.DateTimeFeature;
 
               import java.util.TimeZone;
+
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
 
               class Test {
                   ObjectMapper objectMapper() {
                       return JsonMapper.builder()
-                              .enable(DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
+                              .enable(WRITE_DURATIONS_AS_TIMESTAMPS)
                               .defaultTimeZone(TimeZone.getDefault())
                               .changeDefaultPropertyInclusion(incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL).withValueInclusion(JsonInclude.Include.NON_NULL))
                               .build();
