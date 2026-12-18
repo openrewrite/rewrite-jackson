@@ -24,10 +24,8 @@ import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaIsoVisitor;
-import org.openrewrite.java.JavaParser;
 import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.JavaVisitor;
-import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.search.SemanticallyEqual;
 import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
@@ -39,15 +37,10 @@ import org.openrewrite.java.tree.TypeUtils;
 import java.util.*;
 
 import static java.util.Collections.singleton;
+import static org.openrewrite.java.jackson.JacksonMappers.*;
 
 public class RemoveBuiltInModuleRegistrations extends Recipe {
 
-    private static final String OBJECT_MAPPER_TYPE = "com.fasterxml.jackson.databind.ObjectMapper";
-    private static final MethodMatcher REGISTER_MODULE = new MethodMatcher(OBJECT_MAPPER_TYPE + " registerModule*(..)");
-    private static final String OBJECT_MAPPER_BUILDER_TYPE = "com.fasterxml.jackson.databind.cfg.MapperBuilder";
-    private static final MethodMatcher ADD_MODULE = new MethodMatcher(OBJECT_MAPPER_BUILDER_TYPE + " addModule*(..)");
-
-    private static final String PARAMETER_NAMES_MODULE = "com.fasterxml.jackson.module.paramnames.ParameterNamesModule";
     private static final String JSON_CREATOR = "com.fasterxml.jackson.annotation.JsonCreator";
     private static final String JSON_CREATOR_MODE = JSON_CREATOR + "$Mode";
     private static final String REMOVE_STATEMENT = "REMOVE_STATEMENT";
@@ -59,17 +52,11 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
         CONSTRUCTOR_DETECTORS.put("DELEGATING", "USE_DELEGATING");
     }
 
-    private static final Set<String> BUILT_IN_MODULES = new HashSet<>(Arrays.asList(
-            PARAMETER_NAMES_MODULE,
-            "com.fasterxml.jackson.datatype.jdk8.Jdk8Module",
-            "com.fasterxml.jackson.datatype.jsr310.JavaTimeModule"
-    ));
-
     @Getter
     final String displayName = "Remove registrations of modules built-in to Jackson 3";
 
     @Getter
-    final String description = "In Jackson 3, `ParameterNamesModule`, `Jdk8Module`, and `JavaTimeModule` are built into `jackson-databind` " +
+    final String description = "In Jackson 3, `ParameterNamesModule`, `Jdk8Module`, and `JavaTimeModule` (or its predecessor `JSR310Module`) are built into `jackson-databind` " +
             "and no longer need to be registered manually. This recipe removes `ObjectMapper.registerModule()` and `MapperBuilder.addModule()` calls " +
             "for these modules. A `ParameterNamesModule` created with `JsonCreator.Mode.PROPERTIES` or `DELEGATING` is replaced " +
             "with the matching `ConstructorDetector` instead, as that mode is not the Jackson 3 default.";
@@ -194,12 +181,11 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
                         maybeAddImport(CONSTRUCTOR_DETECTOR);
                         boolean onBuilder = ADD_MODULE.matches(method);
                         String template = onBuilder ?
-                                "#{any(" + OBJECT_MAPPER_BUILDER_TYPE + ")}.constructorDetector(ConstructorDetector." + detector + ")" :
-                                "#{any(" + OBJECT_MAPPER_TYPE + ")}.setConstructorDetector(ConstructorDetector." + detector + ")";
+                                "#{any(" + MAPPER_BUILDER + ")}.constructorDetector(ConstructorDetector." + detector + ")" :
+                                "#{any(" + OBJECT_MAPPER + ")}.setConstructorDetector(ConstructorDetector." + detector + ")";
                         J.MethodInvocation replaced = JavaTemplate.builder(template)
                                 .imports(CONSTRUCTOR_DETECTOR)
-                                .javaParser(JavaParser.fromJavaVersion()
-                                        .classpathFromResources(ctx, "jackson-annotations-2", "jackson-core-2", "jackson-databind-2"))
+                                .javaParser(templateParser(OBJECT_MAPPER, false, ctx))
                                 .build()
                                 .apply(getCursor(), method.getCoordinates().replace(), method.getSelect());
                         return replaced.getPadding().withSelect(replaced.getPadding().getSelect()

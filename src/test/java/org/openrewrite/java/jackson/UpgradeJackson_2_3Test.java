@@ -444,6 +444,152 @@ class UpgradeJackson_2_3Test implements RewriteTest {
     }
 
     @Test
+    void datesStayTimestampsWhenJavaTimeModuleRegistrationIsRemoved() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+                  static {
+                      OBJECT_MAPPER.registerModule(new JavaTimeModule());
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
+
+              class Test {
+                  private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder()
+                          .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
+                          .build();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void datesStayTimestampsOnBuilder() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return JsonMapper.builder()
+                              .addModule(new JavaTimeModule())
+                              .build();
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return JsonMapper.builder()
+                              .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
+                              .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void datesStayTimestampsWhenFindingModules() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return new ObjectMapper().findAndRegisterModules();
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
+
+              class Test {
+                  ObjectMapper objectMapper() {
+                      return JsonMapper.builder()
+                              .findAndAddModules()
+                              .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
+                              .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void jsonFormatPatternIsKept() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.annotation.JsonFormat;
+
+              import java.time.LocalDate;
+
+              class Event {
+                  @JsonFormat(pattern = "yyyy-MM-dd")
+                  LocalDate date;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void migratedMapperStaysUnchanged() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion()
+            .classpathFromResources(new InMemoryExecutionContext(),
+              "jackson-core-3",
+              "jackson-databind-3")),
+          //language=java
+          java(
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder().build();
+                  private static final ObjectMapper PLAIN = new ObjectMapper();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void chainedConfigurationOnNewObjectMapper() {
         rewriteRun(
           //language=java
@@ -475,9 +621,12 @@ class UpgradeJackson_2_3Test implements RewriteTest {
 
               import java.util.TimeZone;
 
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
+
               class Test {
                   ObjectMapper objectMapper() {
                       return JsonMapper.builder()
+                              .enable(WRITE_DURATIONS_AS_TIMESTAMPS)
                               .defaultTimeZone(TimeZone.getDefault())
                               .changeDefaultPropertyInclusion(incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL).withValueInclusion(JsonInclude.Include.NON_NULL))
                               .build();
