@@ -23,6 +23,9 @@ import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
 import static org.openrewrite.java.Assertions.java;
+import static org.openrewrite.java.Assertions.mavenProject;
+import static org.openrewrite.java.Assertions.srcMainJava;
+import static org.openrewrite.maven.Assertions.pomXml;
 
 class AddJsonCreatorToPrivateConstructorsTest implements RewriteTest {
 
@@ -245,8 +248,117 @@ class AddJsonCreatorToPrivateConstructorsTest implements RewriteTest {
         );
     }
 
+    @Test
+    void addJsonCreatorInModuleStillOnJackson2() {
+        rewriteRun(
+          mavenProject("project",
+            srcMainJava(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+                  @JsonIgnoreProperties(ignoreUnknown = true)
+                  class Model {
+                      String name;
+
+                      Model() {
+                      }
+
+                      private Model(String name) {
+                          this.name = name;
+                      }
+                  }
+                  """,
+                """
+                  import com.fasterxml.jackson.annotation.JsonCreator;
+                  import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+                  @JsonIgnoreProperties(ignoreUnknown = true)
+                  class Model {
+                      String name;
+
+                      Model() {
+                      }
+
+                      @JsonCreator
+                      private Model(String name) {
+                          this.name = name;
+                      }
+                  }
+                  """
+              )
+            ),
+            pomXml(
+              //language=xml
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>org.example</groupId>
+                    <artifactId>example</artifactId>
+                    <version>1.0.0</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-databind</artifactId>
+                            <version>2.19.0</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
+
     @Nested
     class NoChange {
+
+        @Test
+        void doNotChangeModuleAlreadyOnJackson3() {
+            rewriteRun(
+              mavenProject("project",
+                srcMainJava(
+                  //language=java
+                  java(
+                    """
+                      import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+                      @JsonIgnoreProperties(ignoreUnknown = true)
+                      class Model {
+                          String name;
+
+                          Model() {
+                          }
+
+                          private Model(String name) {
+                              this.name = name;
+                          }
+                      }
+                      """
+                  )
+                ),
+                pomXml(
+                  //language=xml
+                  """
+                    <project>
+                        <modelVersion>4.0.0</modelVersion>
+                        <groupId>org.example</groupId>
+                        <artifactId>example</artifactId>
+                        <version>1.0.0</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>tools.jackson.core</groupId>
+                                <artifactId>jackson-databind</artifactId>
+                                <version>3.0.0</version>
+                            </dependency>
+                        </dependencies>
+                    </project>
+                    """
+                )
+              )
+            );
+        }
 
         @Test
         void doNotChangePublicConstructor() {
