@@ -361,6 +361,52 @@ class AddJsonCreatorToPrivateConstructorsTest implements RewriteTest {
         }
 
         @Test
+        void doNotChangeModuleOnJackson3ThroughSpringBoot() {
+            rewriteRun(
+              mavenProject("project",
+                srcMainJava(
+                  //language=java
+                  java(
+                    """
+                      import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+                      @JsonIgnoreProperties(ignoreUnknown = true)
+                      class Model {
+                          String name;
+
+                          Model() {
+                          }
+
+                          private Model(String name) {
+                              this.name = name;
+                          }
+                      }
+                      """
+                  )
+                ),
+                pomXml(
+                  //language=xml
+                  """
+                    <project>
+                        <modelVersion>4.0.0</modelVersion>
+                        <groupId>org.example</groupId>
+                        <artifactId>example</artifactId>
+                        <version>1.0.0</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.springframework.boot</groupId>
+                                <artifactId>spring-boot-starter-jackson</artifactId>
+                                <version>4.0.0</version>
+                            </dependency>
+                        </dependencies>
+                    </project>
+                    """
+                )
+              )
+            );
+        }
+
+        @Test
         void doNotChangePublicConstructor() {
             rewriteRun(
               //language=java
