@@ -1196,6 +1196,70 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void swappedDatabindLeavesVersionToSpringDependencyManagement() {
+        rewriteRun(
+          spec -> spec.recipe(Environment.builder()
+              .scanRuntimeClasspath("org.openrewrite.java.jackson")
+              .build()
+              .activateRecipes("org.openrewrite.java.jackson.CodehausToFasterXML"))
+            .beforeRecipe(withToolingApi()),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER,
+              """
+                import com.fasterxml.jackson.databind.ObjectMapper;
+
+                class Mapper {
+                    ObjectMapper mapper = new ObjectMapper();
+                }
+                """)),
+            //language=groovy
+            buildGradle(
+              """
+                plugins {
+                    id 'java'
+                    id 'io.spring.dependency-management' version '1.1.4'
+                }
+                repositories {
+                    mavenCentral()
+                }
+                dependencyManagement {
+                    imports {
+                        mavenBom 'org.springframework.boot:spring-boot-dependencies:2.4.3'
+                    }
+                }
+                dependencies {
+                    implementation 'org.springframework.boot:spring-boot-starter-json'
+                    implementation 'org.codehaus.jackson:jackson-mapper-asl:1.9.13'
+                }
+                """,
+              // a version of its own would override the managed one for jackson-databind only, beside the managed
+              // jackson-annotations and jackson-core of Spring Boot, against which it fails with NoClassDefFoundError
+              """
+                plugins {
+                    id 'java'
+                    id 'io.spring.dependency-management' version '1.1.4'
+                }
+                repositories {
+                    mavenCentral()
+                }
+                dependencyManagement {
+                    imports {
+                        mavenBom 'org.springframework.boot:spring-boot-dependencies:2.4.3'
+                    }
+                }
+                dependencies {
+                    implementation "com.fasterxml.jackson.core:jackson-core"
+                    implementation 'org.springframework.boot:spring-boot-starter-json'
+                    implementation 'com.fasterxml.jackson.core:jackson-databind'
+                }
+                """
+            )
+          )
+        );
+    }
+
+    @Test
     void mainAnnotationsWithTestOnlyDatabindAndJaxrs() {
         rewriteRun(
           spec -> spec.recipe(new CodehausDependencyToFasterXML("2.x"))
