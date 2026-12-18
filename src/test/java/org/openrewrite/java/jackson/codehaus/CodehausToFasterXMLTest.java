@@ -1024,6 +1024,108 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void readOfRawTypeReferenceIsCastToTheTypeItReturned() {
+        rewriteRun(
+          // ChangeType keeps the Jackson 1 signature's raw parameter and thrown exceptions in the moved call's type
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(ParserTypes.Erasure).build()),
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.type.TypeReference;
+
+              import java.io.IOException;
+
+              class PublicUtil {
+                  private static final ObjectMapper objectMapper = new ObjectMapper();
+
+                  public static <T> T strToObject(String str, TypeReference valueTypeRef) throws IOException {
+                      return objectMapper.readValue(str, valueTypeRef);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.core.type.TypeReference;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              import java.io.IOException;
+
+              class PublicUtil {
+                  private static final ObjectMapper objectMapper = new ObjectMapper();
+
+                  public static <T> T strToObject(String str, TypeReference valueTypeRef) throws IOException {
+                      return (T) objectMapper.readValue(str, valueTypeRef);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void dependencyClassBuiltOnJackson1IsMarkedAfterTheMigration() {
+        rewriteRun(
+          // the marked argument doesn't compile against Jackson 2's SimpleModule, which is what the marker is for
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build())
+            .parser(JavaParser.fromJavaVersion()
+            .classpathFromResources(new InMemoryExecutionContext(), "jackson-core-asl", "jackson-mapper-asl",
+              "jackson-annotations-2", "jackson-core-2", "jackson-databind-2")
+            //language=java
+            .dependsOn(
+              """
+                package com.acme.lib;
+                public class Route {}
+                """,
+              """
+                package com.acme.lib;
+                import org.codehaus.jackson.JsonParser;
+                import org.codehaus.jackson.map.DeserializationContext;
+                import org.codehaus.jackson.map.JsonDeserializer;
+                public class RouteDeserializer extends JsonDeserializer<Route> {
+                    @Override
+                    public Route deserialize(JsonParser p, DeserializationContext ctxt) {
+                        return null;
+                    }
+                }
+                """
+            )),
+          //language=java
+          java(
+            """
+              import com.acme.lib.Route;
+              import com.acme.lib.RouteDeserializer;
+              import org.codehaus.jackson.Version;
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.module.SimpleModule;
+
+              class Endpoints {
+                  void configure(ObjectMapper objectMapper) {
+                      SimpleModule module = new SimpleModule("RouteDeserializer", Version.unknownVersion());
+                      module.addDeserializer(Route.class, new RouteDeserializer());
+                      objectMapper.registerModule(module);
+                  }
+              }
+              """,
+            """
+              import com.acme.lib.Route;
+              import com.acme.lib.RouteDeserializer;
+              import com.fasterxml.jackson.core.Version;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.module.SimpleModule;
+
+              class Endpoints {
+                  void configure(ObjectMapper objectMapper) {
+                      SimpleModule module = new SimpleModule("RouteDeserializer", Version.unknownVersion());
+                      module.addDeserializer(Route.class, /*~~(com.acme.lib.RouteDeserializer is built on Jackson 1 (it extends org.codehaus.jackson.map.JsonDeserializer), and Jackson 2 can't use it: upgrade the dependency that declares it to a version built on Jackson 2, or replace it with a class of your own)~~>*/new RouteDeserializer());
+                      objectMapper.registerModule(module);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void featuresThatJackson2MovedToMapperFeature() {
         rewriteRun(
           // the configure calls keep the method types of Jackson 1's configure(Feature, boolean), which Jackson 2 overloads

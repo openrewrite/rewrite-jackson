@@ -38,7 +38,7 @@ import java.util.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<Set<String>> {
+public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<FindJackson1TypesWithoutJackson2Equivalent.Accumulator> {
 
     @Getter
     final String displayName = "Find Jackson Codehaus (legacy) types without a Jackson 2 equivalent";
@@ -50,26 +50,54 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<S
                                "instance created of a class from a dependency that is still built on Jackson 1, which " +
                                "Jackson 2 can't use.";
 
-    /**
-     * Fully qualified names of the classes the sources declare, such as {@code com.example.Outer$Inner}.
-     */
+    public static class Accumulator {
+        /**
+         * Fully qualified names of the classes the sources declare, such as {@code com.example.Outer$Inner}.
+         */
+        final Set<String> declared = new HashSet<>();
+
+        /**
+         * The types the sources use that are built on Jackson 1, by fully qualified name, each with the Jackson 1 type
+         * it extends or implements, as they were before the migration.
+         */
+        final Map<String, String> builtOnJackson1 = new HashMap<>();
+    }
+
     @Override
-    public Set<String> getInitialValue(ExecutionContext ctx) {
-        return new HashSet<>();
+    public Accumulator getInitialValue(ExecutionContext ctx) {
+        return new Accumulator();
     }
 
     /**
      * Collects the classes the sources declare, which are no dependency's, whatever their type attribution says they
      * extend: a supertype the migration moved to Jackson 2 in the declaration can still be Jackson 1 in the type of an
-     * expression that creates an instance of the class.
+     * expression that creates an instance of the class. Also collects the types in use that are built on Jackson 1,
+     * since the scan sees the sources before the migration, which moves the Jackson 1 supertypes of a dependency's
+     * class to Jackson 2 in the type attribution of the sources too.
      */
     @Override
-    public TreeVisitor<?, ExecutionContext> getScanner(Set<String> declared) {
+    public TreeVisitor<?, ExecutionContext> getScanner(Accumulator acc) {
         return new JavaIsoVisitor<ExecutionContext>() {
+            @Override
+            public @Nullable J visit(@Nullable Tree tree, ExecutionContext ctx) {
+                if (tree instanceof JavaSourceFile) {
+                    for (JavaType type : ((JavaSourceFile) tree).getTypesInUse().getTypesInUse()) {
+                        JavaType.FullyQualified fq = TypeUtils.asFullyQualified(type);
+                        if (fq != null && !isJackson1(fq)) {
+                            String jackson1 = jackson1Supertype(fq);
+                            if (jackson1 != null) {
+                                acc.builtOnJackson1.putIfAbsent(fq.getFullyQualifiedName(), jackson1);
+                            }
+                        }
+                    }
+                }
+                return super.visit(tree, ctx);
+            }
+
             @Override
             public J.ClassDeclaration visitClassDeclaration(J.ClassDeclaration classDecl, ExecutionContext ctx) {
                 if (classDecl.getType() != null) {
-                    declared.add(classDecl.getType().getFullyQualifiedName());
+                    acc.declared.add(classDecl.getType().getFullyQualifiedName());
                 }
                 return super.visitClassDeclaration(classDecl, ctx);
             }
@@ -77,17 +105,22 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<S
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getVisitor(Set<String> declared) {
+    public TreeVisitor<?, ExecutionContext> getVisitor(Accumulator acc) {
         return Preconditions.check(Preconditions.or(
                 new UsesType<>("org.codehaus.jackson..*", false),
-                new UsesJackson1Subtype(),
+                new UsesJackson1Subtype(acc.builtOnJackson1.keySet()),
                 new UsesMissingJackson2NestedType()), new JavaIsoVisitor<ExecutionContext>() {
             @Override
             public J.NewClass visitNewClass(J.NewClass newClass, ExecutionContext ctx) {
                 J.NewClass n = super.visitNewClass(newClass, ctx);
                 JavaType.FullyQualified type = TypeUtils.asFullyQualified(n.getType());
-                String jackson1 = type == null || isJackson1(type) || declared.contains(type.getFullyQualifiedName()) ?
-                        null : jackson1Supertype(type);
+                String jackson1 = null;
+                if (type != null && !isJackson1(type) && !acc.declared.contains(type.getFullyQualifiedName())) {
+                    jackson1 = jackson1Supertype(type);
+                    if (jackson1 == null) {
+                        jackson1 = acc.builtOnJackson1.get(type.getFullyQualifiedName());
+                    }
+                }
                 if (jackson1 != null && n.getBody() == null) {
                     return SearchResult.found(n, type.getFullyQualifiedName() + " is built on Jackson 1 (it extends " + jackson1 +
                                                  "), and Jackson 2 can't use it: upgrade the dependency that declares it to a " +
@@ -157,15 +190,23 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<S
     }
 
     /**
-     * Finds the source files that use a type built on Jackson 1, such as one from a dependency that still is.
+     * Finds the source files that use a type built on Jackson 1, such as one from a dependency that still is, either
+     * in their type attribution or among the types the scan found built on Jackson 1 before the migration.
      */
     private static class UsesJackson1Subtype extends JavaIsoVisitor<ExecutionContext> {
+        private final Set<String> builtOnJackson1;
+
+        UsesJackson1Subtype(Set<String> builtOnJackson1) {
+            this.builtOnJackson1 = builtOnJackson1;
+        }
+
         @Override
         public @Nullable J visit(@Nullable Tree tree, ExecutionContext ctx) {
             if (tree instanceof JavaSourceFile) {
                 for (JavaType type : ((JavaSourceFile) tree).getTypesInUse().getTypesInUse()) {
                     JavaType.FullyQualified fq = TypeUtils.asFullyQualified(type);
-                    if (fq != null && !isJackson1(fq) && jackson1Supertype(fq) != null) {
+                    if (fq != null && !isJackson1(fq) &&
+                        (builtOnJackson1.contains(fq.getFullyQualifiedName()) || jackson1Supertype(fq) != null)) {
                         return SearchResult.found((JavaSourceFile) tree);
                     }
                 }
