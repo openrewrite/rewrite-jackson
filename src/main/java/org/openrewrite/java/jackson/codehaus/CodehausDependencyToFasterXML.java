@@ -71,7 +71,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
      * {@code jackson-databind} comes first: it brings {@code jackson-core} and {@code jackson-annotations}, which
      * are then added only where nothing brings them.
      */
-    private static final String[][] USAGES = {
+    static final String[][] USAGES = {
             {"com.fasterxml.jackson.core", "jackson-databind",
                     "org.codehaus.jackson.map..*",
                     "org.codehaus.jackson.node..*",

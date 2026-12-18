@@ -29,7 +29,10 @@ import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.maven.tree.Dependency;
 
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -39,7 +42,7 @@ import java.util.Set;
  * Spring Boot BOM, and fail at runtime with {@code NoClassDefFoundError}. A Gradle {@code platform} is left to the
  * dependency recipes, which already leave out the version it manages.
  */
-public class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<Set<Path>> {
+public class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<Map<Path, Set<String>>> {
 
     private static final String SPRING_DEPENDENCY_MANAGEMENT = "io.spring.dependency-management";
 
@@ -48,24 +51,31 @@ public class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningR
 
     @Getter
     final String description = "Runs after `CodehausDependencyToFasterXML`. In a Gradle project that applies the " +
-                               "`io.spring.dependency-management` plugin and declared Jackson 1 and no Jackson 2, removes the version " +
-                               "of each declared Jackson 2 artifact that the plugin manages, so that they stay at the " +
-                               "managed version of the other Jackson 2 artifacts, such as Spring Boot's.";
+                               "`io.spring.dependency-management` plugin and declared Jackson 1, removes the version " +
+                               "the migration gave each Jackson 2 artifact that the plugin manages, so that it stays at " +
+                               "the managed version of the other Jackson 2 artifacts, such as Spring Boot's. The Jackson " +
+                               "2 artifacts the project declared itself keep their versions.";
 
+    /**
+     * The build files of the projects to change, and the Jackson 2 artifacts each declared before the migration.
+     */
     @Override
-    public Set<Path> getInitialValue(ExecutionContext ctx) {
-        return new HashSet<>();
+    public Map<Path, Set<String>> getInitialValue(ExecutionContext ctx) {
+        return new HashMap<>();
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getScanner(Set<Path> managed) {
+    public TreeVisitor<?, ExecutionContext> getScanner(Map<Path, Set<String>> managed) {
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 if (tree instanceof SourceFile) {
                     GradleProject project = tree.getMarkers().findFirst(GradleProject.class).orElse(null);
-                    if (project != null && appliesSpringDependencyManagement(project) && declaresOnlyJackson1(project)) {
-                        managed.add(((SourceFile) tree).getSourcePath());
+                    if (project != null && appliesSpringDependencyManagement(project)) {
+                        Set<String> jackson2 = new HashSet<>();
+                        if (declaresJackson1(project, jackson2)) {
+                            managed.put(((SourceFile) tree).getSourcePath(), jackson2);
+                        }
                     }
                 }
                 return tree;
@@ -74,18 +84,46 @@ public class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningR
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getVisitor(Set<Path> managed) {
-        TreeVisitor<?, ExecutionContext> removeVersions = new RemoveRedundantDependencyVersions(
-                "com.fasterxml.jackson*", "*", RemoveRedundantDependencyVersions.Comparator.ANY).getVisitor();
+    public TreeVisitor<?, ExecutionContext> getVisitor(Map<Path, Set<String>> managed) {
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
-                if (tree instanceof SourceFile && managed.contains(((SourceFile) tree).getSourcePath())) {
-                    return removeVersions.visit(tree, ctx);
+                if (!(tree instanceof SourceFile)) {
+                    return tree;
                 }
-                return tree;
+                Set<String> declared = managed.get(((SourceFile) tree).getSourcePath());
+                if (declared == null) {
+                    return tree;
+                }
+                Tree t = tree;
+                for (String[] artifact : migratedArtifacts()) {
+                    if (!declared.contains(artifact[0] + ":" + artifact[1])) {
+                        t = new RemoveRedundantDependencyVersions(artifact[0], artifact[1],
+                                RemoveRedundantDependencyVersions.Comparator.ANY).getVisitor().visit(t, ctx);
+                    }
+                }
+                return t;
             }
         };
+    }
+
+    /**
+     * The group and artifact of each Jackson 2 artifact that {@code CodehausDependencyToFasterXML} swaps in or adds.
+     */
+    private static Set<String[]> migratedArtifacts() {
+        Set<String> seen = new HashSet<>();
+        Set<String[]> artifacts = new LinkedHashSet<>();
+        for (String[] artifact : CodehausDependencyToFasterXML.ARTIFACTS) {
+            if (seen.add(artifact[1] + ":" + artifact[2])) {
+                artifacts.add(new String[]{artifact[1], artifact[2]});
+            }
+        }
+        for (String[] usage : CodehausDependencyToFasterXML.USAGES) {
+            if (seen.add(usage[0] + ":" + usage[1])) {
+                artifacts.add(new String[]{usage[0], usage[1]});
+            }
+        }
+        return artifacts;
     }
 
     private static boolean appliesSpringDependencyManagement(GradleProject project) {
@@ -98,9 +136,10 @@ public class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningR
     }
 
     /**
-     * Whether the project declares Jackson 1, and no Jackson 2 whose version it may have chosen on purpose.
+     * Whether the project declares Jackson 1, collecting the Jackson 2 artifacts it declares, whose versions it may
+     * have chosen on purpose.
      */
-    private static boolean declaresOnlyJackson1(GradleProject project) {
+    private static boolean declaresJackson1(GradleProject project, Set<String> jackson2) {
         boolean jackson1 = false;
         for (GradleDependencyConfiguration configuration : project.getConfigurations()) {
             for (Dependency dependency : configuration.getRequested()) {
@@ -109,7 +148,7 @@ public class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningR
                     continue;
                 }
                 if (groupId.startsWith("com.fasterxml.jackson")) {
-                    return false;
+                    jackson2.add(groupId + ":" + dependency.getArtifactId());
                 }
                 jackson1 |= CodehausDependencyToFasterXML.CODEHAUS.equals(groupId);
             }
