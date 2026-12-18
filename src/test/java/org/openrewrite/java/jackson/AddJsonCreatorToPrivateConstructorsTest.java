@@ -360,6 +360,12 @@ class AddJsonCreatorToPrivateConstructorsTest implements RewriteTest {
             );
         }
 
+        // Any resolved Jackson 3 dependency counts, even a transitive or test-scoped one. So DTOs that only use annotations
+        // are also skipped when a sibling module still on Jackson 2 deserializes them, and stay without `@JsonCreator`
+        // once that sibling is migrated. Catching that would need `ModuleStillOnJackson2` to count only direct main-scope
+        // dependencies, with its own Gradle check, as `ModuleHasDependency` ignores scope there. But Spring Boot 4 and
+        // Micronaut 5 bring Jackson 3 in transitively, so this module would get `@JsonCreator` again, and the dependency
+        // upgrade would again replace Jackson 2 dependencies kept on purpose, as in issue #170.
         @Test
         void doNotChangeModuleOnJackson3ThroughSpringBoot() {
             rewriteRun(
