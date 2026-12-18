@@ -39,6 +39,7 @@ recipeList:
   - org.openrewrite.java.jackson.codehaus.AlignJackson2ForJackson1Modules
   - org.openrewrite.java.jackson.codehaus.AlignJacksonCoreWithSwappedJackson2
   - org.openrewrite.java.jackson.codehaus.FindJackson1TypesWithoutJackson2Equivalent
+  - org.openrewrite.java.jackson.codehaus.FindJackson1MethodsWithoutJackson2Equivalent
 
 ---
 type: specs.openrewrite.org/v1beta/recipe
