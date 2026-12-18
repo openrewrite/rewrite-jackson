@@ -97,7 +97,7 @@ public class KeepDatesAsTimestamps extends Recipe {
                             return m;
                         }
                         for (String feature : features) {
-                            maybeAddImport(SERIALIZATION_FEATURE, feature, false);
+                            maybeAddImport(SERIALIZATION_FEATURE, feature);
                         }
                         String receiver = OBJECT_MAPPER;
                         if (ADD_MODULE.matches(method) || FIND_AND_ADD_MODULES.matches(method)) {
