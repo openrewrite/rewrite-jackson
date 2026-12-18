@@ -89,7 +89,7 @@ public class UseFormatAlignedObjectMappers extends Recipe {
             private J.NewClass replaceWithMapper(J.NewClass nc, String target, @Nullable Expression factory,
                                                  ExecutionContext ctx) {
                 JavaTemplate template = JavaTemplate.builder("new " + target + (factory == null ? "()" : "(#{any()})"))
-                        .javaParser(MigrateMapperSettersToBuilder.templateParser(target, false, ctx))
+                        .javaParser(JacksonMappers.templateParser(target, false, ctx))
                         .build();
                 return factory == null ?
                         template.apply(getCursor(), nc.getCoordinates().replace()) :

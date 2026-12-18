@@ -23,6 +23,9 @@ import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
 import static org.openrewrite.java.Assertions.java;
+import static org.openrewrite.java.Assertions.mavenProject;
+import static org.openrewrite.java.Assertions.srcMainJava;
+import static org.openrewrite.maven.Assertions.pomXml;
 
 class AddJsonCreatorToPrivateConstructorsTest implements RewriteTest {
 
@@ -245,8 +248,169 @@ class AddJsonCreatorToPrivateConstructorsTest implements RewriteTest {
         );
     }
 
+    @Test
+    void addJsonCreatorInModuleStillOnJackson2() {
+        rewriteRun(
+          mavenProject("project",
+            srcMainJava(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+                  @JsonIgnoreProperties(ignoreUnknown = true)
+                  class Model {
+                      String name;
+
+                      Model() {
+                      }
+
+                      private Model(String name) {
+                          this.name = name;
+                      }
+                  }
+                  """,
+                """
+                  import com.fasterxml.jackson.annotation.JsonCreator;
+                  import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+                  @JsonIgnoreProperties(ignoreUnknown = true)
+                  class Model {
+                      String name;
+
+                      Model() {
+                      }
+
+                      @JsonCreator
+                      private Model(String name) {
+                          this.name = name;
+                      }
+                  }
+                  """
+              )
+            ),
+            pomXml(
+              //language=xml
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>org.example</groupId>
+                    <artifactId>example</artifactId>
+                    <version>1.0.0</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-databind</artifactId>
+                            <version>2.19.0</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
+
     @Nested
     class NoChange {
+
+        @Test
+        void doNotChangeModuleAlreadyOnJackson3() {
+            rewriteRun(
+              mavenProject("project",
+                srcMainJava(
+                  //language=java
+                  java(
+                    """
+                      import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+                      @JsonIgnoreProperties(ignoreUnknown = true)
+                      class Model {
+                          String name;
+
+                          Model() {
+                          }
+
+                          private Model(String name) {
+                              this.name = name;
+                          }
+                      }
+                      """
+                  )
+                ),
+                pomXml(
+                  //language=xml
+                  """
+                    <project>
+                        <modelVersion>4.0.0</modelVersion>
+                        <groupId>org.example</groupId>
+                        <artifactId>example</artifactId>
+                        <version>1.0.0</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>tools.jackson.core</groupId>
+                                <artifactId>jackson-databind</artifactId>
+                                <version>3.0.0</version>
+                            </dependency>
+                        </dependencies>
+                    </project>
+                    """
+                )
+              )
+            );
+        }
+
+        // Any resolved Jackson 3 dependency counts, even a transitive or test-scoped one. So DTOs that only use annotations
+        // are also skipped when a sibling module still on Jackson 2 deserializes them, and stay without `@JsonCreator`
+        // once that sibling is migrated. Catching that would need `ModuleStillOnJackson2` to count only direct main-scope
+        // dependencies, with its own Gradle check, as `ModuleHasDependency` ignores scope there. But Spring Boot 4 and
+        // Micronaut 5 bring Jackson 3 in transitively, so this module would get `@JsonCreator` again, and the dependency
+        // upgrade would again replace Jackson 2 dependencies kept on purpose, as in issue #170.
+        @Test
+        void doNotChangeModuleOnJackson3ThroughSpringBoot() {
+            rewriteRun(
+              mavenProject("project",
+                srcMainJava(
+                  //language=java
+                  java(
+                    """
+                      import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+                      @JsonIgnoreProperties(ignoreUnknown = true)
+                      class Model {
+                          String name;
+
+                          Model() {
+                          }
+
+                          private Model(String name) {
+                              this.name = name;
+                          }
+                      }
+                      """
+                  )
+                ),
+                pomXml(
+                  //language=xml
+                  """
+                    <project>
+                        <modelVersion>4.0.0</modelVersion>
+                        <groupId>org.example</groupId>
+                        <artifactId>example</artifactId>
+                        <version>1.0.0</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.springframework.boot</groupId>
+                                <artifactId>spring-boot-starter-jackson</artifactId>
+                                <version>4.0.0</version>
+                            </dependency>
+                        </dependencies>
+                    </project>
+                    """
+                )
+              )
+            );
+        }
 
         @Test
         void doNotChangePublicConstructor() {

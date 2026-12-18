@@ -29,35 +29,17 @@ import org.openrewrite.marker.Markers;
 import org.openrewrite.trait.Comments;
 
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.reverse;
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
+import static org.openrewrite.java.jackson.JacksonMappers.*;
 
 @Getter
 public class MigrateMapperSettersToBuilder extends Recipe {
 
-    private static final String OBJECT_MAPPER = "com.fasterxml.jackson.databind.ObjectMapper";
-    private static final String JSON_MAPPER = "com.fasterxml.jackson.databind.json.JsonMapper";
     private static final String JSON_FACTORY = "com.fasterxml.jackson.core.JsonFactory";
-    private static final String DATAFORMAT_PACKAGE = "com.fasterxml.jackson.dataformat.";
-
-    /**
-     * All format-aligned mapper types that support the builder pattern.
-     * Includes JsonMapper and all format-specific mappers from UseFormatAlignedObjectMappers.
-     */
-    private static final List<String> ALL_MAPPERS = Arrays.asList(
-            JSON_MAPPER,
-            "com.fasterxml.jackson.dataformat.avro.AvroMapper",
-            "com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper",
-            "com.fasterxml.jackson.dataformat.csv.CsvMapper",
-            "com.fasterxml.jackson.dataformat.ion.IonObjectMapper",
-            "com.fasterxml.jackson.dataformat.smile.databind.SmileMapper",
-            "com.fasterxml.jackson.dataformat.xml.XmlMapper",
-            "com.fasterxml.jackson.dataformat.yaml.YAMLMapper"
-    );
 
     private static final Map<MethodMatcher, String> MAPPER_CTORS;
 
@@ -314,7 +296,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
                         String rebuildType = !OBJECT_MAPPER.equals(matchedMapper) ? matchedMapper :
                                 knownMappers.computeIfAbsent(select instanceof J.FieldAccess ?
                                                 ((J.FieldAccess) select).getName().getFieldType() : ((J.Identifier) select).getFieldType(),
-                                        v -> holdsJacksonMapper(select, getCursor())) ? JSON_MAPPER : null;
+                                        v -> isPrivateOrLocal(v) && holdsJacksonMapper(select, getCursor())) ? JSON_MAPPER : null;
                         if (rebuildType != null && isTopLevelStatement(getCursor()) && isReassignableReceiver(select, getCursor())) {
                             J rebuilt = rewriteAsRebuildAssignment(mi, select, rebuildType, mapping, ctx);
                             if (rebuilt != null) {
@@ -882,71 +864,8 @@ public class MigrateMapperSettersToBuilder extends Recipe {
 
     // Jackson 3's `ObjectMapper.rebuild()` throws for a subclass that doesn't override it, so only a variable
     // that this file alone assigns, and only with Jackson mappers or its own rebuilds, is rebuilt.
-    private static boolean holdsJacksonMapper(Expression select, Cursor cursor) {
-        J.Identifier name = select instanceof J.FieldAccess ? ((J.FieldAccess) select).getName() :
-                select instanceof J.Identifier ? (J.Identifier) select : null;
-        JavaType.Variable variable = name == null ? null : name.getFieldType();
-        JavaSourceFile sourceFile = cursor.firstEnclosing(JavaSourceFile.class);
-        if (variable == null || sourceFile == null ||
-                variable.getOwner() instanceof JavaType.FullyQualified && !variable.hasFlags(Flag.Private)) {
-            return false;
-        }
-        AtomicBoolean created = new AtomicBoolean();
-        AtomicBoolean unknown = new AtomicBoolean();
-        new JavaIsoVisitor<Integer>() {
-            @Override
-            public J.VariableDeclarations.NamedVariable visitVariable(J.VariableDeclarations.NamedVariable v, Integer p) {
-                if (variable.equals(v.getVariableType())) {
-                    // injection or Lombok can assign an annotated field, or one of an annotated class, out of sight
-                    J.VariableDeclarations declaration = getCursor().firstEnclosing(J.VariableDeclarations.class);
-                    J.ClassDeclaration owner = getCursor().firstEnclosing(J.ClassDeclaration.class);
-                    if (declaration != null && !declaration.getLeadingAnnotations().isEmpty() ||
-                            variable.getOwner() instanceof JavaType.FullyQualified && owner != null &&
-                            owner.getLeadingAnnotations().stream().anyMatch(a -> a.getType() == null ||
-                                    TypeUtils.asFullyQualified(a.getType()) == null ||
-                                    TypeUtils.asFullyQualified(a.getType()).getPackageName().startsWith("lombok"))) {
-                        unknown.set(true);
-                    } else if (v.getInitializer() != null) {
-                        given(v.getInitializer());
-                    }
-                }
-                return super.visitVariable(v, p);
-            }
-
-            @Override
-            public J.Assignment visitAssignment(J.Assignment a, Integer p) {
-                Expression target = a.getVariable();
-                J.Identifier assigned = target instanceof J.FieldAccess ? ((J.FieldAccess) target).getName() :
-                        target instanceof J.Identifier ? (J.Identifier) target : null;
-                if (assigned != null && variable.equals(assigned.getFieldType())) {
-                    given(a.getAssignment());
-                }
-                return super.visitAssignment(a, p);
-            }
-
-            private void given(Expression value) {
-                if (value instanceof J.NewClass && ((J.NewClass) value).getBody() == null &&
-                        (TypeUtils.isOfClassType(value.getType(), OBJECT_MAPPER) ||
-                                ALL_MAPPERS.stream().anyMatch(m -> TypeUtils.isOfClassType(value.getType(), m)))) {
-                    created.set(true);
-                } else if (!isOwnRebuild(value)) {
-                    unknown.set(true);
-                }
-            }
-
-            private boolean isOwnRebuild(Expression value) {
-                boolean rebuilds = false;
-                Expression e = value;
-                while (e instanceof J.MethodInvocation) {
-                    rebuilds |= "rebuild".equals(((J.MethodInvocation) e).getSimpleName());
-                    e = ((J.MethodInvocation) e).getSelect();
-                }
-                J.Identifier root = e instanceof J.FieldAccess ? ((J.FieldAccess) e).getName() :
-                        e instanceof J.Identifier ? (J.Identifier) e : null;
-                return rebuilds && root != null && variable.equals(root.getFieldType());
-            }
-        }.visit(sourceFile, 0);
-        return created.get() && !unknown.get();
+    private static boolean isPrivateOrLocal(JavaType.@Nullable Variable variable) {
+        return variable != null && (!(variable.getOwner() instanceof JavaType.FullyQualified) || variable.hasFlags(Flag.Private));
     }
 
     private static J.@Nullable VariableDeclarations findLocalDeclaration(J.Identifier ident, Cursor cursor) {
@@ -1388,21 +1307,6 @@ public class MigrateMapperSettersToBuilder extends Recipe {
     private static boolean isKotlin(Cursor cursor) {
         JavaSourceFile sourceFile = cursor.firstEnclosing(JavaSourceFile.class);
         return sourceFile != null && sourceFile.getClass().getName().startsWith("org.openrewrite.kotlin.");
-    }
-
-    // Kotlin sources can pass Kotlin module types, such as `kotlinModule()`, which the template has to resolve
-    static JavaParser.Builder<?, ?> templateParser(String mapperFqn, boolean kotlin,
-                                                           ExecutionContext ctx) {
-        List<String> classpath = new ArrayList<>(
-                Arrays.asList("jackson-annotations-2", "jackson-core-2", "jackson-databind-2"));
-        if (mapperFqn.startsWith(DATAFORMAT_PACKAGE)) {
-            int start = DATAFORMAT_PACKAGE.length();
-            classpath.add("jackson-dataformat-" + mapperFqn.substring(start, mapperFqn.indexOf('.', start)) + "-2");
-        }
-        if (kotlin) {
-            classpath.add("jackson-module-kotlin-2");
-        }
-        return JavaParser.fromJavaVersion().classpathFromResources(ctx, classpath.toArray(new String[0]));
     }
 
     /**
