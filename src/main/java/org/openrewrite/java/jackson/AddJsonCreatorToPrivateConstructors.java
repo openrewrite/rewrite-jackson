@@ -32,7 +32,9 @@ import java.util.Set;
 
 import static java.util.Collections.singleton;
 
-public class AddJsonCreatorToPrivateConstructors extends Recipe {
+public class AddJsonCreatorToPrivateConstructors extends ScanningRecipe<ModuleStillOnJackson2.Accumulator> {
+
+    private static final ModuleStillOnJackson2 STILL_ON_JACKSON_2 = new ModuleStillOnJackson2();
 
     private static final String JACKSON_ANNOTATION_PACKAGE = "com.fasterxml.jackson.annotation";
     private static final String JACKSON_JSON_CREATOR = JACKSON_ANNOTATION_PACKAGE + ".JsonCreator";
@@ -44,15 +46,27 @@ public class AddJsonCreatorToPrivateConstructors extends Recipe {
     @Getter
     final String description = "Jackson 3 strictly enforces creator visibility rules. Non-public constructors in " +
             "Jackson-annotated classes that were auto-detected in Jackson 2 need an explicit `@JsonCreator` " +
-            "annotation to work for deserialization in Jackson 3.";
+            "annotation to work for deserialization in Jackson 3. Modules already on Jackson 3 are left as they are.";
 
     @Getter
     final Set<String> tags = singleton("jackson-3");
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getVisitor() {
+    public ModuleStillOnJackson2.Accumulator getInitialValue(ExecutionContext ctx) {
+        return STILL_ON_JACKSON_2.getInitialValue(ctx);
+    }
+
+    @Override
+    public TreeVisitor<?, ExecutionContext> getScanner(ModuleStillOnJackson2.Accumulator acc) {
+        return STILL_ON_JACKSON_2.getScanner(acc);
+    }
+
+    @Override
+    public TreeVisitor<?, ExecutionContext> getVisitor(ModuleStillOnJackson2.Accumulator acc) {
+        // Jackson 3 still uses `com.fasterxml.jackson.annotation`, so only the module tells code that is already migrated apart
         return Preconditions.check(
                 Preconditions.and(
+                        STILL_ON_JACKSON_2.getVisitor(acc),
                         new UsesType<>(JACKSON_ANNOTATION_PACKAGE + ".*", false),
                         Preconditions.not(new FindSourceFiles("**/*.kt").getVisitor())
                 ),
