@@ -338,4 +338,24 @@ class JsonIncludeAnnotationTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void annotationWithoutArgumentsIsKept() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+
+              class Test {
+                  @JsonSerialize
+                  private String field;
+
+                  @JsonSerialize()
+                  private String other;
+              }
+              """
+          )
+        );
+    }
 }

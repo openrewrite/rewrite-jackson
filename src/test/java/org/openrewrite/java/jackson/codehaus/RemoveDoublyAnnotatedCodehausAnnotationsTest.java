@@ -69,6 +69,43 @@ class RemoveDoublyAnnotatedCodehausAnnotationsTest implements RewriteTest {
     }
 
     @Test
+    void removeJackson1AnnotationBesideTheAnnotationItMovesTo() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.annotation.JsonView;
+              import org.codehaus.jackson.annotate.JsonIgnore;
+
+              class Test {
+                  @org.codehaus.jackson.map.annotate.JsonView(String.class)
+                  @JsonView(String.class)
+                  String name;
+
+                  @JsonIgnore
+                  @com.fasterxml.jackson.annotation.JsonIgnoreProperties
+                  String secret;
+              }
+              """,
+            """
+              import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+              import com.fasterxml.jackson.annotation.JsonView;
+              import org.codehaus.jackson.annotate.JsonIgnore;
+
+              class Test {
+                  @JsonView(String.class)
+                  String name;
+
+                  @JsonIgnore
+                  @JsonIgnoreProperties
+                  String secret;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void removeCodehausAnnotationsDoublyAnnotatedAndRefactorImports() {
         rewriteRun(
           //language=java
