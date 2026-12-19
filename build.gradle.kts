@@ -21,6 +21,7 @@ dependencies {
     implementation("org.openrewrite:rewrite-templating:$rewriteVersion")
 
     testImplementation("org.openrewrite:rewrite-kotlin")
+    testImplementation("org.openrewrite:rewrite-scala")
     testImplementation("org.openrewrite:rewrite-test")
     testImplementation("org.openrewrite.gradle.tooling:model:${rewriteVersion}")
 

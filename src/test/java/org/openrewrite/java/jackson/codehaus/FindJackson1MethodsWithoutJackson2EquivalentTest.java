@@ -17,12 +17,20 @@ package org.openrewrite.java.jackson.codehaus;
 
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
+import org.openrewrite.ExecutionContext;
 import org.openrewrite.InMemoryExecutionContext;
+import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.java.tree.J;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
+import java.nio.file.Path;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
+import static org.openrewrite.scala.Assertions.scala;
 
 class FindJackson1MethodsWithoutJackson2EquivalentTest implements RewriteTest {
 
@@ -130,5 +138,98 @@ class FindJackson1MethodsWithoutJackson2EquivalentTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Test
+    void javadocReferenceIsLeftAlone() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.type.TypeFactory;
+
+              class Test {
+                  /**
+                   * Reads the value, as {@link TypeFactory#type(java.lang.reflect.Type)} names its type.
+                   */
+                  ObjectMapper mapper = new ObjectMapper();
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.type.TypeFactory;
+
+              class Test {
+                  /**
+                   * Reads the value, as {@link TypeFactory#type(java.lang.reflect.Type)} names its type.
+                   */
+                  ObjectMapper mapper = new ObjectMapper();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void sourcesOtherThanJavaAreLeftAlone() {
+        rewriteRun(
+          //language=scala
+          scala(
+            """
+              import java.util.ArrayList
+
+              object Points {
+                val points = new ArrayList[String]
+                val size = points.size
+              }
+              """
+          )
+        );
+    }
+
+    /**
+     * The Scala parser leaves out the arguments of {@code new Point} and {@code points.size}, which have no parentheses.
+     */
+    @Test
+    void callsWithoutArgumentListAreLeftAlone() {
+        ExecutionContext ctx = new InMemoryExecutionContext(t -> {
+            throw new AssertionError(t);
+        });
+        J.CompilationUnit cu = JavaParser.fromJavaVersion()
+          .classpathFromResources(ctx, "jackson-core-asl", "jackson-mapper-asl")
+          .build()
+          .parse(ctx,
+            //language=java
+            """
+              import java.util.ArrayList;
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              class Test {
+                  ObjectMapper mapper = new ObjectMapper();
+                  ArrayList<String> points = new ArrayList<String>();
+                  int size = points.size();
+              }
+              """)
+          .map(J.CompilationUnit.class::cast)
+          .findFirst()
+          .orElseThrow();
+        J.CompilationUnit withoutArguments = (J.CompilationUnit) new JavaIsoVisitor<Integer>() {
+            @Override
+            public J.NewClass visitNewClass(J.NewClass newClass, Integer p) {
+                return super.visitNewClass(newClass, p).getPadding().withArguments(null);
+            }
+
+            @Override
+            public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, Integer p) {
+                return super.visitMethodInvocation(method, p).getPadding().withArguments(null);
+            }
+        }.visitNonNull(cu, 0);
+
+        FindJackson1MethodsWithoutJackson2Equivalent recipe = new FindJackson1MethodsWithoutJackson2Equivalent();
+        Set<Path> jackson1Sources = recipe.getInitialValue(ctx);
+        recipe.getScanner(jackson1Sources).visit(cu, ctx);
+        assertThat(jackson1Sources).containsExactly(cu.getSourcePath());
+        assertThat(recipe.getVisitor(jackson1Sources).visit(withoutArguments, ctx)).isSameAs(withoutArguments);
     }
 }

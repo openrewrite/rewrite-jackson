@@ -28,6 +28,8 @@ import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.Flag;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JContainer;
+import org.openrewrite.java.tree.Javadoc;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.TypeUtils;
 import org.openrewrite.marker.SearchResult;
@@ -91,18 +93,20 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
     public TreeVisitor<?, ExecutionContext> getVisitor(Set<Path> jackson1Sources) {
         return new JavaIsoVisitor<ExecutionContext>() {
             @Override
-            public J.CompilationUnit visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
-                return jackson1Sources.contains(cu.getSourcePath()) ? super.visitCompilationUnit(cu, ctx) : cu;
+            public boolean isAcceptable(SourceFile sourceFile, ExecutionContext ctx) {
+                // Java only: the arguments of a call in another language, such as Scala's default ones, don't tell
+                return sourceFile instanceof J.CompilationUnit && jackson1Sources.contains(sourceFile.getSourcePath());
             }
 
             @Override
             public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                 J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
-                if (m.getMarkers().findFirst(SearchResult.class).isPresent()) {
-                    // Another recipe of the migration already tells what to do instead
+                if (m.getMarkers().findFirst(SearchResult.class).isPresent() || inJavadoc()) {
+                    // Another recipe of the migration already tells what to do instead, or a Javadoc reference,
+                    // which doesn't fail the build
                     return m;
                 }
-                String message = message(m.getMethodType(), arguments(m.getArguments()), ctx);
+                String message = message(m.getMethodType(), arguments(m.getPadding().getArguments()), ctx);
                 return message == null ? m : SearchResult.found(m, message);
             }
 
@@ -111,24 +115,33 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
                 J.NewClass n = super.visitNewClass(newClass, ctx);
                 // An anonymous class declares its own constructor, which calls the one of the class it extends
                 JavaType.FullyQualified type = n.getClazz() == null ? null : TypeUtils.asFullyQualified(n.getClazz().getType());
-                if (n.getConstructorType() == null || type == null || n.getMarkers().findFirst(SearchResult.class).isPresent()) {
+                if (n.getConstructorType() == null || type == null || n.getMarkers().findFirst(SearchResult.class).isPresent() ||
+                    inJavadoc()) {
                     return n;
                 }
-                String message = message(n.getConstructorType().withDeclaringType(type), arguments(n.getArguments()), ctx);
+                String message = message(n.getConstructorType().withDeclaringType(type), arguments(n.getPadding().getArguments()), ctx);
                 return message == null ? n : SearchResult.found(n, message);
+            }
+            private boolean inJavadoc() {
+                return getCursor().firstEnclosing(Javadoc.class) != null;
             }
         };
     }
 
     /**
-     * How many arguments a call passes, where a call without any holds an empty one.
+     * How many arguments a call passes, where a call without any holds an empty one, or -1 where it has no argument
+     * list.
      */
-    private static int arguments(List<Expression> arguments) {
+    private static int arguments(@Nullable JContainer<Expression> container) {
+        if (container == null) {
+            return -1;
+        }
+        List<Expression> arguments = container.getElements();
         return arguments.size() == 1 && arguments.get(0) instanceof J.Empty ? 0 : arguments.size();
     }
 
     private static @Nullable String message(JavaType.@Nullable Method method, int arguments, ExecutionContext ctx) {
-        if (method == null) {
+        if (method == null || arguments < 0) {
             return null;
         }
         JavaType.FullyQualified owner = TypeUtils.asFullyQualified(method.getDeclaringType());
