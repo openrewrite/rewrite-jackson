@@ -17,9 +17,7 @@ package org.openrewrite.java.jackson.codehaus;
 
 import lombok.EqualsAndHashCode;
 import lombok.Value;
-import org.jspecify.annotations.Nullable;
 import org.openrewrite.ExecutionContext;
-import org.openrewrite.Option;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
@@ -39,9 +37,9 @@ import org.openrewrite.marker.SearchResult;
  * {@code JodaModule} nor uses the Jackson 1 Joda serializers, which {@link MigrateJodaModuleRegistration} handles:
  * {@code new ObjectMapper()} becomes {@code new ObjectMapper().registerModule(new JodaModule())}, which returns the
  * mapper in Jackson 2. A subclass of {@code ObjectMapper}, which that call would turn into an {@code ObjectMapper}, is
- * marked instead, and so is every mapper when {@code onlyMark} is set. Meant to run in the modules that depend on Joda,
- * as {@code MigrateJackson1MappersOfJodaModules} does, before the types move to Jackson 2, with
- * {@code AddJodaModuleToJackson1ModulesOfJoda} adding {@code jackson-datatype-joda}.
+ * marked instead. Meant to run in the modules that depend on Joda, as {@code MigrateJackson1MappersOfJodaModules} does,
+ * before the types move to Jackson 2, with {@code AddJodaModuleToJackson1ModulesOfJoda} adding
+ * {@code jackson-datatype-joda}.
  */
 @Value
 @EqualsAndHashCode(callSuper = false)
@@ -50,19 +48,13 @@ public class RegisterJodaModuleOnJackson1Mappers extends Recipe {
     private static final String OBJECT_MAPPER = "org.codehaus.jackson.map.ObjectMapper";
     private static final String JODA_MODULE = "com.fasterxml.jackson.datatype.joda.JodaModule";
 
-    @Option(displayName = "Only mark",
-            description = "Mark each mapper rather than register `JodaModule` on it. Defaults to `false`.",
-            required = false)
-    @Nullable
-    Boolean onlyMark;
-
     String displayName = "Register `JodaModule` on Jackson Codehaus (legacy) mappers";
 
     String description = "Jackson 1 handled Joda types by itself, where Jackson 2 needs `JodaModule` of " +
                          "`jackson-datatype-joda` registered on the mapper. Registers it on each Jackson 1 " +
                          "`ObjectMapper` created in a file that registers no `JodaModule` and uses no Jackson 1 Joda " +
                          "serializers, as `new ObjectMapper().registerModule(new JodaModule())`. Marks a subclass of " +
-                         "`ObjectMapper` instead, and every mapper when `onlyMark` is set.";
+                         "`ObjectMapper` instead.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -83,7 +75,7 @@ public class RegisterJodaModuleOnJackson1Mappers extends Recipe {
                         if (n.getBody() != null || !TypeUtils.isAssignableTo(OBJECT_MAPPER, n.getType())) {
                             return n;
                         }
-                        if (Boolean.TRUE.equals(onlyMark) || !TypeUtils.isOfClassType(n.getType(), OBJECT_MAPPER)) {
+                        if (!TypeUtils.isOfClassType(n.getType(), OBJECT_MAPPER)) {
                             return SearchResult.found(n, "Jackson 1 handled Joda types by itself, where Jackson 2 needs " +
                                                          "com.fasterxml.jackson.datatype.joda.JodaModule of " +
                                                          "com.fasterxml.jackson.datatype:jackson-datatype-joda: register it " +

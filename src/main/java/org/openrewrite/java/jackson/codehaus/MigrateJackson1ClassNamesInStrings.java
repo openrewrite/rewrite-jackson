@@ -18,38 +18,22 @@ package org.openrewrite.java.jackson.codehaus;
 import lombok.EqualsAndHashCode;
 import lombok.Value;
 import org.jspecify.annotations.Nullable;
-import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
-import org.openrewrite.Option;
 import org.openrewrite.Recipe;
 import org.openrewrite.SourceFile;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
-import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.marker.SearchResult;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
 @Value
 @EqualsAndHashCode(callSuper = false)
 public class MigrateJackson1ClassNamesInStrings extends Recipe {
-
-    /**
-     * Methods that load the class a string names, as reflection and the checks whether a library is present do.
-     */
-    private static final List<MethodMatcher> CLASS_LOADING = Arrays.asList(
-            new MethodMatcher("java.lang.Class forName(..)"),
-            new MethodMatcher("java.lang.ClassLoader loadClass(..)", true),
-            new MethodMatcher("org.springframework.util.ClassUtils isPresent(..)"),
-            new MethodMatcher("org.springframework.util.ClassUtils forName(..)"),
-            new MethodMatcher("org.springframework.util.ClassUtils resolveClassName(..)"),
-            new MethodMatcher("org.apache.commons.lang3.ClassUtils getClass(..)"),
-            new MethodMatcher("org.apache.commons.lang.ClassUtils getClass(..)"));
 
     /**
      * A Jackson 1 package or class name, with {@code $} or {@code .} before a nested class.
@@ -61,30 +45,17 @@ public class MigrateJackson1ClassNamesInStrings extends Recipe {
      */
     private static final String JACKSON1_GROUP_ID = "org.codehaus.jackson";
 
-    @Option(displayName = "Only class-loading calls",
-            description = "Rename a Jackson 1 class only where its name is passed straight to a method that loads the class, " +
-                          "such as `Class.forName`, `ClassLoader.loadClass` or Spring's `ClassUtils.isPresent`, and mark it " +
-                          "everywhere else. By default every Java string that names exactly a class the migration moves, " +
-                          "such as a constant or an argument of the code's own helper, names its Jackson 2 counterpart " +
-                          "instead. Defaults to `false`.",
-            required = false)
-    @Nullable
-    Boolean onlyClassLoadingCalls;
-
     String displayName = "Migrate Jackson Codehaus (legacy) class names in strings";
 
     String description = "The migration takes Jackson 1 off the classpath, so a class that a string names, such as " +
                          "`Class.forName(\"org.codehaus.jackson.map.ObjectMapper\")`, no longer loads. Where a string in Java " +
                          "code names a class the migration moves, or a class nested in one, names its Jackson 2 counterpart " +
-                         "instead, since the code that names it is on Jackson 2 too once the migration has run. The " +
-                         "`onlyClassLoadingCalls` option limits that to strings passed to a method that loads the class, " +
-                         "such as `Class.forName`, `ClassLoader.loadClass` or Spring's `ClassUtils.isPresent`. Marks the " +
+                         "instead, since the code that names it is on Jackson 2 too once the migration has run. Marks the " +
                          "other strings that name a Jackson 1 class or package, but not Jackson 1's Maven groupId where " +
                          "the code passes it as a Maven coordinate, and leaves build scripts alone.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
-        boolean everywhere = !Boolean.TRUE.equals(onlyClassLoadingCalls);
         return new JavaIsoVisitor<ExecutionContext>() {
             @Override
             public boolean isAcceptable(SourceFile sourceFile, ExecutionContext ctx) {
@@ -104,7 +75,7 @@ public class MigrateJackson1ClassNamesInStrings extends Recipe {
                     return literal;
                 }
                 String jackson2 = counterpart(name);
-                if (jackson2 != null && (everywhere || isLoadedAsClass())) {
+                if (jackson2 != null) {
                     String binaryName = name.indexOf('$') < 0 ? jackson2.replace('$', '.') : jackson2;
                     return literal.withValue(binaryName).withValueSource("\"" + binaryName + "\"");
                 }
@@ -114,26 +85,6 @@ public class MigrateJackson1ClassNamesInStrings extends Recipe {
                                 "the Jackson 2 class or package the code needs";
                 return SearchResult.found(literal, name + " names Jackson 1, which the migration takes off the classpath: " +
                                                    "name " + counterpart + " here");
-            }
-
-            /**
-             * Whether the literal is an argument of a method that loads the class it names.
-             */
-            private boolean isLoadedAsClass() {
-                Cursor parent = getCursor().getParentTreeCursor();
-                if (!(parent.getValue() instanceof J.MethodInvocation)) {
-                    return false;
-                }
-                J.MethodInvocation method = parent.getValue();
-                if (!method.getArguments().contains(getCursor().<J.Literal>getValue())) {
-                    return false;
-                }
-                for (MethodMatcher matcher : CLASS_LOADING) {
-                    if (matcher.matches(method)) {
-                        return true;
-                    }
-                }
-                return false;
             }
 
             /**

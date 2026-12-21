@@ -41,7 +41,7 @@ class MigrateJackson1ClassNamesInStringsTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .recipe(new MigrateJackson1ClassNamesInStrings(null))
+          .recipe(new MigrateJackson1ClassNamesInStrings())
           .parser(JavaParser.fromJavaVersion().dependsOn(CLASS_UTILS));
     }
 
@@ -143,34 +143,6 @@ class MigrateJackson1ClassNamesInStringsTest implements RewriteTest {
                       } catch (ClassNotFoundException e) {
                           return false;
                       }
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void onlyClassLoadingCallsMarksOtherNames() {
-        rewriteRun(
-          spec -> spec.recipe(new MigrateJackson1ClassNamesInStrings(true)),
-          //language=java
-          java(
-            """
-              class Names {
-                  static final String MAPPER = "org.codehaus.jackson.map.ObjectMapper";
-
-                  Class<?> mapper() throws ClassNotFoundException {
-                      return Class.forName("org.codehaus.jackson.map.ObjectMapper");
-                  }
-              }
-              """,
-            """
-              class Names {
-                  static final String MAPPER = /*~~(org.codehaus.jackson.map.ObjectMapper names Jackson 1, which the migration takes off the classpath: name its Jackson 2 counterpart com.fasterxml.jackson.databind.ObjectMapper here)~~>*/"org.codehaus.jackson.map.ObjectMapper";
-
-                  Class<?> mapper() throws ClassNotFoundException {
-                      return Class.forName("com.fasterxml.jackson.databind.ObjectMapper");
                   }
               }
               """

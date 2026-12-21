@@ -141,33 +141,9 @@ class MigrateJackson1MappersOfJodaModulesTest implements RewriteTest {
     }
 
     @Test
-    void onlyMarkMarksInsteadOfRegistering() {
-        rewriteRun(
-          spec -> spec.recipe(new RegisterJodaModuleOnJackson1Mappers(true)),
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.ObjectMapper;
-
-              class Mapper {
-                  ObjectMapper mapper = new ObjectMapper();
-              }
-              """,
-            """
-              import org.codehaus.jackson.map.ObjectMapper;
-
-              class Mapper {
-                  ObjectMapper mapper = /*~~(Jackson 1 handled Joda types by itself, where Jackson 2 needs com.fasterxml.jackson.datatype.joda.JodaModule of com.fasterxml.jackson.datatype:jackson-datatype-joda: register it on this mapper with registerModule, if it reads or writes Joda types)~~>*/new ObjectMapper();
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void subclassOfObjectMapperIsMarked() {
         rewriteRun(
-          spec -> spec.recipe(new RegisterJodaModuleOnJackson1Mappers(null)),
+          spec -> spec.recipe(new RegisterJodaModuleOnJackson1Mappers()),
           //language=java
           java(
             """
