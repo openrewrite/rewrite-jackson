@@ -19,11 +19,9 @@ import lombok.EqualsAndHashCode;
 import lombok.Value;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
-import org.openrewrite.java.marker.JavaProject;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 import static java.util.Arrays.asList;
 
@@ -39,10 +37,10 @@ class InModulesWith extends ScanningRecipe<InModulesWith.Accumulator> {
     @SuppressWarnings("rawtypes")
     ScanningRecipe delegate;
 
-    List<ScanningRecipe<Set<JavaProject>>> conditions;
+    @SuppressWarnings("rawtypes")
+    List<ScanningRecipe> conditions;
 
-    @SafeVarargs
-    InModulesWith(ScanningRecipe<?> delegate, ScanningRecipe<Set<JavaProject>>... conditions) {
+    InModulesWith(ScanningRecipe<?> delegate, ScanningRecipe<?>... conditions) {
         this.delegate = delegate;
         this.conditions = asList(conditions);
     }
@@ -50,11 +48,13 @@ class InModulesWith extends ScanningRecipe<InModulesWith.Accumulator> {
     /**
      * The same recipe, also kept out of the modules that declare Jackson 1 optional.
      */
-    @SuppressWarnings("unchecked")
     InModulesWith withoutOptionalJackson1() {
-        List<ScanningRecipe<Set<JavaProject>>> all = new ArrayList<>(conditions);
+        List<ScanningRecipe<?>> all = new ArrayList<>();
+        for (ScanningRecipe<?> condition : conditions) {
+            all.add(condition);
+        }
         all.add(new WithoutOptionalJackson1());
-        return new InModulesWith(delegate, all.toArray(new ScanningRecipe[0]));
+        return new InModulesWith(delegate, all.toArray(new ScanningRecipe<?>[0]));
     }
 
     @Override
@@ -81,7 +81,7 @@ class InModulesWith extends ScanningRecipe<InModulesWith.Accumulator> {
     public Accumulator getInitialValue(ExecutionContext ctx) {
         Accumulator acc = new Accumulator();
         acc.delegate = delegate.getInitialValue(ctx);
-        for (ScanningRecipe<Set<JavaProject>> condition : conditions) {
+        for (ScanningRecipe<?> condition : conditions) {
             acc.conditions.add(condition.getInitialValue(ctx));
         }
         return acc;
@@ -95,7 +95,7 @@ class InModulesWith extends ScanningRecipe<InModulesWith.Accumulator> {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 for (int i = 0; i < conditions.size(); i++) {
-                    conditions.get(i).getScanner((Set<JavaProject>) acc.conditions.get(i)).visit(tree, ctx);
+                    conditions.get(i).getScanner(acc.conditions.get(i)).visit(tree, ctx);
                 }
                 if (tree instanceof SourceFile && delegateScanner.isAcceptable((SourceFile) tree, ctx)) {
                     delegateScanner.visit(tree, ctx);
@@ -116,7 +116,7 @@ class InModulesWith extends ScanningRecipe<InModulesWith.Accumulator> {
                     return tree;
                 }
                 for (int i = 0; i < conditions.size(); i++) {
-                    TreeVisitor<?, ExecutionContext> condition = conditions.get(i).getVisitor((Set<JavaProject>) acc.conditions.get(i));
+                    TreeVisitor<?, ExecutionContext> condition = conditions.get(i).getVisitor(acc.conditions.get(i));
                     if (condition.visit(tree, ctx) == tree) {
                         return tree;
                     }

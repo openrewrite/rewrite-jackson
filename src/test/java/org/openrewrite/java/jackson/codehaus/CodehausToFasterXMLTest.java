@@ -560,6 +560,102 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void parentManagingAnOptionalJackson1KeepsManagingIt() {
+        rewriteRun(
+          // As in jsonpath-debs and rest-assert, the optional Jackson 1 takes its version from the parent
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>parent</artifactId>
+                  <version>1</version>
+                  <packaging>pom</packaging>
+                  <modules>
+                      <module>my-lib</module>
+                  </modules>
+                  <properties>
+                      <jackson.version>1.9.13</jackson.version>
+                  </properties>
+                  <dependencyManagement>
+                      <dependencies>
+                          <dependency>
+                              <groupId>org.codehaus.jackson</groupId>
+                              <artifactId>jackson-mapper-asl</artifactId>
+                              <version>${jackson.version}</version>
+                          </dependency>
+                      </dependencies>
+                  </dependencyManagement>
+              </project>
+              """
+          ),
+          mavenProject("my-lib",
+            //language=java
+            srcMainJava(java(
+              """
+                import org.codehaus.jackson.map.ObjectMapper;
+
+                class Jackson1Parser {
+                    Object parse(String json) throws Exception {
+                        return new ObjectMapper().readValue(json, Object.class);
+                    }
+                }
+                """,
+              """
+                /*~~(Jackson 1 is optional in this module, most likely one of several JSON libraries, so the migration leaves this adapter on Jackson 1: drop it, or keep it)~~>*/import org.codehaus.jackson.map.ObjectMapper;
+
+                class Jackson1Parser {
+                    Object parse(String json) throws Exception {
+                        return new ObjectMapper().readValue(json, Object.class);
+                    }
+                }
+                """
+            )),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <artifactId>my-lib</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <optional>true</optional>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <artifactId>my-lib</artifactId>
+                    <dependencies>
+                        <!--~~(This library offers Jackson 1 as an optional choice, most likely beside other JSON libraries, so the migration leaves this module and its Jackson 1 adapter on Jackson 1: drop Jackson 1 support, or keep it)~~>--><dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <optional>true</optional>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
+
+    @Test
     void propertyNamingStrategyKeepsItsNamesBelowJackson27() {
         rewriteRun(
           spec -> spec.typeValidationOptions(TypeValidation.none())

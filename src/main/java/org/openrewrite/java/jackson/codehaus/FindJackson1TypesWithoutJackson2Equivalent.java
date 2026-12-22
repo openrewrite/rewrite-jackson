@@ -25,7 +25,6 @@ import org.openrewrite.TreeVisitor;
 import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
-import org.openrewrite.java.marker.JavaProject;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaSourceFile;
@@ -69,7 +68,7 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
         /**
          * The projects that declare Jackson 1 optional, which the migration leaves on Jackson 1.
          */
-        final Set<JavaProject> optionalJackson1 = new HashSet<>();
+        final WithoutOptionalJackson1.Accumulator optionalJackson1 = new WithoutOptionalJackson1.Accumulator();
     }
 
     @Override

@@ -24,20 +24,17 @@ import org.openrewrite.Tree;
 import org.openrewrite.SourceFile;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
-import org.openrewrite.java.marker.JavaProject;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.marker.SearchResult;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 @Value
 @EqualsAndHashCode(callSuper = false)
-public class MigrateJackson1ClassNamesInStrings extends ScanningRecipe<Set<JavaProject>> {
+public class MigrateJackson1ClassNamesInStrings extends ScanningRecipe<WithoutOptionalJackson1.Accumulator> {
 
     /**
      * A Jackson 1 package or class name, with {@code $} or {@code .} before a nested class.
@@ -61,12 +58,12 @@ public class MigrateJackson1ClassNamesInStrings extends ScanningRecipe<Set<JavaP
                          "string and leaves it as it is.";
 
     @Override
-    public Set<JavaProject> getInitialValue(ExecutionContext ctx) {
-        return new HashSet<>();
+    public WithoutOptionalJackson1.Accumulator getInitialValue(ExecutionContext ctx) {
+        return new WithoutOptionalJackson1.Accumulator();
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getScanner(Set<JavaProject> optionalJackson1) {
+    public TreeVisitor<?, ExecutionContext> getScanner(WithoutOptionalJackson1.Accumulator optionalJackson1) {
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
@@ -77,7 +74,7 @@ public class MigrateJackson1ClassNamesInStrings extends ScanningRecipe<Set<JavaP
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getVisitor(Set<JavaProject> optionalJackson1) {
+    public TreeVisitor<?, ExecutionContext> getVisitor(WithoutOptionalJackson1.Accumulator optionalJackson1) {
         return new JavaIsoVisitor<ExecutionContext>() {
             @Override
             public boolean isAcceptable(SourceFile sourceFile, ExecutionContext ctx) {

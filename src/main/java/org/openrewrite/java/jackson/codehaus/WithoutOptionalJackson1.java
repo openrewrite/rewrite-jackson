@@ -21,6 +21,8 @@ import org.openrewrite.*;
 import org.openrewrite.java.marker.JavaProject;
 import org.openrewrite.marker.SearchResult;
 import org.openrewrite.maven.tree.Dependency;
+import org.openrewrite.maven.tree.GroupArtifact;
+import org.openrewrite.maven.tree.ManagedDependency;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 
 import java.util.HashSet;
@@ -31,14 +33,14 @@ import java.util.Set;
  * Jackson 1 is on the classpath. Moved, that adapter would duplicate the Jackson 2 one and drop Jackson 1 for the
  * library's users, so the migration leaves such a module alone.
  */
-class WithoutOptionalJackson1 extends ScanningRecipe<Set<JavaProject>> {
+class WithoutOptionalJackson1 extends ScanningRecipe<WithoutOptionalJackson1.Accumulator> {
 
     @Getter
     final String displayName = "Find sources of modules that don't declare Jackson Codehaus (legacy) optional";
 
     @Getter
     final String description = "Finds every source file except those of the Maven modules that declare a Jackson 1 " +
-                               "dependency `<optional>`.";
+                               "dependency `<optional>`, and the poms of the parents that manage its version.";
 
     /**
      * Public, though the class is not, so that the YAML recipes that list it construct it as they do a public recipe.
@@ -46,13 +48,21 @@ class WithoutOptionalJackson1 extends ScanningRecipe<Set<JavaProject>> {
     public WithoutOptionalJackson1() {
     }
 
-    @Override
-    public Set<JavaProject> getInitialValue(ExecutionContext ctx) {
-        return new HashSet<>();
+    /**
+     * The projects that declare Jackson 1 optional, and the parents in the build that manage its version for them.
+     */
+    static class Accumulator {
+        final Set<JavaProject> projects = new HashSet<>();
+        final Set<GroupArtifact> parents = new HashSet<>();
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getScanner(Set<JavaProject> optionalJackson1) {
+    public Accumulator getInitialValue(ExecutionContext ctx) {
+        return new Accumulator();
+    }
+
+    @Override
+    public TreeVisitor<?, ExecutionContext> getScanner(Accumulator optionalJackson1) {
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
@@ -63,7 +73,7 @@ class WithoutOptionalJackson1 extends ScanningRecipe<Set<JavaProject>> {
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getVisitor(Set<JavaProject> optionalJackson1) {
+    public TreeVisitor<?, ExecutionContext> getVisitor(Accumulator optionalJackson1) {
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
@@ -73,9 +83,9 @@ class WithoutOptionalJackson1 extends ScanningRecipe<Set<JavaProject>> {
     }
 
     /**
-     * Collects the project of a build file that declares Jackson 1 optional.
+     * Collects the project of a build file that declares Jackson 1 optional, and its parents that manage Jackson 1.
      */
-    static void scan(@Nullable Tree tree, Set<JavaProject> optionalJackson1) {
+    static void scan(@Nullable Tree tree, Accumulator optionalJackson1) {
         if (tree == null) {
             return;
         }
@@ -87,13 +97,25 @@ class WithoutOptionalJackson1 extends ScanningRecipe<Set<JavaProject>> {
         for (Dependency dependency : mrr.getPom().getRequestedDependencies()) {
             if (CodehausDependencyToFasterXML.CODEHAUS.equals(dependency.getGroupId()) &&
                 "true".equals(mrr.getPom().getValue(dependency.getOptional()))) {
-                optionalJackson1.add(project);
+                optionalJackson1.projects.add(project);
+                for (MavenResolutionResult parent = mrr.getParent(); parent != null; parent = parent.getParent()) {
+                    for (ManagedDependency managed : parent.getPom().getRequested().getDependencyManagement()) {
+                        if (CodehausDependencyToFasterXML.CODEHAUS.equals(managed.getGroupId())) {
+                            optionalJackson1.parents.add(parent.getPom().getGav().asGroupArtifact());
+                        }
+                    }
+                }
                 return;
             }
         }
     }
 
-    static boolean in(Tree tree, Set<JavaProject> optionalJackson1) {
-        return tree.getMarkers().findFirst(JavaProject.class).filter(optionalJackson1::contains).isPresent();
+    static boolean in(Tree tree, Accumulator optionalJackson1) {
+        if (tree.getMarkers().findFirst(JavaProject.class).filter(optionalJackson1.projects::contains).isPresent()) {
+            return true;
+        }
+        return tree.getMarkers().findFirst(MavenResolutionResult.class)
+                .filter(mrr -> optionalJackson1.parents.contains(mrr.getPom().getGav().asGroupArtifact()))
+                .isPresent();
     }
 }
