@@ -29,6 +29,7 @@ import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.TypeUtils;
+import org.openrewrite.scala.ScalaParser;
 import org.openrewrite.test.RecipeQualityValidation;
 import org.openrewrite.test.RecipeQualityValidation.ParserTypes;
 import org.openrewrite.test.RecipeSpec;
@@ -47,6 +48,7 @@ import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.maven.Assertions.pomXml;
 import static org.openrewrite.java.Assertions.srcMainJava;
 import static org.openrewrite.java.Assertions.mavenProject;
+import static org.openrewrite.scala.Assertions.scala;
 import static org.openrewrite.xml.Assertions.xml;
 
 class CodehausToFasterXMLTest implements RewriteTest {
@@ -853,6 +855,37 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   return pom;
               })
             )
+          )
+        );
+    }
+
+    @Test
+    void withCallInScalaIsMarked() {
+        rewriteRun(
+          spec -> spec.parser(ScalaParser.builder().classpathFromResource(new InMemoryExecutionContext(),
+              "jackson-core-asl", "jackson-mapper-asl"))
+            .typeValidationOptions(TypeValidation.none())
+            .recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          // As in thron-sdk-java, where Scala's `with` keyword leaves a plain call of it not compiling
+          //language=scala
+          scala(
+            """
+              import org.codehaus.jackson.map.ObjectMapper
+              import java.text.SimpleDateFormat
+
+              object JacksonConfigurator {
+                val mapper: ObjectMapper = {
+                  val m = new ObjectMapper()
+                  val sc = m.getSerializationConfig.withDateFormat(new SimpleDateFormat("yyyy-MM-dd"))
+                  m.setSerializationConfig(sc)
+                  m
+                }
+              }
+              """,
+            spec -> spec.after(actual -> {
+                assertThat(actual).containsPattern("/\\*~~\\(Scala reserves `with` as a keyword[^)]*\\)~~>\\*/m\\.getSerializationConfig\\.with\\(");
+                return actual;
+            })
           )
         );
     }

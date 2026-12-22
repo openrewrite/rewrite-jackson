@@ -55,6 +55,7 @@ recipeList:
       version: 2.x
   - org.openrewrite.java.jackson.codehaus.FindJackson1TypesWithoutJackson2Equivalent
   - org.openrewrite.java.jackson.codehaus.FindJackson1MethodsWithoutJackson2Equivalent
+  - org.openrewrite.java.jackson.codehaus.FindJackson2WithCallsInScala
 
 ---
 type: specs.openrewrite.org/v1beta/recipe
