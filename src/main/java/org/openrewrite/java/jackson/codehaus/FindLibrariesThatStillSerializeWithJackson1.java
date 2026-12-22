@@ -53,8 +53,7 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
                         Xml.Tag t = super.visitTag(tag, ctx);
                         if (isDependencyTag()) {
                             ResolvedDependency dependency = findDependency(t);
-                            String message = dependency == null ? null :
-                                    message(dependency.getGroupId(), dependency.getArtifactId(), dependency.getVersion());
+                            String message = dependency == null ? null : message(dependency);
                             if (message != null) {
                                 return SearchResult.found(t, message);
                             }
@@ -63,8 +62,7 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
                     }
                 };
         TreeVisitor<?, ExecutionContext> gradle = new GradleDependency.Matcher().asVisitor((dependency, ctx) -> {
-            ResolvedDependency resolved = dependency.getResolvedDependency();
-            String message = message(resolved.getGroupId(), resolved.getArtifactId(), resolved.getVersion());
+            String message = message(dependency.getResolvedDependency());
             return message == null ? dependency.getTree() : SearchResult.found(dependency.getTree(), message);
         });
         return new TreeVisitor<Tree, ExecutionContext>() {
@@ -81,6 +79,27 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
                 return tree;
             }
         };
+    }
+
+    private static final String[][] LIBRARIES = {
+            {"org.jboss.resteasy", "resteasy-jackson-provider"},
+            {"com.sun.jersey", "jersey-json"},
+            {"org.springframework.hateoas", "spring-hateoas"}
+    };
+
+    private static @Nullable String message(ResolvedDependency dependency) {
+        String message = message(dependency.getGroupId(), dependency.getArtifactId(), dependency.getVersion());
+        if (message != null) {
+            return message;
+        }
+        // Libraries such as Spring Data REST bring Spring HATEOAS in transitively.
+        for (String[] library : LIBRARIES) {
+            ResolvedDependency found = dependency.findDependency(library[0], library[1]);
+            if (found != null && (message = message(found.getGroupId(), found.getArtifactId(), found.getVersion())) != null) {
+                return "Brings in " + found.getGroupId() + ":" + found.getArtifactId() + ":" + found.getVersion() + ", which s" + message.substring(1);
+            }
+        }
+        return null;
     }
 
     private static @Nullable String message(@Nullable String groupId, String artifactId, @Nullable String version) {

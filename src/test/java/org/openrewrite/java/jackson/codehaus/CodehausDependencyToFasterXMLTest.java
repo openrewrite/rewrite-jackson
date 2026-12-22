@@ -2810,6 +2810,51 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void jodaModuleAddedBesideJacksonAnnotationsGetsAVersionItHas() {
+        rewriteRun(
+          spec -> spec.recipe(CODEHAUS_TO_FASTERXML),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER, spec -> spec.after(actual -> actual))),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.apache.avro</groupId>
+                            <artifactId>avro</artifactId>
+                            <version>1.7.7</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-annotations</artifactId>
+                            <version>2.21</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>joda-time</groupId>
+                            <artifactId>joda-time</artifactId>
+                            <version>2.9.9</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              // jackson-annotations is released as 2.N, the other Jackson 2 artifacts only as 2.N.P
+              spec -> spec.after(actual -> {
+                  assertThat(actual).containsPattern(
+                    "<artifactId>jackson-datatype-joda</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>");
+                  return actual;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
     void jackson2AddedBesideASiblingModuleFollowsTheNewestItGets() {
         rewriteRun(
           spec -> spec.recipe(CODEHAUS_TO_FASTERXML),

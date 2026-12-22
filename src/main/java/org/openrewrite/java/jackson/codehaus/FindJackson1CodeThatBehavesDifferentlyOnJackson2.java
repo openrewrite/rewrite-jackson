@@ -17,6 +17,7 @@ package org.openrewrite.java.jackson.codehaus;
 
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
+import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
@@ -65,9 +66,12 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends Recipe {
             @Override
             public J.MethodDeclaration visitMethodDeclaration(J.MethodDeclaration method, ExecutionContext ctx) {
                 J.MethodDeclaration m = super.visitMethodDeclaration(method, ctx);
-                J.ClassDeclaration owner = getCursor().firstEnclosing(J.ClassDeclaration.class);
-                if (owner != null && owner.getType() != null && m.getMethodType() != null && !m.isConstructor() &&
-                    TypeUtils.isAssignableTo(PARSER_DELEGATE, owner.getType()) &&
+                Object owner = getCursor().dropParentUntil(t -> t instanceof J.ClassDeclaration ||
+                        t instanceof J.NewClass || t == Cursor.ROOT_VALUE).getValue();
+                JavaType ownerType = owner instanceof J.ClassDeclaration ? ((J.ClassDeclaration) owner).getType() :
+                        owner instanceof J.NewClass ? ((J.NewClass) owner).getType() : null;
+                if (ownerType != null && m.getMethodType() != null && !m.isConstructor() &&
+                    TypeUtils.isAssignableTo(PARSER_DELEGATE, ownerType) &&
                     TypeUtils.findOverriddenMethod(m.getMethodType()).isPresent()) {
                     return m.withName(SearchResult.found(m.getName(), "Jackson 2's deserializers read values " +
                             "through other parser methods than Jackson 1's, such as getValueAsString() and " +

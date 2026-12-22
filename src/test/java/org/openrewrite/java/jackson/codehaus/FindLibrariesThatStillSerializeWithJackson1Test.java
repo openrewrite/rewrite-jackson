@@ -102,4 +102,43 @@ class FindLibrariesThatStillSerializeWithJackson1Test implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void springHateoasBroughtInTransitively() {
+        rewriteRun(
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.springframework.data</groupId>
+                          <artifactId>spring-data-rest-repository</artifactId>
+                          <version>1.0.0.RELEASE</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """,
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <dependencies>
+                      <!--~~(Brings in org.springframework.hateoas:spring-hateoas:0.3.0.RELEASE, which serializes with Jackson 1, so it ignores the Jackson 2 annotations the migration moves the code to: Spring HATEOAS before 0.4; upgrade it to a version built on Jackson 2)~~>--><dependency>
+                          <groupId>org.springframework.data</groupId>
+                          <artifactId>spring-data-rest-repository</artifactId>
+                          <version>1.0.0.RELEASE</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """
+          )
+        );
+    }
 }

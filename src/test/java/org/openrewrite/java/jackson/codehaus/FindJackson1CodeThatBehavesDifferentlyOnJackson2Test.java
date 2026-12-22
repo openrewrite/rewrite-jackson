@@ -101,6 +101,49 @@ class FindJackson1CodeThatBehavesDifferentlyOnJackson2Test implements RewriteTes
     }
 
     @Test
+    void overrideInAnonymousParserDelegate() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.JsonParser;
+              import org.codehaus.jackson.util.JsonParserDelegate;
+
+              import java.io.IOException;
+
+              class Validator {
+                  JsonParser wrap(JsonParser parser) {
+                      return new JsonParserDelegate(parser) {
+                          @Override
+                          public String getText() throws IOException {
+                              return delegate.getText().trim();
+                          }
+                      };
+                  }
+              }
+              """,
+            """
+              import org.codehaus.jackson.JsonParser;
+              import org.codehaus.jackson.util.JsonParserDelegate;
+
+              import java.io.IOException;
+
+              class Validator {
+                  JsonParser wrap(JsonParser parser) {
+                      return new JsonParserDelegate(parser) {
+                          @Override
+                          public String /*~~(Jackson 2's deserializers read values through other parser methods than Jackson 1's, such as getValueAsString() and getIntValue(), so this override may no longer see every value it checks or changes)~~>*/getText() throws IOException {
+                              return delegate.getText().trim();
+                          }
+                      };
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void mocksOfConfigsThatJackson2MakesFinal() {
         rewriteRun(
           //language=java

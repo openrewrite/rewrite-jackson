@@ -38,6 +38,8 @@ import org.openrewrite.xml.tree.Xml;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static java.util.Collections.singletonList;
 
@@ -205,6 +207,11 @@ public class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJack
         return new MavenIsoVisitor<ExecutionContext>() {
             @Override
             public Xml.Document visitDocument(Xml.Document document, ExecutionContext ctx) {
+                Xml.Document completed = (Xml.Document) new CompleteTwoPartVersions().visitNonNull(document, ctx);
+                if (completed != document) {
+                    maybeUpdateModel();
+                    document = completed;
+                }
                 if (!acc.managingDatabind.contains(document.getSourcePath()) &&
                     dependsOnModuleMovingToNewest(getResolutionResult(), acc)) {
                     Xml.Document d = (Xml.Document) acc.upgrade.getVisitor(acc.upgradeAcc).visitNonNull(document, ctx);
@@ -229,6 +236,38 @@ public class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJack
                 return document;
             }
         };
+    }
+
+    /**
+     * From 2.20 on, {@code jackson-annotations} is released as 2.N where the other Jackson 2 artifacts are released as
+     * 2.N.P, and Maven's {@code AddDependency} gives an artifact it adds the highest version of its family, which can
+     * be that of {@code jackson-annotations}, such as a {@code jackson-datatype-joda} 2.23 that doesn't exist.
+     */
+    private static class CompleteTwoPartVersions extends MavenIsoVisitor<ExecutionContext> {
+        private static final Pattern TWO_PART = Pattern.compile("2\\.(\\d+)");
+
+        @Override
+        public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext ctx) {
+            Xml.Tag t = super.visitTag(tag, ctx);
+            if (!isDependencyTag() && !isManagedDependencyTag()) {
+                return t;
+            }
+            String groupId = t.getChildValue("groupId").orElse("");
+            String artifactId = t.getChildValue("artifactId").orElse("");
+            Matcher version = TWO_PART.matcher(t.getChildValue("version").orElse(""));
+            if (!groupId.startsWith("com.fasterxml.jackson") || "jackson-annotations".equals(artifactId) ||
+                !version.matches() || Integer.parseInt(version.group(1)) < 20) {
+                return t;
+            }
+            String complete = version.group() + ".0";
+            for (ResolvedDependency databind : getResolutionResult().findDependencies(JACKSON2_CORE, "jackson-databind", null)) {
+                if (databind.getVersion().startsWith(version.group() + ".")) {
+                    complete = databind.getVersion();
+                    break;
+                }
+            }
+            return t.withChildValue("version", complete);
+        }
     }
 
     private static boolean managesDatabind(MavenResolutionResult mrr) {
