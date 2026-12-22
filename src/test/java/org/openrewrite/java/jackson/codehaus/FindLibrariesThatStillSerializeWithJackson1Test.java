@@ -141,4 +141,28 @@ class FindLibrariesThatStillSerializeWithJackson1Test implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void jersey1BroughtInByHadoopIsLeftAlone() {
+        rewriteRun(
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.apache.hadoop</groupId>
+                          <artifactId>hadoop-common</artifactId>
+                          <version>2.7.3</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """
+          )
+        );
+    }
 }

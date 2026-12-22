@@ -81,23 +81,17 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
         };
     }
 
-    private static final String[][] LIBRARIES = {
-            {"org.jboss.resteasy", "resteasy-jackson-provider"},
-            {"com.sun.jersey", "jersey-json"},
-            {"org.springframework.hateoas", "spring-hateoas"}
-    };
-
     private static @Nullable String message(ResolvedDependency dependency) {
         String message = message(dependency.getGroupId(), dependency.getArtifactId(), dependency.getVersion());
         if (message != null) {
             return message;
         }
-        // Libraries such as Spring Data REST bring Spring HATEOAS in transitively.
-        for (String[] library : LIBRARIES) {
-            ResolvedDependency found = dependency.findDependency(library[0], library[1]);
-            if (found != null && (message = message(found.getGroupId(), found.getArtifactId(), found.getVersion())) != null) {
-                return "Brings in " + found.getGroupId() + ":" + found.getArtifactId() + ":" + found.getVersion() + ", which s" + message.substring(1);
-            }
+        // Spring Data REST serializes the application's entities through the Spring HATEOAS it brings in, where
+        // libraries such as Hadoop bring in Jersey 1's or RESTEasy's Jackson 1 support for their own use.
+        ResolvedDependency hateoas = dependency.findDependency("org.springframework.hateoas", "spring-hateoas");
+        if (hateoas != null && (message = message(hateoas.getGroupId(), hateoas.getArtifactId(), hateoas.getVersion())) != null) {
+            return "Brings in " + hateoas.getGroupId() + ":" + hateoas.getArtifactId() + ":" + hateoas.getVersion() +
+                   ", which s" + message.substring(1);
         }
         return null;
     }
