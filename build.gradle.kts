@@ -21,6 +21,7 @@ dependencies {
     implementation("org.openrewrite:rewrite-templating:$rewriteVersion")
 
     testImplementation("org.openrewrite:rewrite-kotlin")
+    testImplementation("org.openrewrite:rewrite-scala")
     testImplementation("org.openrewrite:rewrite-test")
     testImplementation("org.openrewrite.gradle.tooling:model:${rewriteVersion}")
 
@@ -49,13 +50,23 @@ recipeDependencies {
     parserClasspath("tools.jackson.core:jackson-core:$jackson3")
     parserClasspath("tools.jackson.core:jackson-databind:$jackson3")
 
+    // Needed by the template parser of MigrateJodaModuleRegistration to resolve JodaModule
+    parserClasspath("com.fasterxml.jackson.datatype:jackson-datatype-joda:2.19.2")
+
     parserClasspath("org.codehaus.jackson:jackson-core-asl:1.9.13")
     parserClasspath("org.codehaus.jackson:jackson-mapper-asl:1.9.13")
 
     parserClasspath("org.projectlombok:lombok:1.18.44")
 
-    testParserClasspath("com.fasterxml.jackson.datatype:jackson-datatype-joda:2.19.2")
+    testParserClasspath("com.fasterxml.jackson.jaxrs:jackson-jaxrs-base:2.19.2")
+    testParserClasspath("com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.19.2")
+    testParserClasspath("com.fasterxml.jackson.module:jackson-module-jaxb-annotations:2.19.2")
+    testParserClasspath("com.fasterxml.jackson.module:jackson-module-mrbean:2.19.2")
     testParserClasspath("com.fasterxml.jackson.module:jackson-module-afterburner:2.19.2")
+    testParserClasspath("joda-time:joda-time:2.12.7")
+    testParserClasspath("org.codehaus.jackson:jackson-jaxrs:1.9.13")
+    testParserClasspath("org.codehaus.jackson:jackson-mrbean:1.9.13")
+    testParserClasspath("org.codehaus.jackson:jackson-smile:1.9.13")
     testParserClasspath("org.codehaus.jackson:jackson-xc:1.9.13")
     testParserClasspath("tools.jackson.dataformat:jackson-dataformat-cbor:$jackson3")
     testParserClasspath("tools.jackson.dataformat:jackson-dataformat-smile:$jackson3")

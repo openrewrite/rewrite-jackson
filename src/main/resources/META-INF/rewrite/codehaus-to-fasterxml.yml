@@ -23,10 +23,41 @@ description: >-
 tags:
   - jackson-2
 recipeList:
+  - org.openrewrite.java.jackson.codehaus.MigrateModulesWithoutOptionalJackson1
+  - org.openrewrite.java.jackson.codehaus.FindOptionalJackson1
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.codehaus.MigrateModulesWithoutOptionalJackson1
+displayName: Migrate from Jackson Codehaus (legacy) to Jackson FasterXML where Jackson 1 isn't optional
+description: >-
+  Migrates the code and the builds of every Maven module but those that declare Jackson 1 `<optional>`, the parents
+  that manage its version for them and the modules that declare Jackson 1 and depend on them. A library that declares
+  Jackson 1 optional offers it beside other JSON libraries, behind an adapter it loads only where Jackson 1 is on the
+  classpath. Moved, that adapter would duplicate the Jackson 2 one and drop Jackson 1 for the library's users. It
+  skips those modules without saying so: run `org.openrewrite.java.jackson.CodehausToFasterXML` instead to also mark
+  what stays on Jackson 1.
+tags:
+  - jackson-2
+preconditions:
+  - org.openrewrite.java.jackson.codehaus.WithoutOptionalJackson1
+recipeList:
+  - org.openrewrite.java.jackson.codehaus.FindJackson1TypesInOtherLibraryApis
+  - org.openrewrite.java.jackson.codehaus.FindJackson1CodeThatBehavesDifferentlyOnJackson2
+  - org.openrewrite.java.jackson.codehaus.FindLibrariesThatStillSerializeWithJackson1
+  - org.openrewrite.java.jackson.codehaus.MigrateJackson1ClassNamesInStrings
+  - org.openrewrite.java.jackson.codehaus.MigrateJackson1MappersOfJodaModules
   - org.openrewrite.java.jackson.codehaus.TransferJsonSerializeArgumentsFromCodehausToFasterXML
+  - org.openrewrite.java.jackson.codehaus.MigrateCustomSerializerFactory
+  - org.openrewrite.java.jackson.codehaus.MigrateJodaSerializers
+  - org.openrewrite.java.jackson.codehaus.MigrateJackson1JaxRsToJakarta
   - org.openrewrite.java.jackson.CodehausClassesToFasterXML
+  - org.openrewrite.java.jackson.CodehausModulesToFasterXML
   - org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML:
       version: 2.x
+  - org.openrewrite.java.jackson.codehaus.FindJackson1TypesWithoutJackson2Equivalent
+  - org.openrewrite.java.jackson.codehaus.FindJackson1MethodsWithoutJackson2Equivalent
+  - org.openrewrite.java.jackson.codehaus.FindJackson2WithCallsInScala
 
 ---
 type: specs.openrewrite.org/v1beta/recipe
@@ -35,20 +66,56 @@ displayName: Migrate classes from Jackson Codehaus (legacy) to Jackson FasterXML
 description: >-
   In Jackson 2, the package and dependency coordinates moved from Codehaus to FasterXML. Moves each Jackson 1 type to
   its Jackson 2 name, including the types Jackson 2 relocated or renamed, and renames the methods Jackson 2 renamed, such
-  as `JsonNode#getTextValue()` to `textValue()`. Types with no Jackson 2 counterpart, such as `JodaSerializers` and
-  `CustomSerializerFactory`, keep their Jackson 1 names.
+  as `JsonNode#getTextValue()` to `textValue()`. Gives Jackson 1's naming strategies the names that the Jackson 2 their
+  module ends up with has, `PropertyNamingStrategies.SNAKE_CASE` from 2.12 on. Types with no Jackson 2 counterpart, such
+  as `JodaSerializers` and `CustomSerializerFactory`, keep their Jackson 1 names.
 tags:
   - jackson-2
 preconditions:
   - org.openrewrite.java.search.HasType:
       fullyQualifiedTypeName: org.codehaus.jackson..*
       checkAssignability: true
+  # Copies of Jackson 1's own source, and the code that uses them, stay where they are, as moved the copies would
+  # shadow Jackson 2's classes
+  - org.openrewrite.java.jackson.codehaus.OutsideJackson1Packages
 recipeList:
   - org.openrewrite.java.jackson.codehaus.JsonIncludeAnnotation
   - org.openrewrite.java.jackson.codehaus.ReplaceSerializationConfigAnnotationIntrospector
+  - org.openrewrite.java.jackson.codehaus.MigrateMapperConfigMutators
+  - org.openrewrite.java.jackson.codehaus.MigrateMapperFeatureSettings
+  - org.openrewrite.java.jackson.codehaus.MigrateStaticTypeFactoryMethods
+  - org.openrewrite.java.jackson.codehaus.CastDataStreamArgumentsOfJackson1Calls
+  - org.openrewrite.java.jackson.codehaus.RemoveCatchesOfJackson1ExceptionsCaughtByJackson2
+  - org.openrewrite.java.jackson.codehaus.MigrateSerializationInclusion
   - org.openrewrite.java.jackson.codehaus.RemoveDoublyAnnotatedCodehausAnnotations
+  - org.openrewrite.java.jackson.codehaus.CastResultsOfReadsOfRawTypeReferences
+  - org.openrewrite.java.jackson.codehaus.MigrateReadValueOfTreeAsJavaType
+  - org.openrewrite.java.jackson.codehaus.MigrateGetValueAsTextNullChecks
 
   # Before the type moves, while the calls still resolve to the Jackson 1 types
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.map.ObjectMapper setDeserializationConfig(org.codehaus.jackson.map.DeserializationConfig)
+      newMethodName: setConfig
+      matchOverrides: true
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.map.ObjectMapper setSerializationConfig(org.codehaus.jackson.map.SerializationConfig)
+      newMethodName: setConfig
+      matchOverrides: true
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.map.MapperConfig withAnnotationIntrospector(org.codehaus.jackson.map.AnnotationIntrospector)
+      newMethodName: with
+      matchOverrides: true
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.map.MapperConfig withDateFormat(java.text.DateFormat)
+      newMethodName: with
+      matchOverrides: true
+  # Jackson 2 deprecated ObjectNode.put(String, JsonNode) and putAll in favour of replace and setAll, which return the same
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.node.ObjectNode put(java.lang.String, org.codehaus.jackson.JsonNode)
+      newMethodName: replace
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.node.ObjectNode putAll(..)
+      newMethodName: setAll
   - org.openrewrite.java.ChangeMethodName:
       methodPattern: org.codehaus.jackson.JsonNode getFieldNames()
       newMethodName: fieldNames
@@ -151,11 +218,24 @@ recipeList:
       methodPattern: org.codehaus.jackson.map.ObjectMapper updatingReader(..)
       newMethodName: readerForUpdating
   - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.map.ObjectMapper reader(org.codehaus.jackson.type.JavaType)
+      newMethodName: readerFor
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.map.ObjectMapper reader(java.lang.Class)
+      newMethodName: readerFor
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.map.ObjectMapper reader(org.codehaus.jackson.type.TypeReference)
+      newMethodName: readerFor
+  - org.openrewrite.java.ChangeMethodName:
       methodPattern: org.codehaus.jackson.map.ObjectMapper schemaBasedReader(..)
       newMethodName: reader
   - org.openrewrite.java.ChangeMethodName:
       methodPattern: org.codehaus.jackson.map.ObjectMapper withModule(..)
       newMethodName: registerModule
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.map.ObjectMapper readValue(org.codehaus.jackson.JsonNode, java.lang.Class)
+      newMethodName: treeToValue
+      matchOverrides: true
   - org.openrewrite.java.ChangeMethodName:
       methodPattern: org.codehaus.jackson.JsonParser enableFeature(..)
       newMethodName: enable
@@ -204,6 +284,15 @@ recipeList:
   - org.openrewrite.java.ChangeMethodName:
       methodPattern: org.codehaus.jackson.JsonFactory isGeneratorFeatureEnabled(..)
       newMethodName: isEnabled
+  # Jackson 2 dropped createJsonGenerator(File, JsonEncoding) and deprecated the other createJson* methods
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.JsonFactory createJsonParser(..)
+      newMethodName: createParser
+      matchOverrides: true
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.codehaus.jackson.JsonFactory createJsonGenerator(..)
+      newMethodName: createGenerator
+      matchOverrides: true
 
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.JsonSerializer
@@ -236,6 +325,53 @@ recipeList:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.ObjectMapper
       newFullyQualifiedTypeName: com.fasterxml.jackson.databind.ObjectMapper
 
+  # Feature constants that Jackson 2 moved from SerializationFeature and DeserializationFeature to MapperFeature, before
+  # the Feature enums move to those
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.AUTO_DETECT_FIELDS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.AUTO_DETECT_FIELDS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.AUTO_DETECT_GETTERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.AUTO_DETECT_GETTERS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.AUTO_DETECT_IS_GETTERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.AUTO_DETECT_IS_GETTERS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.CAN_OVERRIDE_ACCESS_MODIFIERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.CAN_OVERRIDE_ACCESS_MODIFIERS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.DEFAULT_VIEW_INCLUSION
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.DEFAULT_VIEW_INCLUSION
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.REQUIRE_SETTERS_FOR_GETTERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.REQUIRE_SETTERS_FOR_GETTERS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.SORT_PROPERTIES_ALPHABETICALLY
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.SORT_PROPERTIES_ALPHABETICALLY
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.USE_ANNOTATIONS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.USE_ANNOTATIONS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.SerializationConfig$Feature.USE_STATIC_TYPING
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.USE_STATIC_TYPING
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.DeserializationConfig$Feature.AUTO_DETECT_CREATORS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.AUTO_DETECT_CREATORS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.DeserializationConfig$Feature.AUTO_DETECT_FIELDS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.AUTO_DETECT_FIELDS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.DeserializationConfig$Feature.AUTO_DETECT_SETTERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.AUTO_DETECT_SETTERS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.DeserializationConfig$Feature.CAN_OVERRIDE_ACCESS_MODIFIERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.CAN_OVERRIDE_ACCESS_MODIFIERS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.DeserializationConfig$Feature.USE_ANNOTATIONS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.USE_ANNOTATIONS
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.DeserializationConfig$Feature.USE_GETTERS_AS_SETTERS
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.MapperFeature.USE_GETTERS_AS_SETTERS
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.SerializationConfig$Feature
       newFullyQualifiedTypeName: com.fasterxml.jackson.databind.SerializationFeature
@@ -1435,3 +1571,159 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.util.VersionUtil
       newFullyQualifiedTypeName: com.fasterxml.jackson.core.util.VersionUtil
+  # After the types moved, with the names the Jackson 2 that the module ends up with has
+  - org.openrewrite.java.jackson.codehaus.MigratePropertyNamingStrategy
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.CodehausModulesToFasterXML
+displayName: Migrate the Jackson Codehaus (legacy) companion modules to Jackson FasterXML
+description: >-
+  Moves the types of the Jackson 1 `jackson-jaxrs`, `jackson-xc`, `jackson-smile` and `jackson-mrbean` modules to their
+  counterparts in `jackson-jaxrs-json-provider`, `jackson-module-jaxb-annotations`, `jackson-dataformat-smile` and
+  `jackson-module-mrbean`. Types with no Jackson 2 counterpart, such as `XmlAdapterJsonSerializer`, and those whose counterpart
+  Jackson 2 deprecated, `DomElementJsonSerializer` and `DomElementJsonDeserializer`, keep their Jackson 1 names, for
+  `FindJackson1TypesWithoutJackson2Equivalent` to mark.
+tags:
+  - jackson-2
+preconditions:
+  - org.openrewrite.java.search.HasType:
+      fullyQualifiedTypeName: org.codehaus.jackson..*
+      checkAssignability: false
+  # Copies of Jackson 1's own source, and the code that uses them, stay where they are, as moved the copies would
+  # shadow Jackson 2's classes
+  - org.openrewrite.java.jackson.codehaus.OutsideJackson1Packages
+recipeList:
+  # jaxrs
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.jaxrs.Annotations
+      newFullyQualifiedTypeName: com.fasterxml.jackson.jaxrs.cfg.Annotations
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.jaxrs.JacksonJaxbJsonProvider
+      newFullyQualifiedTypeName: com.fasterxml.jackson.jaxrs.json.JacksonJaxbJsonProvider
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.jaxrs.JacksonJsonProvider
+      newFullyQualifiedTypeName: com.fasterxml.jackson.jaxrs.json.JacksonJsonProvider
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.jaxrs.JsonMappingExceptionMapper
+      newFullyQualifiedTypeName: com.fasterxml.jackson.jaxrs.base.JsonMappingExceptionMapper
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.jaxrs.JsonParseExceptionMapper
+      newFullyQualifiedTypeName: com.fasterxml.jackson.jaxrs.base.JsonParseExceptionMapper
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.jaxrs.MapperConfigurator
+      newFullyQualifiedTypeName: com.fasterxml.jackson.jaxrs.json.JsonMapperConfigurator
+  # xc
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.xc.DataHandlerJsonDeserializer
+      newFullyQualifiedTypeName: com.fasterxml.jackson.module.jaxb.deser.DataHandlerJsonDeserializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.xc.DataHandlerJsonSerializer
+      newFullyQualifiedTypeName: com.fasterxml.jackson.module.jaxb.ser.DataHandlerJsonSerializer
+  # smile
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.smile.SmileGenerator$Feature
+      newFullyQualifiedTypeName: com.fasterxml.jackson.dataformat.smile.SmileGenerator$Feature
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.smile.SmileGenerator$SharedStringNode
+      newFullyQualifiedTypeName: com.fasterxml.jackson.dataformat.smile.SmileGenerator$SharedStringNode
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.smile.SmileParser$Feature
+      newFullyQualifiedTypeName: com.fasterxml.jackson.dataformat.smile.SmileParser$Feature
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.smile.SmileConstants
+      newFullyQualifiedTypeName: com.fasterxml.jackson.dataformat.smile.SmileConstants
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.smile.SmileFactory
+      newFullyQualifiedTypeName: com.fasterxml.jackson.dataformat.smile.SmileFactory
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.smile.SmileGenerator
+      newFullyQualifiedTypeName: com.fasterxml.jackson.dataformat.smile.SmileGenerator
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.smile.SmileParser
+      newFullyQualifiedTypeName: com.fasterxml.jackson.dataformat.smile.SmileParser
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.smile.SmileParserBootstrapper
+      newFullyQualifiedTypeName: com.fasterxml.jackson.dataformat.smile.SmileParserBootstrapper
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.smile.SmileUtil
+      newFullyQualifiedTypeName: com.fasterxml.jackson.dataformat.smile.SmileUtil
+  # mrbean
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.mrbean.AbstractTypeMaterializer$Feature
+      newFullyQualifiedTypeName: com.fasterxml.jackson.module.mrbean.AbstractTypeMaterializer$Feature
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.mrbean.AbstractTypeMaterializer$MyClassLoader
+      newFullyQualifiedTypeName: com.fasterxml.jackson.module.mrbean.AbstractTypeMaterializer$MyClassLoader
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.mrbean.BeanBuilder$TypeDescription
+      newFullyQualifiedTypeName: com.fasterxml.jackson.module.mrbean.BeanBuilder$TypeDescription
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.mrbean.AbstractTypeMaterializer
+      newFullyQualifiedTypeName: com.fasterxml.jackson.module.mrbean.AbstractTypeMaterializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.mrbean.BeanBuilder
+      newFullyQualifiedTypeName: com.fasterxml.jackson.module.mrbean.BeanBuilder
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.mrbean.BeanUtil
+      newFullyQualifiedTypeName: com.fasterxml.jackson.module.mrbean.BeanUtil
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.mrbean.MrBeanModule
+      newFullyQualifiedTypeName: com.fasterxml.jackson.module.mrbean.MrBeanModule
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.codehaus.MigrateJodaSerializers
+displayName: Migrate Jackson Codehaus (legacy) Joda serializers to `jackson-datatype-joda`
+description: >-
+  Jackson 1 handled Joda types in `jackson-mapper-asl`, through `JodaSerializers` and `JodaDeserializers`. Jackson 2
+  moved that support to the `jackson-datatype-joda` module. Where the Jackson 1 Joda serializers are added to a
+  `SimpleModule` registered on a mapper, registers `JodaModule` on that mapper instead. Moves each other Jackson 1 Joda
+  serializer and deserializer, such as the one named in `@JsonSerialize(using = JodaSerializers.DateTimeSerializer.class)`,
+  to its counterpart in `jackson-datatype-joda`, which `CodehausDependencyToFasterXML` adds where they are used, other
+  than those of `DateMidnight`, which Joda and `jackson-datatype-joda` deprecated.
+  `FindJackson1TypesWithoutJackson2Equivalent` marks the other references to `JodaSerializers` and `JodaDeserializers`,
+  where registering `JodaModule` takes their place.
+tags:
+  - jackson-2
+recipeList:
+  - org.openrewrite.java.jackson.codehaus.MigrateJodaModuleRegistration
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaSerializers$DateTimeSerializer
+      newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.ser.DateTimeSerializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaSerializers$LocalDateSerializer
+      newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.ser.LocalDateSerializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaSerializers$LocalDateTimeSerializer
+      newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.ser.LocalDateTimeSerializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaDeserializers$DateTimeDeserializer
+      newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.deser.DateTimeDeserializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaDeserializers$LocalDateDeserializer
+      newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.deser.LocalDateDeserializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaDeserializers$LocalDateTimeDeserializer
+      newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.deser.LocalDateTimeDeserializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.map.ext.JodaDeserializers$PeriodDeserializer
+      newFullyQualifiedTypeName: com.fasterxml.jackson.datatype.joda.deser.PeriodDeserializer
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.codehaus.MigrateJackson1MappersOfJodaModules
+displayName: Register `JodaModule` on Jackson Codehaus (legacy) mappers in modules that depend on Joda
+description: >-
+  Jackson 1 handled Joda types by itself, where Jackson 2 needs `JodaModule` of `jackson-datatype-joda` registered on
+  the mapper. In each module that depends on `joda-time`, registers `JodaModule` on each Jackson 1 `ObjectMapper`
+  created in a file that registers no `JodaModule` and uses no Jackson 1 Joda serializers.
+  `CodehausDependencyToFasterXML` adds `jackson-datatype-joda` to those modules.
+tags:
+  - jackson-2
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: joda-time
+      artifactIdPattern: joda-time
+recipeList:
+  - org.openrewrite.java.jackson.codehaus.RegisterJodaModuleOnJackson1Mappers

@@ -69,6 +69,43 @@ class RemoveDoublyAnnotatedCodehausAnnotationsTest implements RewriteTest {
     }
 
     @Test
+    void removeJackson1AnnotationBesideTheAnnotationItMovesTo() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.annotation.JsonView;
+              import org.codehaus.jackson.annotate.JsonIgnore;
+
+              class Test {
+                  @org.codehaus.jackson.map.annotate.JsonView(String.class)
+                  @JsonView(String.class)
+                  String name;
+
+                  @JsonIgnore
+                  @com.fasterxml.jackson.annotation.JsonIgnoreProperties
+                  String secret;
+              }
+              """,
+            """
+              import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+              import com.fasterxml.jackson.annotation.JsonView;
+              import org.codehaus.jackson.annotate.JsonIgnore;
+
+              class Test {
+                  @JsonView(String.class)
+                  String name;
+
+                  @JsonIgnore
+                  @JsonIgnoreProperties
+                  String secret;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void removeCodehausAnnotationsDoublyAnnotatedAndRefactorImports() {
         rewriteRun(
           //language=java
@@ -94,6 +131,52 @@ class RemoveDoublyAnnotatedCodehausAnnotationsTest implements RewriteTest {
               class Test {
                 @JsonSerialize(using = JsonSerializer.None.class)
                 private String first;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void otherQualifiedNamesStayQualified() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+              import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
+
+              class Test {
+                @JsonSerialize(include = NON_NULL)
+                @com.fasterxml.jackson.databind.annotation.JsonSerialize
+                private java.util.Date first;
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+
+              class Test {
+                @JsonSerialize
+                private java.util.Date first;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void fileWithoutDoubledAnnotationsIsLeftAlone() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+
+              class Test {
+                @JsonSerialize
+                private java.util.Date first;
+                ObjectMapper mapper;
               }
               """
           )
