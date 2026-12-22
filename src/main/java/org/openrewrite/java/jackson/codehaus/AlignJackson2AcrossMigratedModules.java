@@ -75,6 +75,7 @@ public class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJack
         final Set<Path> swapped = new HashSet<>();
         final Map<Path, GroupArtifact> moduleDirs = new HashMap<>();
         final Set<GroupArtifact> declaringJackson1 = new HashSet<>();
+        final Set<Path> managingDatabind = new HashSet<>();
         final Set<GroupArtifact> reachingJackson1WithoutDatabind = new HashSet<>();
         final List<Path> jackson1Sources = new ArrayList<>();
         final UpgradeDependencyVersion upgrade = new UpgradeDependencyVersion("com.fasterxml.jackson*", "*", NEWEST,
@@ -161,13 +162,19 @@ public class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJack
                         }
                     }
                 }
-                if (declaresJackson1) {
-                    acc.declaringJackson1.add(module);
-                    if (!declaresJackson2) {
-                        acc.swapped.add(document.getSourcePath());
+                if (declaresJackson1 && !declaresJackson2) {
+                    acc.swapped.add(document.getSourcePath());
+                }
+                // Where a parent or BOM manages jackson-databind, such as Spring Boot's, the Jackson 2 that is
+                // swapped in or added takes its version rather than the newest
+                if (managesDatabind(mrr)) {
+                    acc.managingDatabind.add(document.getSourcePath());
+                } else {
+                    if (declaresJackson1) {
+                        acc.declaringJackson1.add(module);
+                    } else if (reachesJackson1 && !reachesDatabind) {
+                        acc.reachingJackson1WithoutDatabind.add(module);
                     }
-                } else if (reachesJackson1 && !reachesDatabind) {
-                    acc.reachingJackson1WithoutDatabind.add(module);
                 }
                 return document;
             }
@@ -198,7 +205,8 @@ public class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJack
         return new MavenIsoVisitor<ExecutionContext>() {
             @Override
             public Xml.Document visitDocument(Xml.Document document, ExecutionContext ctx) {
-                if (dependsOnModuleMovingToNewest(getResolutionResult(), acc)) {
+                if (!acc.managingDatabind.contains(document.getSourcePath()) &&
+                    dependsOnModuleMovingToNewest(getResolutionResult(), acc)) {
                     Xml.Document d = (Xml.Document) acc.upgrade.getVisitor(acc.upgradeAcc).visitNonNull(document, ctx);
                     return (Xml.Document) acc.upgradeTransitive.getVisitor(acc.upgradeTransitiveAcc).visitNonNull(d, ctx);
                 }
@@ -221,6 +229,10 @@ public class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJack
                 return document;
             }
         };
+    }
+
+    private static boolean managesDatabind(MavenResolutionResult mrr) {
+        return mrr.getPom().getManagedVersion(JACKSON2_CORE, "jackson-databind", null, null) != null;
     }
 
     private static boolean dependsOnModuleMovingToNewest(MavenResolutionResult mrr, Accumulator acc) {
