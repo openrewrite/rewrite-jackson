@@ -472,7 +472,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   }
                   """,
                 """
-                  /*~~(Jackson 1 is optional in this module, most likely one of several JSON libraries, so the migration leaves this adapter on Jackson 1: drop it, or keep it)~~>*/import org.codehaus.jackson.map.ObjectMapper;
+                  /*~~(Jackson 1 is optional in this module or one it depends on, most likely one of several JSON libraries, so the migration leaves this file on Jackson 1: drop it, or keep it)~~>*/import org.codehaus.jackson.map.ObjectMapper;
 
                   class Jackson1Parser {
                       Object parse(String json) throws Exception {
@@ -498,7 +498,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   class Parsers {
                       static boolean jackson1() {
                           try {
-                              Class.forName(/*~~(Jackson 1 is optional here, most likely one of several JSON libraries, so the migration leaves the Jackson 1 adapter this loads in place: drop it, or keep it)~~>*/"org.codehaus.jackson.map.ObjectMapper");
+                              Class.forName(/*~~(Jackson 1 is optional in this module or one it depends on, most likely one of several JSON libraries, so the migration leaves the Jackson 1 adapter this loads in place: drop it, or keep it)~~>*/"org.codehaus.jackson.map.ObjectMapper");
                               return true;
                           } catch (ClassNotFoundException e) {
                               return false;
@@ -562,7 +562,8 @@ class CodehausToFasterXMLTest implements RewriteTest {
     @Test
     void parentManagingAnOptionalJackson1KeepsManagingIt() {
         rewriteRun(
-          // As in jsonpath-debs and rest-assert, the optional Jackson 1 takes its version from the parent
+          // As in jsonpath-debs and rest-assert, the optional Jackson 1 takes its version from the parent, and in
+          // rest-assert another module brings it to the optional one's adapter for its tests
           //language=xml
           pomXml(
             """
@@ -574,6 +575,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   <packaging>pom</packaging>
                   <modules>
                       <module>my-lib</module>
+                      <module>my-lib-tests</module>
                   </modules>
                   <properties>
                       <jackson.version>1.9.13</jackson.version>
@@ -603,7 +605,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                 }
                 """,
               """
-                /*~~(Jackson 1 is optional in this module, most likely one of several JSON libraries, so the migration leaves this adapter on Jackson 1: drop it, or keep it)~~>*/import org.codehaus.jackson.map.ObjectMapper;
+                /*~~(Jackson 1 is optional in this module or one it depends on, most likely one of several JSON libraries, so the migration leaves this file on Jackson 1: drop it, or keep it)~~>*/import org.codehaus.jackson.map.ObjectMapper;
 
                 class Jackson1Parser {
                     Object parse(String json) throws Exception {
@@ -646,6 +648,35 @@ class CodehausToFasterXMLTest implements RewriteTest {
                             <groupId>org.codehaus.jackson</groupId>
                             <artifactId>jackson-mapper-asl</artifactId>
                             <optional>true</optional>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          ),
+          mavenProject("my-lib-tests",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <artifactId>my-lib-tests</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.mycompany.app</groupId>
+                            <artifactId>my-lib</artifactId>
+                            <version>1</version>
+                        </dependency>
+                        <!-- Brings my-lib's adapter its Jackson 1 in the tests -->
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <scope>test</scope>
                         </dependency>
                     </dependencies>
                 </project>

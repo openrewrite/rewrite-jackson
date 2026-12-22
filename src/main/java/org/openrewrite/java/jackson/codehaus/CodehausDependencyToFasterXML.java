@@ -58,7 +58,8 @@ public class CodehausDependencyToFasterXML extends Recipe {
                          "`maven-assembly-plugin` configuration of the modules it changes, and marks a " +
                          "`maven-plugin-plugin` too old to read the Jackson 2 it brings. Leaves on Jackson 1, and " +
                          "marks, the Maven modules that declare Jackson 1 `<optional>`, as libraries that offer it " +
-                         "beside other JSON libraries do.";
+                         "beside other JSON libraries do, with the parents that manage its version and the modules " +
+                         "that bring it to them.";
 
     static final String CODEHAUS = "org.codehaus.jackson";
 

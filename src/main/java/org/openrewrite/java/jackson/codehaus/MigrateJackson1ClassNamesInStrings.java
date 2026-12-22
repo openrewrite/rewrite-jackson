@@ -54,8 +54,8 @@ public class MigrateJackson1ClassNamesInStrings extends ScanningRecipe<WithoutOp
                          "instead, since the code that names it is on Jackson 2 too once the migration has run. Marks the " +
                          "other strings that name a Jackson 1 class or package, but not Jackson 1's Maven groupId where " +
                          "the code passes it as a Maven coordinate, and leaves build scripts alone. In a Maven module " +
-                         "that declares Jackson 1 `<optional>`, which the migration leaves on Jackson 1, marks each such " +
-                         "string and leaves it as it is.";
+                         "that declares Jackson 1 `<optional>` or depends on one that does, which the migration leaves on " +
+                         "Jackson 1, marks each such string and leaves it as it is.";
 
     @Override
     public WithoutOptionalJackson1.Accumulator getInitialValue(ExecutionContext ctx) {
@@ -94,9 +94,9 @@ public class MigrateJackson1ClassNamesInStrings extends ScanningRecipe<WithoutOp
                     return literal;
                 }
                 if (WithoutOptionalJackson1.in(getCursor().firstEnclosingOrThrow(SourceFile.class), optionalJackson1)) {
-                    return SearchResult.found(literal, "Jackson 1 is optional here, most likely one of several JSON " +
-                                                       "libraries, so the migration leaves the Jackson 1 adapter this " +
-                                                       "loads in place: drop it, or keep it");
+                    return SearchResult.found(literal, "Jackson 1 is optional in this module or one it depends on, " +
+                                                       "most likely one of several JSON libraries, so the migration " +
+                                                       "leaves the Jackson 1 adapter this loads in place: drop it, or keep it");
                 }
                 String jackson2 = counterpart(name);
                 if (jackson2 != null) {

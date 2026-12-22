@@ -51,7 +51,8 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
                                "instance created of a class from a dependency that is still built on Jackson 1, which " +
                                "Jackson 2 can't use, and each copy of Jackson 1's own source, which the migration leaves in place. " +
                                "Marks the Jackson 1 imports of the files the migration leaves on Jackson 1: those that " +
-                               "use such a copy, and those of a Maven module that declares Jackson 1 `<optional>`.";
+                               "use such a copy, and those of a Maven module that declares Jackson 1 `<optional>` or depends on " +
+                               "one that does.";
 
     public static class Accumulator {
         /**
@@ -140,8 +141,8 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
                             "remove it, or port what it changes to Jackson 2 by hand"));
                 }
                 String leftOnJackson1 = WithoutOptionalJackson1.in(cu, acc.optionalJackson1) ?
-                        "Jackson 1 is optional in this module, most likely one of several JSON libraries, so the " +
-                        "migration leaves this adapter on Jackson 1: drop it, or keep it" :
+                        "Jackson 1 is optional in this module or one it depends on, most likely one of several JSON " +
+                        "libraries, so the migration leaves this file on Jackson 1: drop it, or keep it" :
                         usesCopyOfJackson1(cu, acc.declared) ?
                                 "This file uses a copy of Jackson 1's own source, which the migration leaves in " +
                                 "place, so it leaves this file on Jackson 1 too" : null;

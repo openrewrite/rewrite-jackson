@@ -25,7 +25,9 @@ import org.openrewrite.maven.tree.GroupArtifact;
 import org.openrewrite.maven.tree.ManagedDependency;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -40,7 +42,8 @@ class WithoutOptionalJackson1 extends ScanningRecipe<WithoutOptionalJackson1.Acc
 
     @Getter
     final String description = "Finds every source file except those of the Maven modules that declare a Jackson 1 " +
-                               "dependency `<optional>`, and the poms of the parents that manage its version.";
+                               "dependency `<optional>`, of the parents that manage its version, and of the modules that declare " +
+                               "Jackson 1 and depend on such a module.";
 
     /**
      * Public, though the class is not, so that the YAML recipes that list it construct it as they do a public recipe.
@@ -54,6 +57,13 @@ class WithoutOptionalJackson1 extends ScanningRecipe<WithoutOptionalJackson1.Acc
     static class Accumulator {
         final Set<JavaProject> projects = new HashSet<>();
         final Set<GroupArtifact> parents = new HashSet<>();
+        final Set<GroupArtifact> modules = new HashSet<>();
+
+        /**
+         * The other projects that declare Jackson 1, with the modules they depend on, as one that depends on a module
+         * that declares it optional, such as for its tests, brings that module's adapter its Jackson 1.
+         */
+        final Map<JavaProject, Set<GroupArtifact>> declaringJackson1 = new HashMap<>();
     }
 
     @Override
@@ -94,10 +104,13 @@ class WithoutOptionalJackson1 extends ScanningRecipe<WithoutOptionalJackson1.Acc
         if (mrr == null || project == null) {
             return;
         }
+        boolean declaresJackson1 = false;
         for (Dependency dependency : mrr.getPom().getRequestedDependencies()) {
+            declaresJackson1 |= CodehausDependencyToFasterXML.CODEHAUS.equals(dependency.getGroupId());
             if (CodehausDependencyToFasterXML.CODEHAUS.equals(dependency.getGroupId()) &&
                 "true".equals(mrr.getPom().getValue(dependency.getOptional()))) {
                 optionalJackson1.projects.add(project);
+                optionalJackson1.modules.add(mrr.getPom().getGav().asGroupArtifact());
                 for (MavenResolutionResult parent = mrr.getParent(); parent != null; parent = parent.getParent()) {
                     for (ManagedDependency managed : parent.getPom().getRequested().getDependencyManagement()) {
                         if (CodehausDependencyToFasterXML.CODEHAUS.equals(managed.getGroupId())) {
@@ -108,11 +121,28 @@ class WithoutOptionalJackson1 extends ScanningRecipe<WithoutOptionalJackson1.Acc
                 return;
             }
         }
+        if (declaresJackson1) {
+            Set<GroupArtifact> dependencies = new HashSet<>();
+            for (Dependency dependency : mrr.getPom().getRequestedDependencies()) {
+                dependencies.add(new GroupArtifact(mrr.getPom().getValue(dependency.getGroupId()),
+                        mrr.getPom().getValue(dependency.getArtifactId())));
+            }
+            optionalJackson1.declaringJackson1.put(project, dependencies);
+        }
     }
 
     static boolean in(Tree tree, Accumulator optionalJackson1) {
-        if (tree.getMarkers().findFirst(JavaProject.class).filter(optionalJackson1.projects::contains).isPresent()) {
+        JavaProject project = tree.getMarkers().findFirst(JavaProject.class).orElse(null);
+        if (project != null && optionalJackson1.projects.contains(project)) {
             return true;
+        }
+        Set<GroupArtifact> dependencies = project == null ? null : optionalJackson1.declaringJackson1.get(project);
+        if (dependencies != null) {
+            for (GroupArtifact dependency : dependencies) {
+                if (optionalJackson1.modules.contains(dependency)) {
+                    return true;
+                }
+            }
         }
         return tree.getMarkers().findFirst(MavenResolutionResult.class)
                 .filter(mrr -> optionalJackson1.parents.contains(mrr.getPom().getGav().asGroupArtifact()))
