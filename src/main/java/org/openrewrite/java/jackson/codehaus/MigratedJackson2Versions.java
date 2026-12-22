@@ -188,14 +188,20 @@ class MigratedJackson2Versions {
         return m != null && !m.gradle && m.managedDatabind == null && dependsOnModuleMovingToNewest(m);
     }
 
-    private @Nullable String decide(Path dir, Module m, boolean followDependencies) {
+    /**
+     * The {@code jackson-databind} of the module itself, or with {@code itself} false the one it brings the modules
+     * that depend on it, leaving out what it gets from other modules of the build in turn.
+     */
+    private @Nullable String decide(Path dir, Module m, boolean itself) {
         if (m.gradle ? m.springManaged && m.reachedDatabind != null : m.managedDatabind != null) {
             return m.gradle ? m.reachedDatabind : m.declaredDatabind != null ? m.declaredDatabind : m.managedDatabind;
         }
-        if (m.declaresJackson1 && (m.gradle || m.declaresMapper || m.declaredDatabind == null)) {
+        // A swapped artifact other than jackson-databind leaves the jackson-databind declared beside it, though the
+        // modules that depend on this one still get the newest Jackson 2 the swapped artifact brings
+        if (m.declaresJackson1 && (m.gradle || m.declaresMapper || m.declaredDatabind == null || !itself)) {
             return NEWEST;
         }
-        if (followDependencies && dependsOnModuleMovingToNewest(m)) {
+        if (itself && dependsOnModuleMovingToNewest(m)) {
             return NEWEST;
         }
         String databind = m.declaredDatabind != null ? m.declaredDatabind : m.reachedDatabind;

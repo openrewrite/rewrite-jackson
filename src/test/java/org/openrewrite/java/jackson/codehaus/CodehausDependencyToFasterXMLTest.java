@@ -2758,6 +2758,71 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void moduleIsAlignedWithASiblingWhoseSwappedCompanionBringsTheNewestJackson2() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          pomXml(PARENT_OF_API_AND_WEB),
+          mavenProject("api",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <modelVersion>4.0.0</modelVersion>
+                    <artifactId>api</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-databind</artifactId>
+                            <version>2.6.1</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-jaxrs</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> actual)
+            )
+          ),
+          mavenProject("web",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <modelVersion>4.0.0</modelVersion>
+                    <artifactId>web</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.mycompany.app</groupId>
+                            <artifactId>api</artifactId>
+                            <version>1</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              // api's swapped jackson-jaxrs-json-provider is of the newest Jackson 2, which web aligns with
+              spec -> spec.after(actual -> {
+                  assertThat(actual).contains("<artifactId>jackson-databind</artifactId>");
+                  return actual;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
     void moduleThatOnlyTestsAMigratedModuleKeepsItsOwnJackson2() {
         rewriteRun(
           spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
