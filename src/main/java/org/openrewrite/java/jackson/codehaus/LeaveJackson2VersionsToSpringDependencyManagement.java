@@ -42,7 +42,7 @@ import java.util.Set;
  * Spring Boot BOM, and fail at runtime with {@code NoClassDefFoundError}. A Gradle {@code platform} is left to the
  * dependency recipes, which already leave out the version it manages.
  */
-public class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<Map<Path, Set<String>>> {
+class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<Map<Path, Set<String>>> {
 
     private static final String SPRING_DEPENDENCY_MANAGEMENT = "io.spring.dependency-management";
 
@@ -50,9 +50,9 @@ public class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningR
     final String displayName = "Leave the versions of Jackson 2 to the Spring dependency management plugin";
 
     @Getter
-    final String description = "Runs after `CodehausDependencyToFasterXML`. In a Gradle project that applies the " +
+    final String description = "In a Gradle project that applies the " +
                                "`io.spring.dependency-management` plugin and declared Jackson 1, removes the version " +
-                               "the migration gave each Jackson 2 artifact that the plugin manages, so that it stays at " +
+                               "the migration to Jackson 2 gave each Jackson 2 artifact that the plugin manages, so that it stays at " +
                                "the managed version of the other Jackson 2 artifacts, such as Spring Boot's. The Jackson " +
                                "2 artifacts the project declared itself keep their versions.";
 

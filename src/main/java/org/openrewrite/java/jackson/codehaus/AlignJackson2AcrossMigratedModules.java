@@ -18,7 +18,6 @@ package org.openrewrite.java.jackson.codehaus;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.ExecutionContext;
-import org.openrewrite.Recipe;
 import org.openrewrite.ScanningRecipe;
 import org.openrewrite.SourceFile;
 import org.openrewrite.Tree;
@@ -41,8 +40,6 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static java.util.Collections.singletonList;
-
 /**
  * Maven takes the nearest of two versions of a dependency, and the first of two that are equally near, where Gradle
  * takes the newest. So in a Maven build the Jackson 2 that the migration brings can lose to an older one:
@@ -54,24 +51,30 @@ import static java.util.Collections.singletonList;
  *     older transitive {@code jackson-core}, or one held at 2.6.7, mixes with the newest.</li>
  * </ul>
  */
-public class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2AcrossMigratedModules.Accumulator> {
+class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2AcrossMigratedModules.Accumulator> {
 
     private static final String JACKSON2_CORE = "com.fasterxml.jackson.core";
-    private static final String NEWEST = "2.x";
 
     @Getter
     final String displayName = "Align Jackson 2 across the Maven modules that move from Jackson Codehaus (legacy)";
 
     @Getter
-    final String description = "Runs after `CodehausDependencyToFasterXML`. In a Maven module that declared Jackson 1 " +
-                               "and no Jackson 2, where another dependency brings an older `jackson-core` that Maven " +
-                               "takes over the one of the swapped `jackson-databind`, manages `jackson-core` at the " +
-                               "version of that `jackson-databind`. In a Maven module that depends on another module " +
-                               "of the build that moves to the newest Jackson 2, upgrades the Jackson 2 artifacts it " +
-                               "declares or manages, and the `jackson-core`, `jackson-databind` and `jackson-annotations` " +
-                               "that reach it, to the newest Jackson 2 too, as Gradle would resolve them. In a Gradle build " +
-                               "file that had no `dependencies` block, moves the one the migration appended ahead of " +
-                               "the task configuration, which can resolve the configurations before Gradle gets to it.";
+    final String description = "In a Maven module that declared Jackson 1 and no Jackson 2, where another dependency " +
+                               "brings an older `jackson-core` that Maven takes over the one of the swapped " +
+                               "`jackson-databind`, manages `jackson-core` at the version of that `jackson-databind`. " +
+                               "In a Maven module that depends on another module of the build that moves to the " +
+                               "newest Jackson 2, upgrades the Jackson 2 artifacts it declares or manages, and the " +
+                               "`jackson-core`, `jackson-databind` and `jackson-annotations` that reach it, to that " +
+                               "Jackson 2 too, as Gradle would resolve them.";
+
+    /**
+     * The version that modules declaring Jackson 1 move to.
+     */
+    final String version;
+
+    AlignJackson2AcrossMigratedModules(String version) {
+        this.version = version;
+    }
 
     public static class Accumulator {
         final Set<Path> swapped = new HashSet<>();
@@ -80,15 +83,16 @@ public class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJack
         final Set<Path> managingDatabind = new HashSet<>();
         final Set<GroupArtifact> reachingJackson1WithoutDatabind = new HashSet<>();
         final List<Path> jackson1Sources = new ArrayList<>();
-        final UpgradeDependencyVersion upgrade = new UpgradeDependencyVersion("com.fasterxml.jackson*", "*", NEWEST,
-                null, null, null);
-        final UpgradeTransitiveDependencyVersion upgradeTransitive = new UpgradeTransitiveDependencyVersion(
-                JACKSON2_CORE, "jackson-*", NEWEST, null, null, null, null, null, null, null, null);
+        final UpgradeDependencyVersion upgrade;
+        final UpgradeTransitiveDependencyVersion upgradeTransitive;
         final UpgradeDependencyVersion.Accumulator upgradeAcc;
         final UpgradeTransitiveDependencyVersion.Accumulator upgradeTransitiveAcc;
         @Nullable Set<GroupArtifact> movingToNewest;
 
-        Accumulator(ExecutionContext ctx) {
+        Accumulator(String version, ExecutionContext ctx) {
+            upgrade = new UpgradeDependencyVersion("com.fasterxml.jackson*", "*", version, null, null, null);
+            upgradeTransitive = new UpgradeTransitiveDependencyVersion(JACKSON2_CORE, "jackson-*", version,
+                    null, null, null, null, null, null, null, null);
             upgradeAcc = upgrade.getInitialValue(ctx);
             upgradeTransitiveAcc = upgradeTransitive.getInitialValue(ctx);
         }
@@ -127,13 +131,8 @@ public class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJack
     }
 
     @Override
-    public List<Recipe> getRecipeList() {
-        return singletonList(new MoveAddedDependenciesAheadOfTasks());
-    }
-
-    @Override
     public Accumulator getInitialValue(ExecutionContext ctx) {
-        return new Accumulator(ctx);
+        return new Accumulator(version, ctx);
     }
 
     @Override

@@ -51,18 +51,6 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
           "jackson-core-asl", "jackson-mapper-asl"));
     }
 
-    /**
-     * The dependency migration together with the upgrade of Jackson 2 below 2.6 that {@code CodehausToFasterXML}
-     * runs before it.
-     */
-    private static final Recipe WITH_MINIMUM_JACKSON_2 = Environment.builder()
-      .scanRuntimeClasspath("org.openrewrite.java.jackson")
-      .build()
-      .activateRecipes(
-        "org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules",
-        "org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML",
-        "org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules");
-
     //language=java
     private static final String MAPPER_USER = """
       import org.codehaus.jackson.map.ObjectMapper;
@@ -497,7 +485,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     @Test
     void jackson2Below26IsUpgradedTo267() {
         rewriteRun(
-          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2),
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
           mavenProject("my-app",
             //language=java
             srcMainJava(java(MAPPER_USER)),
@@ -556,14 +544,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     @Test
     void jodaModuleIsAddedAtAVersionItHasWhereJackson2IsRaised() {
         rewriteRun(
-          spec -> spec.recipe(Environment.builder()
-            .scanRuntimeClasspath("org.openrewrite.java.jackson")
-            .build()
-            .activateRecipes(
-              "org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules",
-              "org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML",
-              "org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules",
-              "org.openrewrite.java.jackson.codehaus.AddJodaModuleToJackson1ModulesOfJoda")),
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
           mavenProject("my-app",
             //language=java
             srcMainJava(java(MAPPER_USER)),
@@ -610,7 +591,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     @Test
     void transitiveJackson2IsNotHeldBackWhereDeclaredJackson1IsSwapped() {
         rewriteRun(
-          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2),
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
           mavenProject("my-app",
             //language=java
             srcMainJava(java(MAPPER_USER)),
@@ -652,7 +633,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     @Test
     void transitiveJackson2IsNotHeldBackWhereJackson26OrNewerIsDeclared() {
         rewriteRun(
-          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2),
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
           mavenProject("my-app",
             //language=java
             srcMainJava(java(MAPPER_USER)),
@@ -691,7 +672,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     @Test
     void transitiveJackson2IsNotHeldBackWhereJackson1IsDeclared() {
         rewriteRun(
-          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2),
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
           mavenProject("my-app",
             //language=java
             srcMainJava(java(MAPPER_USER)),
@@ -733,15 +714,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     @Test
     void jodaModuleAndJacksonCoreFollowTransitiveJackson2RaisedTo267() {
         rewriteRun(
-          spec -> spec.recipe(Environment.builder()
-            .scanRuntimeClasspath("org.openrewrite.java.jackson")
-            .build()
-            .activateRecipes(
-              "org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules",
-              "org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML",
-              "org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules",
-              "org.openrewrite.java.jackson.codehaus.AddJodaModuleToJackson1ModulesOfJoda",
-              "org.openrewrite.java.jackson.codehaus.AlignJackson2ForJackson1Modules")),
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
           mavenProject("my-app",
             //language=java
             srcMainJava(java(MAPPER_USER)),
@@ -851,7 +824,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     @Test
     void transitiveJackson2Below26IsUpgraded() {
         rewriteRun(
-          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2),
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
           mavenProject("my-app",
             //language=java
             srcMainJava(java(MAPPER_USER)),
@@ -919,7 +892,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     @Test
     void jackson2Below26IsKeptWithoutJackson1() {
         rewriteRun(
-          spec -> spec.recipe(WITH_MINIMUM_JACKSON_2),
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
           //language=xml
           pomXml(
             """
@@ -1200,7 +1173,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     @Test
     void gradleDependenciesAddedAheadOfTaskThatResolvesTheClasspath() {
         rewriteRun(
-          spec -> spec.recipe(CODEHAUS_TO_FASTERXML).beforeRecipe(withToolingApi()),
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)).beforeRecipe(withToolingApi()),
           settingsGradle(
             """
               rootProject.name = 'parent'
@@ -1223,7 +1196,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
           ),
           mavenProject("app",
             //language=java
-            srcMainJava(java(MAPPER_USER, spec -> spec.after(actual -> actual))),
+            srcMainJava(java(MAPPER_USER)),
             //language=groovy
             buildGradle(
               """
@@ -1286,6 +1259,53 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     .contains("<groupId>com.fasterxml.jackson.jakarta.rs</groupId>")
                     .contains("<artifactId>jackson-jakarta-rs-json-provider</artifactId>")
                     .doesNotContain("jackson-jaxrs-json-provider")
+                    .doesNotContain("org.codehaus.jackson");
+                  return actual;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
+    void jaxRsProviderFollowsTheNamespaceOfTheJaxRsApiNotOfOtherJakartaApis() {
+        rewriteRun(
+          spec -> spec.recipe(CODEHAUS_TO_FASTERXML),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER, spec -> spec.after(actual -> actual))),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.glassfish.jersey.core</groupId>
+                            <artifactId>jersey-server</artifactId>
+                            <version>2.35</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>jakarta.annotation</groupId>
+                            <artifactId>jakarta.annotation-api</artifactId>
+                            <version>2.1.1</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-jaxrs</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              // Jersey 2 brings the javax JAX-RS API, which the Jakarta provider doesn't implement
+              spec -> spec.after(actual -> {
+                  assertThat(actual)
+                    .contains("<artifactId>jackson-jaxrs-json-provider</artifactId>")
+                    .doesNotContain("jakarta.rs")
                     .doesNotContain("org.codehaus.jackson");
                   return actual;
               })
@@ -2675,13 +2695,27 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void stepsOfTheDependencyMigrationAreNotRecipesOfTheirOwn() {
+        assertThat(Environment.builder().scanRuntimeClasspath("org.openrewrite.java.jackson").build().listRecipes())
+          .extracting(Recipe::getName)
+          .contains("org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML")
+          .doesNotContain(
+            "org.openrewrite.java.jackson.codehaus.AlignJackson2AcrossMigratedModules",
+            "org.openrewrite.java.jackson.codehaus.LeaveJackson2VersionsToSpringDependencyManagement",
+            "org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules",
+            "org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules",
+            "org.openrewrite.java.jackson.codehaus.AddJodaModuleToJackson1ModulesOfJoda",
+            "org.openrewrite.java.jackson.codehaus.AlignJackson2ForJackson1Modules");
+    }
+
+    @Test
     void transitiveJackson2IsNotHeldBackBelowWhatASiblingModuleGets() {
         rewriteRun(
-          spec -> spec.recipe(CODEHAUS_TO_FASTERXML),
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
           pomXml(PARENT_OF_API_AND_WEB),
           mavenProject("api",
             //language=java
-            srcMainJava(java(MAPPER_USER, spec -> spec.after(actual -> actual))),
+            srcMainJava(java(MAPPER_USER)),
             pomXml(API_WITH_TRANSITIVE_JACKSON_1, spec -> spec.after(actual -> {
                 assertThat(actual).contains("<artifactId>jackson-databind</artifactId>");
                 return actual;

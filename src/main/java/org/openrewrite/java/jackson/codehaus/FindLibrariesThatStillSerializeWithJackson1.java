@@ -29,21 +29,28 @@ import org.openrewrite.maven.tree.ResolvedDependency;
 import org.openrewrite.marker.SearchResult;
 import org.openrewrite.xml.tree.Xml;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Libraries that serialize the application's objects with Jackson 1 at runtime keep doing so after the migration, and
  * read only the Jackson 1 annotations, which the migration replaces with Jackson 2 ones.
  */
 public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
 
+    private static final String SERIALIZES = "Serializes with Jackson 1, so it ignores the Jackson 2 annotations the " +
+                                             "migration moves the code to: ";
+
     @Getter
     final String displayName = "Find libraries that still serialize with Jackson Codehaus (legacy)";
 
     @Getter
     final String description = "Marks the dependencies on libraries that serialize the application's objects with " +
-                               "Jackson 1, such as RESTEasy's `resteasy-jackson-provider`, Jersey 1's `jersey-json` " +
-                               "and Spring HATEOAS before 0.4. They ignore the Jackson 2 annotations that the migration " +
-                               "moves the code to, so, for example, a `@JsonIgnoreProperties` or `@JsonTypeInfo` no " +
-                               "longer applies, until they are replaced with their Jackson 2 counterparts.";
+                               "Jackson 1, such as RESTEasy's `resteasy-jackson-provider`, Jersey 1's `jersey-json`, " +
+                               "Spring HATEOAS before 0.4 and Dubbo's REST protocol. They ignore the Jackson 2 " +
+                               "annotations that the migration moves the code to, so, for example, a " +
+                               "`@JsonIgnoreProperties` or `@JsonTypeInfo` no longer applies, until they are replaced " +
+                               "with their Jackson 2 counterparts.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -83,15 +90,40 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
 
     private static @Nullable String message(ResolvedDependency dependency) {
         String message = message(dependency.getGroupId(), dependency.getArtifactId(), dependency.getVersion());
+        if (message == null) {
+            message = dubboRestMessage(dependency);
+        }
         if (message != null) {
             return message;
         }
-        // Spring Data REST serializes the application's entities through the Spring HATEOAS it brings in, where
-        // libraries such as Hadoop bring in Jersey 1's or RESTEasy's Jackson 1 support for their own use.
-        ResolvedDependency hateoas = dependency.findDependency("org.springframework.hateoas", "spring-hateoas");
-        if (hateoas != null && (message = message(hateoas.getGroupId(), hateoas.getArtifactId(), hateoas.getVersion())) != null) {
-            return "Brings in " + hateoas.getGroupId() + ":" + hateoas.getArtifactId() + ":" + hateoas.getVersion() +
-                   ", which s" + message.substring(1);
+        // Spring Data REST serializes the application's entities through the Spring HATEOAS it brings in, and
+        // Dubbo's REST protocol the application's services through RESTEasy's Jackson 1 provider, where libraries
+        // such as Hadoop bring in Jersey 1's or RESTEasy's Jackson 1 support for their own use.
+        List<ResolvedDependency> brought = new ArrayList<>();
+        brought.add(dependency.findDependency("org.springframework.hateoas", "spring-hateoas"));
+        brought.add(dependency.findDependency("org.apache.dubbo", "dubbo-rpc-rest"));
+        brought.add(dependency.findDependency("com.alibaba", "dubbo-rpc-rest"));
+        for (ResolvedDependency library : brought) {
+            if (library == null) {
+                continue;
+            }
+            message = message(library.getGroupId(), library.getArtifactId(), library.getVersion());
+            if (message == null) {
+                message = dubboRestMessage(library);
+            }
+            if (message != null) {
+                return "Brings in " + library.getGroupId() + ":" + library.getArtifactId() + ":" + library.getVersion() +
+                       ", which s" + message.substring(1);
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable String dubboRestMessage(ResolvedDependency dependency) {
+        if ("dubbo-rpc-rest".equals(dependency.getArtifactId()) &&
+            dependency.findDependency("org.jboss.resteasy", "resteasy-jackson-provider") != null) {
+            return SERIALIZES + "Dubbo's REST protocol, through RESTEasy's Jackson provider; replace that with " +
+                   "resteasy-jackson2-provider";
         }
         return null;
     }
@@ -108,7 +140,7 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
         } else {
             return null;
         }
-        return "Serializes with Jackson 1, so it ignores the Jackson 2 annotations the migration moves the code to: " + library;
+        return SERIALIZES + library;
     }
 
     private static int minor(String version) {

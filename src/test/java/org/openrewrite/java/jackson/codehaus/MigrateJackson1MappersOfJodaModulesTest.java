@@ -18,6 +18,7 @@ package org.openrewrite.java.jackson.codehaus;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
+import org.openrewrite.config.Environment;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeQualityValidation;
 import org.openrewrite.test.RecipeSpec;
@@ -37,8 +38,11 @@ class MigrateJackson1MappersOfJodaModulesTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .recipeFromResources("org.openrewrite.java.jackson.codehaus.MigrateJackson1MappersOfJodaModules",
-            "org.openrewrite.java.jackson.codehaus.AddJodaModuleToJackson1ModulesOfJoda")
+          .recipes(Environment.builder()
+              .scanRuntimeClasspath("org.openrewrite.java.jackson")
+              .build()
+              .activateRecipes("org.openrewrite.java.jackson.codehaus.MigrateJackson1MappersOfJodaModules"),
+            new CodehausDependencyToFasterXML(null))
           // registerModule is typed as the Jackson 2 call it becomes once the mapper moves, where Jackson 1's returns void;
           // CodehausToFasterXMLTest checks the types of the migrated whole
           .recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build())
@@ -118,14 +122,14 @@ class MigrateJackson1MappersOfJodaModulesTest implements RewriteTest {
                       <version>1</version>
                       <dependencies>
                           <dependency>
-                              <groupId>com.fasterxml.jackson.datatype</groupId>
-                              <artifactId>jackson-datatype-joda</artifactId>
-                              <version>%s</version>
+                              <groupId>com.fasterxml.jackson.core</groupId>
+                              <artifactId>jackson-databind</artifactId>
+                              <version>%1$s</version>
                           </dependency>
                           <dependency>
-                              <groupId>org.codehaus.jackson</groupId>
-                              <artifactId>jackson-mapper-asl</artifactId>
-                              <version>1.9.13</version>
+                              <groupId>com.fasterxml.jackson.datatype</groupId>
+                              <artifactId>jackson-datatype-joda</artifactId>
+                              <version>%1$s</version>
                           </dependency>
                           <dependency>
                               <groupId>joda-time</groupId>
@@ -185,7 +189,10 @@ class MigrateJackson1MappersOfJodaModulesTest implements RewriteTest {
                 """
             )),
             //language=xml
-            pomXml(pom(""))
+            pomXml(pom(""), spec -> spec.after(actual -> {
+                assertThat(actual).contains("jackson-databind").doesNotContain("jackson-datatype-joda");
+                return actual;
+            }))
           )
         );
     }

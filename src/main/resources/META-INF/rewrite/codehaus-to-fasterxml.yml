@@ -34,14 +34,8 @@ recipeList:
   - org.openrewrite.java.jackson.codehaus.MigrateJackson1JaxRsToJakarta
   - org.openrewrite.java.jackson.CodehausClassesToFasterXML
   - org.openrewrite.java.jackson.CodehausModulesToFasterXML
-  - org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules
   - org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML:
       version: 2.x
-  - org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules
-  - org.openrewrite.java.jackson.codehaus.AddJodaModuleToJackson1ModulesOfJoda
-  - org.openrewrite.java.jackson.codehaus.AlignJackson2ForJackson1Modules
-  - org.openrewrite.java.jackson.codehaus.AlignJackson2AcrossMigratedModules
-  - org.openrewrite.java.jackson.codehaus.LeaveJackson2VersionsToSpringDependencyManagement
   - org.openrewrite.java.jackson.codehaus.FindJackson1TypesWithoutJackson2Equivalent
   - org.openrewrite.java.jackson.codehaus.FindJackson1MethodsWithoutJackson2Equivalent
 
@@ -794,17 +788,8 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.ObjectWriter
       newFullyQualifiedTypeName: com.fasterxml.jackson.databind.ObjectWriter
-  # Jackson 2.12 moved the naming strategies to PropertyNamingStrategies and later releases removed them from
-  # PropertyNamingStrategy, before that type moves
-  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
-      existingFullyQualifiedConstantName: org.codehaus.jackson.map.PropertyNamingStrategy.CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES
-      fullyQualifiedConstantName: com.fasterxml.jackson.databind.PropertyNamingStrategies.SNAKE_CASE
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.codehaus.jackson.map.PropertyNamingStrategy$LowerCaseWithUnderscoresStrategy
-      newFullyQualifiedTypeName: com.fasterxml.jackson.databind.PropertyNamingStrategies$SnakeCaseStrategy
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.codehaus.jackson.map.PropertyNamingStrategy$PropertyNamingStrategyBase
-      newFullyQualifiedTypeName: com.fasterxml.jackson.databind.PropertyNamingStrategies$NamingBase
+  # Before PropertyNamingStrategy moves, as which Jackson 2 type has the naming strategies depends on the version
+  - org.openrewrite.java.jackson.codehaus.MigratePropertyNamingStrategy
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.PropertyNamingStrategy
       newFullyQualifiedTypeName: com.fasterxml.jackson.databind.PropertyNamingStrategy
@@ -1700,66 +1685,13 @@ recipeList:
 
 ---
 type: specs.openrewrite.org/v1beta/recipe
-name: org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules
-displayName: Upgrade Jackson 2 below 2.6 in modules that use Jackson 1
-description: >-
-  Code that `CodehausToFasterXML` migrates calls Jackson 2 API that arrived in 2.6, such as `ObjectMapper#readerFor`.
-  In a module that depends on Jackson 1, upgrades the Jackson 2 artifacts it declares below 2.6 to 2.6.7. That is the
-  last 2.6 release every Jackson 2 artifact has, so artifacts added at the version of the others resolve. Newer
-  versions are left alone, and so are modules that don't depend on Jackson 1.
-tags:
-  - jackson-2
-preconditions:
-  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
-      groupIdPattern: org.codehaus.jackson
-      artifactIdPattern: "*"
-recipeList:
-  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
-      groupId: com.fasterxml.jackson*
-      artifactId: "*"
-      newVersion: 2.6.7
-
----
-type: specs.openrewrite.org/v1beta/recipe
-name: org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules
-displayName: Upgrade transitive Jackson 2 below 2.6 in modules that get Jackson 1 only transitively
-description: >-
-  Code that `CodehausToFasterXML` migrates calls Jackson 2 API that arrived in 2.6, such as `ObjectMapper#readerFor`.
-  In a module that Jackson 1 reaches only transitively, and `jackson-databind` below 2.6 reaches too,
-  `CodehausDependencyToFasterXML` takes that `jackson-databind` rather than add its own, so this upgrades the Jackson 2
-  artifacts that reach the module transitively below 2.6 to 2.6.7. Modules that declare Jackson 1, which
-  `CodehausDependencyToFasterXML` swaps for the newest Jackson 2, and modules without an older `jackson-databind`, to
-  which it adds the newest, are left alone, so their Jackson 2 artifacts aren't held back.
-tags:
-  - jackson-2
-preconditions:
-  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
-      groupIdPattern: org.codehaus.jackson
-      artifactIdPattern: "*"
-  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
-      groupIdPattern: org.codehaus.jackson
-      artifactIdPattern: "*"
-      onlyDirect: true
-      invertMarking: true
-  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
-      groupIdPattern: com.fasterxml.jackson.core
-      artifactIdPattern: jackson-databind
-      version: "(,2.6)"
-recipeList:
-  - org.openrewrite.java.dependencies.UpgradeTransitiveDependencyVersion:
-      groupId: com.fasterxml.jackson*
-      artifactId: "*"
-      version: 2.6.7
-
----
-type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.java.jackson.codehaus.MigrateJackson1MappersOfJodaModules
 displayName: Register `JodaModule` on Jackson Codehaus (legacy) mappers in modules that depend on Joda
 description: >-
   Jackson 1 handled Joda types by itself, where Jackson 2 needs `JodaModule` of `jackson-datatype-joda` registered on
   the mapper. In each module that depends on `joda-time`, registers `JodaModule` on each Jackson 1 `ObjectMapper`
   created in a file that registers no `JodaModule` and uses no Jackson 1 Joda serializers.
-  `AddJodaModuleToJackson1ModulesOfJoda` adds `jackson-datatype-joda` to those modules.
+  `CodehausDependencyToFasterXML` adds `jackson-datatype-joda` to those modules.
 tags:
   - jackson-2
 preconditions:
@@ -1768,62 +1700,3 @@ preconditions:
       artifactIdPattern: joda-time
 recipeList:
   - org.openrewrite.java.jackson.codehaus.RegisterJodaModuleOnJackson1Mappers
-
----
-type: specs.openrewrite.org/v1beta/recipe
-name: org.openrewrite.java.jackson.codehaus.AddJodaModuleToJackson1ModulesOfJoda
-displayName: Add `jackson-datatype-joda` to modules that use Jackson Codehaus (legacy) and Joda
-description: >-
-  Adds `jackson-datatype-joda`, whose `JodaModule` `MigrateJackson1MappersOfJodaModules` registers, to each module that
-  depends on `joda-time` and uses the Jackson 1 `ObjectMapper`, at the version of the Jackson 2 artifacts the build
-  has, if any. Runs after `CodehausDependencyToFasterXML`, so that the `jackson-databind` it brings doesn't stand in
-  for the one that recipe adds.
-tags:
-  - jackson-2
-preconditions:
-  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
-      groupIdPattern: joda-time
-      artifactIdPattern: joda-time
-recipeList:
-  - org.openrewrite.java.dependencies.AddDependency:
-      groupId: com.fasterxml.jackson.datatype
-      artifactId: jackson-datatype-joda
-      version: 2.x
-      onlyIfUsing: org.codehaus.jackson.map.ObjectMapper
-      familyPattern: com.fasterxml.jackson*
-      acceptTransitive: true
-
----
-type: specs.openrewrite.org/v1beta/recipe
-name: org.openrewrite.java.jackson.codehaus.AlignJackson2ForJackson1Modules
-displayName: Align Jackson 2 artifacts at 2.6.7 or newer in modules that get Jackson 1 only transitively
-description: >-
-  Runs after `AddJodaModuleToJackson1ModulesOfJoda`, in the modules where `UpgradeTransitiveJackson2ForJackson1Modules`
-  raises transitive Jackson 2 to 2.6.7. Upgrades the Jackson 2 artifacts the module declares below 2.6.7, such as a
-  `jackson-datatype-joda` added at the version of the older transitive Jackson 2, and raises `jackson-core` that reaches
-  the module below 2.6.7. Otherwise an older `jackson-core`, brought nearer than `jackson-databind` brings its own,
-  fails at runtime with `NoSuchMethodError` beside `jackson-databind` 2.6.7. Newer versions are left alone.
-tags:
-  - jackson-2
-preconditions:
-  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
-      groupIdPattern: org.codehaus.jackson
-      artifactIdPattern: "*"
-  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
-      groupIdPattern: org.codehaus.jackson
-      artifactIdPattern: "*"
-      onlyDirect: true
-      invertMarking: true
-  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
-      groupIdPattern: com.fasterxml.jackson.core
-      artifactIdPattern: jackson-databind
-      version: "(,2.6)"
-recipeList:
-  - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
-      groupId: com.fasterxml.jackson*
-      artifactId: "*"
-      newVersion: 2.6.7
-  - org.openrewrite.java.dependencies.UpgradeTransitiveDependencyVersion:
-      groupId: com.fasterxml.jackson.core
-      artifactId: jackson-core
-      version: 2.6.7

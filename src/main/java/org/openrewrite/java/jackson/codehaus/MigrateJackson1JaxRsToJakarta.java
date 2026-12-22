@@ -20,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
 import org.openrewrite.gradle.marker.GradleDependencyConfiguration;
 import org.openrewrite.gradle.marker.GradleProject;
+import org.openrewrite.internal.StringUtils;
 import org.openrewrite.java.ChangeType;
 import org.openrewrite.java.dependencies.ChangeDependency;
 import org.openrewrite.java.marker.JavaSourceSet;
@@ -38,28 +39,47 @@ import java.util.*;
  */
 public class MigrateJackson1JaxRsToJakarta extends ScanningRecipe<MigrateJackson1JaxRsToJakarta.Accumulator> {
 
+    /**
+     * Each Jackson 1 companion artifact, its Jakarta counterpart, and the API whose namespace decides between them.
+     */
     private static final String[][] DEPENDENCIES = {
-            {"jackson-jaxrs", "com.fasterxml.jackson.jakarta.rs", "jackson-jakarta-rs-json-provider"},
-            {"jackson-xc", "com.fasterxml.jackson.module", "jackson-module-jakarta-xmlbind-annotations"}
+            {"jackson-jaxrs", "com.fasterxml.jackson.jakarta.rs", "jackson-jakarta-rs-json-provider", "ws.rs"},
+            {"jackson-xc", "com.fasterxml.jackson.module", "jackson-module-jakarta-xmlbind-annotations", "xml.bind"}
     };
 
     private static final String[][] TYPES = {
-            {"org.codehaus.jackson.jaxrs.Annotations", "com.fasterxml.jackson.jakarta.rs.cfg.Annotations"},
-            {"org.codehaus.jackson.jaxrs.JacksonJaxbJsonProvider", "com.fasterxml.jackson.jakarta.rs.json.JacksonXmlBindJsonProvider"},
-            {"org.codehaus.jackson.jaxrs.JacksonJsonProvider", "com.fasterxml.jackson.jakarta.rs.json.JacksonJsonProvider"},
-            {"org.codehaus.jackson.jaxrs.JsonMappingExceptionMapper", "com.fasterxml.jackson.jakarta.rs.base.JsonMappingExceptionMapper"},
-            {"org.codehaus.jackson.jaxrs.JsonParseExceptionMapper", "com.fasterxml.jackson.jakarta.rs.base.JsonParseExceptionMapper"},
-            {"org.codehaus.jackson.jaxrs.MapperConfigurator", "com.fasterxml.jackson.jakarta.rs.json.JsonMapperConfigurator"},
-            {"org.codehaus.jackson.xc.DataHandlerJsonDeserializer", "com.fasterxml.jackson.module.jakarta.xmlbind.deser.DataHandlerDeserializer"},
-            {"org.codehaus.jackson.xc.DataHandlerJsonSerializer", "com.fasterxml.jackson.module.jakarta.xmlbind.ser.DataHandlerSerializer"}
+            {"org.codehaus.jackson.jaxrs.Annotations", "com.fasterxml.jackson.jakarta.rs.cfg.Annotations", "ws.rs"},
+            {"org.codehaus.jackson.jaxrs.JacksonJaxbJsonProvider", "com.fasterxml.jackson.jakarta.rs.json.JacksonXmlBindJsonProvider", "ws.rs"},
+            {"org.codehaus.jackson.jaxrs.JacksonJsonProvider", "com.fasterxml.jackson.jakarta.rs.json.JacksonJsonProvider", "ws.rs"},
+            {"org.codehaus.jackson.jaxrs.JsonMappingExceptionMapper", "com.fasterxml.jackson.jakarta.rs.base.JsonMappingExceptionMapper", "ws.rs"},
+            {"org.codehaus.jackson.jaxrs.JsonParseExceptionMapper", "com.fasterxml.jackson.jakarta.rs.base.JsonParseExceptionMapper", "ws.rs"},
+            {"org.codehaus.jackson.jaxrs.MapperConfigurator", "com.fasterxml.jackson.jakarta.rs.json.JsonMapperConfigurator", "ws.rs"},
+            {"org.codehaus.jackson.xc.DataHandlerJsonDeserializer", "com.fasterxml.jackson.module.jakarta.xmlbind.deser.DataHandlerDeserializer", "xml.bind"},
+            {"org.codehaus.jackson.xc.DataHandlerJsonSerializer", "com.fasterxml.jackson.module.jakarta.xmlbind.ser.DataHandlerSerializer", "xml.bind"}
     };
 
     /**
-     * Artifacts whose versions from these on hold the {@code jakarta} namespace.
+     * The artifacts that hold the JAX-RS ({@code ws.rs}) or JAXB ({@code xml.bind}) API, and the major version from
+     * which each holds it in the {@code jakarta} namespace, or none where it is always {@code javax}.
      */
-    private static final String[][] JAKARTA_ARTIFACTS = {
-            {"jakarta.ws.rs", "jakarta.ws.rs-api", "3"},
-            {"jakarta.xml.bind", "jakarta.xml.bind-api", "3"},
+    private static final String[][] API_ARTIFACTS = {
+            {"ws.rs", "jakarta.ws.rs", "jakarta.ws.rs-api", "3"},
+            {"ws.rs", "javax.ws.rs", "javax.ws.rs-api", null},
+            {"ws.rs", "javax.ws.rs", "jsr311-api", null},
+            {"ws.rs", "com.sun.jersey", "jersey-core", null},
+            {"ws.rs", "org.jboss.resteasy", "jaxrs-api", null},
+            {"ws.rs", "org.jboss.spec.javax.ws.rs", "*", null},
+            {"ws.rs", "org.apache.geronimo.specs", "geronimo-jaxrs_*", null},
+            {"xml.bind", "jakarta.xml.bind", "jakarta.xml.bind-api", "3"},
+            {"xml.bind", "javax.xml.bind", "jaxb-api", null},
+            {"xml.bind", "org.jboss.spec.javax.xml.bind", "*", null}
+    };
+
+    /**
+     * Where neither API reaches the module, artifacts whose versions from these on hold the {@code jakarta} namespace
+     * tell a Jakarta EE 9 or Spring Boot 3 application.
+     */
+    private static final String[][] JAKARTA_PLATFORM_ARTIFACTS = {
             {"jakarta.servlet", "jakarta.servlet-api", "5"},
             {"jakarta.annotation", "jakarta.annotation-api", "2"},
             {"org.springframework", "spring-core", "6"}
@@ -69,11 +89,12 @@ public class MigrateJackson1JaxRsToJakarta extends ScanningRecipe<MigrateJackson
     final String displayName = "Migrate Jackson Codehaus (legacy) JAX-RS and JAXB support to Jackson's Jakarta modules";
 
     @Getter
-    final String description = "In a module on the `jakarta` namespace, such as a Jakarta EE 9 or Spring Boot 3 " +
-                               "application, replaces `org.codehaus.jackson:jackson-jaxrs` with " +
+    final String description = "In a module whose JAX-RS API is on the `jakarta` namespace, replaces `org.codehaus.jackson:jackson-jaxrs` with " +
                                "`jackson-jakarta-rs-json-provider` and `jackson-xc` with " +
-                               "`jackson-module-jakarta-xmlbind-annotations`, and moves their types there, rather than " +
-                               "to the `javax` based counterparts that the rest of the migration chooses.";
+                               "`jackson-module-jakarta-xmlbind-annotations` where its JAXB API is, and moves their types " +
+                               "there, rather than to the `javax` based counterparts that the rest of the migration " +
+                               "chooses. Where the API doesn't reach the module, such as in a Spring Boot 3 " +
+                               "application, decides by whether the module is on Jakarta EE 9 or Spring 6.";
 
     public static class Accumulator {
         final List<ChangeDependency> changes = new ArrayList<>();
@@ -97,8 +118,11 @@ public class MigrateJackson1JaxRsToJakarta extends ScanningRecipe<MigrateJackson
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
-                if (tree instanceof SourceFile && isJakartaBuild((SourceFile) tree)) {
+                if (tree instanceof SourceFile) {
                     for (int i = 0; i < acc.changes.size(); i++) {
+                        if (!isJakartaBuild((SourceFile) tree, DEPENDENCIES[i][3])) {
+                            continue;
+                        }
                         TreeVisitor<?, ExecutionContext> scanner = acc.changes.get(i).getScanner(acc.accumulators.get(i));
                         if (scanner.isAcceptable((SourceFile) tree, ctx)) {
                             scanner.visit(tree, ctx);
@@ -115,16 +139,21 @@ public class MigrateJackson1JaxRsToJakarta extends ScanningRecipe<MigrateJackson
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
-                if (tree instanceof JavaSourceFile && onJakartaClasspath((JavaSourceFile) tree)) {
+                if (tree instanceof JavaSourceFile) {
                     Tree t = tree;
                     for (String[] type : TYPES) {
-                        t = new ChangeType(type[0], type[1], true).getVisitor().visit(t, ctx);
+                        if (onJakartaClasspath((JavaSourceFile) tree, type[2])) {
+                            t = new ChangeType(type[0], type[1], true).getVisitor().visit(t, ctx);
+                        }
                     }
                     return t;
                 }
-                if (tree instanceof SourceFile && isJakartaBuild((SourceFile) tree)) {
+                if (tree instanceof SourceFile) {
                     Tree t = tree;
                     for (int i = 0; i < acc.changes.size(); i++) {
+                        if (!isJakartaBuild((SourceFile) tree, DEPENDENCIES[i][3])) {
+                            continue;
+                        }
                         TreeVisitor<?, ExecutionContext> visitor = acc.changes.get(i).getVisitor(acc.accumulators.get(i));
                         if (visitor.isAcceptable((SourceFile) t, ctx)) {
                             t = visitor.visit(t, ctx);
@@ -137,64 +166,80 @@ public class MigrateJackson1JaxRsToJakarta extends ScanningRecipe<MigrateJackson
         };
     }
 
-    private static boolean onJakartaClasspath(JavaSourceFile cu) {
+    /**
+     * Whether the API's types on the classpath are in the {@code jakarta} namespace, or, where it has neither the
+     * {@code javax} nor the {@code jakarta} ones, whether those of Jakarta EE 9 are.
+     */
+    private static boolean onJakartaClasspath(JavaSourceFile cu, String api) {
         Optional<JavaSourceSet> sourceSet = cu.getMarkers().findFirst(JavaSourceSet.class);
         if (!sourceSet.isPresent()) {
             return false;
         }
+        boolean javax = false;
+        boolean jakarta = false;
+        boolean jakartaPlatform = false;
         for (JavaType.FullyQualified type : sourceSet.get().getClasspath()) {
             String name = type.getFullyQualifiedName();
-            if (name.startsWith("jakarta.ws.rs.") || name.startsWith("jakarta.servlet.") ||
-                name.startsWith("jakarta.xml.bind.") || name.startsWith("jakarta.annotation.")) {
-                return true;
-            }
+            javax |= name.startsWith("javax." + api + ".");
+            jakarta |= name.startsWith("jakarta." + api + ".");
+            jakartaPlatform |= name.startsWith("jakarta.servlet.") || name.startsWith("jakarta.annotation.");
         }
-        return false;
+        return !javax && (jakarta || jakartaPlatform);
     }
 
-    private static boolean isJakartaBuild(SourceFile sourceFile) {
+    private static boolean isJakartaBuild(SourceFile sourceFile, String api) {
+        List<ResolvedDependency> dependencies = new ArrayList<>();
         Optional<MavenResolutionResult> mrr = sourceFile.getMarkers().findFirst(MavenResolutionResult.class);
         if (mrr.isPresent()) {
-            for (List<ResolvedDependency> dependencies : mrr.get().getDependencies().values()) {
-                for (ResolvedDependency dependency : dependencies) {
-                    if (isJakarta(dependency)) {
-                        return true;
-                    }
-                }
+            for (List<ResolvedDependency> resolved : mrr.get().getDependencies().values()) {
+                dependencies.addAll(resolved);
             }
-            return false;
-        }
-        Optional<GradleProject> gradleProject = sourceFile.getMarkers().findFirst(GradleProject.class);
-        if (gradleProject.isPresent()) {
+        } else {
+            Optional<GradleProject> gradleProject = sourceFile.getMarkers().findFirst(GradleProject.class);
+            if (!gradleProject.isPresent()) {
+                return false;
+            }
             Set<ResolvedDependency> seen = Collections.newSetFromMap(new IdentityHashMap<>());
             for (GradleDependencyConfiguration configuration : gradleProject.get().getConfigurations()) {
                 Deque<ResolvedDependency> queue = new ArrayDeque<>(configuration.getResolved());
                 while (!queue.isEmpty()) {
                     ResolvedDependency dependency = queue.pop();
-                    if (!seen.add(dependency)) {
-                        continue;
+                    if (seen.add(dependency)) {
+                        dependencies.add(dependency);
+                        queue.addAll(dependency.getDependencies());
                     }
-                    if (isJakarta(dependency)) {
-                        return true;
-                    }
-                    queue.addAll(dependency.getDependencies());
                 }
             }
         }
-        return false;
+        boolean javax = false;
+        boolean jakarta = false;
+        boolean jakartaPlatform = false;
+        for (ResolvedDependency dependency : dependencies) {
+            for (String[] artifact : API_ARTIFACTS) {
+                if (api.equals(artifact[0]) && artifact[1].equals(dependency.getGroupId()) &&
+                    StringUtils.matchesGlob(dependency.getArtifactId(), artifact[2])) {
+                    if (artifact[3] != null && atLeast(dependency.getVersion(), artifact[3])) {
+                        jakarta = true;
+                    } else {
+                        javax = true;
+                    }
+                }
+            }
+            for (String[] artifact : JAKARTA_PLATFORM_ARTIFACTS) {
+                if (artifact[0].equals(dependency.getGroupId()) && artifact[1].equals(dependency.getArtifactId()) &&
+                    atLeast(dependency.getVersion(), artifact[2])) {
+                    jakartaPlatform = true;
+                }
+            }
+        }
+        return !javax && (jakarta || jakartaPlatform);
     }
 
-    private static boolean isJakarta(ResolvedDependency dependency) {
-        for (String[] artifact : JAKARTA_ARTIFACTS) {
-            if (artifact[0].equals(dependency.getGroupId()) && artifact[1].equals(dependency.getArtifactId())) {
-                String major = dependency.getVersion().split("[.-]", 2)[0];
-                try {
-                    return Integer.parseInt(major) >= Integer.parseInt(artifact[2]);
-                } catch (NumberFormatException e) {
-                    return false;
-                }
-            }
+    private static boolean atLeast(String version, String major) {
+        try {
+            return Integer.parseInt(version.split("[.-]", 2)[0]) >= Integer.parseInt(major);
+        } catch (NumberFormatException e) {
+            return false;
         }
-        return false;
     }
 }

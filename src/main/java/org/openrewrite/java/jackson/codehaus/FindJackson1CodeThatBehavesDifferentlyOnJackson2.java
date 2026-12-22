@@ -17,37 +17,44 @@ package org.openrewrite.java.jackson.codehaus;
 
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
-import org.openrewrite.Cursor;
-import org.openrewrite.ExecutionContext;
-import org.openrewrite.Preconditions;
-import org.openrewrite.Recipe;
-import org.openrewrite.TreeVisitor;
+import org.openrewrite.*;
+import org.openrewrite.gradle.marker.GradleDependencyConfiguration;
+import org.openrewrite.gradle.marker.GradleProject;
+import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.MethodMatcher;
+import org.openrewrite.java.marker.JavaProject;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.*;
 import org.openrewrite.marker.SearchResult;
+import org.openrewrite.maven.tree.MavenResolutionResult;
+import org.openrewrite.maven.tree.ResolvedDependency;
+import org.openrewrite.text.PlainText;
 
-import java.util.Arrays;
-import java.util.List;
+import java.util.*;
 
 /**
  * Code that compiles the same against Jackson 2 after the migration, but whose tests or behaviour change with it.
  */
-public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends Recipe {
+public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRecipe<Set<JavaProject>> {
 
     private static final List<String> FINAL_IN_JACKSON_2 = Arrays.asList(
             "org.codehaus.jackson.map.SerializationConfig",
             "org.codehaus.jackson.map.DeserializationConfig");
 
-    private static final List<MethodMatcher> MOCKS = Arrays.asList(
+    private static final List<MethodMatcher> MOCKITO_MOCKS = Arrays.asList(
             new MethodMatcher("org.mockito.Mockito mock(..)"),
-            new MethodMatcher("org.mockito.Mockito spy(java.lang.Class)"),
+            new MethodMatcher("org.mockito.Mockito spy(java.lang.Class)"));
+
+    private static final List<MethodMatcher> EASYMOCK_MOCKS = Arrays.asList(
             new MethodMatcher("org.easymock.EasyMock create*Mock(..)"),
             new MethodMatcher("org.easymock.EasyMock *Mock(java.lang.Class)"));
 
+    private static final List<MethodMatcher> MOCKS = ListUtils.concatAll(MOCKITO_MOCKS, EASYMOCK_MOCKS);
+
     private static final String PARSER_DELEGATE = "org.codehaus.jackson.util.JsonParserDelegate";
     private static final String PARSE_EXCEPTION = "org.codehaus.jackson.JsonParseException";
+    private static final String CODEHAUS_PACKAGE = "org.codehaus.jackson";
 
     @Getter
     final String displayName = "Find Jackson Codehaus (legacy) code that behaves differently on Jackson 2";
@@ -56,13 +63,102 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends Recipe {
     final String description = "Marks code that the migration to Jackson 2 moves without a compile error but whose " +
                                "behaviour changes: overrides of `JsonParserDelegate` methods, which Jackson 2's " +
                                "deserializers may no longer call; mocks of `SerializationConfig` and " +
-                               "`DeserializationConfig`, which Jackson 2 makes final; and expectations of a " +
+                               "`DeserializationConfig`, which Jackson 2 makes final, other than with Mockito's inline mock " +
+                               "maker, the default from Mockito 5; and expectations of a " +
                                "`JsonParseException`, which Jackson 2 throws for less malformed input, such as truncated " +
-                               "JSON, that it reports with a `JsonMappingException`.";
+                               "JSON, that it reports with a `JsonMappingException`. Leaves alone copies of Jackson 1's own " +
+                               "source, in its `org.codehaus.jackson` packages.";
+
+    /**
+     * The projects that mock with Mockito's inline mock maker, which mocks final classes: Mockito 5 and later, where it
+     * is the default, {@code mockito-inline}, or a {@code mockito-extensions} file that selects it.
+     */
+    @Override
+    public Set<JavaProject> getInitialValue(ExecutionContext ctx) {
+        return new HashSet<>();
+    }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getVisitor() {
+    public TreeVisitor<?, ExecutionContext> getScanner(Set<JavaProject> inlineMockMaker) {
+        return new TreeVisitor<Tree, ExecutionContext>() {
+            @Override
+            public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
+                if (!(tree instanceof SourceFile) || tree instanceof JavaSourceFile) {
+                    return tree;
+                }
+                JavaProject project = tree.getMarkers().findFirst(JavaProject.class).orElse(null);
+                if (project == null || inlineMockMaker.contains(project)) {
+                    return tree;
+                }
+                if (tree instanceof PlainText) {
+                    PlainText text = (PlainText) tree;
+                    if (text.getSourcePath().toString().replace('\\', '/').endsWith("mockito-extensions/org.mockito.plugins.MockMaker") &&
+                        text.getText().contains("inline")) {
+                        inlineMockMaker.add(project);
+                    }
+                    return tree;
+                }
+                List<ResolvedDependency> dependencies = new ArrayList<>();
+                tree.getMarkers().findFirst(MavenResolutionResult.class).ifPresent(mrr -> {
+                    for (List<ResolvedDependency> resolved : mrr.getDependencies().values()) {
+                        dependencies.addAll(resolved);
+                    }
+                });
+                tree.getMarkers().findFirst(GradleProject.class).ifPresent(gradle -> {
+                    for (GradleDependencyConfiguration configuration : gradle.getConfigurations()) {
+                        for (ResolvedDependency resolved : configuration.getResolved()) {
+                            dependencies.add(resolved);
+                            ResolvedDependency core = resolved.findDependency("org.mockito", "mockito-core");
+                            if (core != null) {
+                                dependencies.add(core);
+                            }
+                            ResolvedDependency inline = resolved.findDependency("org.mockito", "mockito-inline");
+                            if (inline != null) {
+                                dependencies.add(inline);
+                            }
+                        }
+                    }
+                });
+                for (ResolvedDependency dependency : dependencies) {
+                    if ("org.mockito".equals(dependency.getGroupId()) &&
+                        ("mockito-inline".equals(dependency.getArtifactId()) ||
+                         "mockito-core".equals(dependency.getArtifactId()) && majorAtLeast(dependency.getVersion(), 5))) {
+                        inlineMockMaker.add(project);
+                        break;
+                    }
+                }
+                return tree;
+            }
+        };
+    }
+
+    private static boolean majorAtLeast(String version, int major) {
+        try {
+            return Integer.parseInt(version.split("[.-]", 2)[0]) >= major;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    @Override
+    public TreeVisitor<?, ExecutionContext> getVisitor(Set<JavaProject> inlineMockMaker) {
         return Preconditions.check(new UsesType<>("org.codehaus.jackson..*", false), new JavaIsoVisitor<ExecutionContext>() {
+            boolean mockitoMocksFinalClasses;
+
+            @Override
+            public @Nullable J visit(@Nullable Tree tree, ExecutionContext ctx) {
+                if (tree instanceof JavaSourceFile) {
+                    JavaSourceFile cu = (JavaSourceFile) tree;
+                    // A copy of Jackson 1's own source is left alone, as it is what the migration moves away from
+                    if (cu.getPackageDeclaration() != null &&
+                        (cu.getPackageDeclaration().getPackageName() + ".").startsWith(CODEHAUS_PACKAGE + ".")) {
+                        return cu;
+                    }
+                    mockitoMocksFinalClasses = cu.getMarkers().findFirst(JavaProject.class)
+                            .filter(inlineMockMaker::contains).isPresent();
+                }
+                return super.visit(tree, ctx);
+            }
             @Override
             public J.MethodDeclaration visitMethodDeclaration(J.MethodDeclaration method, ExecutionContext ctx) {
                 J.MethodDeclaration m = super.visitMethodDeclaration(method, ctx);
@@ -83,7 +179,7 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends Recipe {
             @Override
             public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                 J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
-                for (MethodMatcher mock : MOCKS) {
+                for (MethodMatcher mock : mockitoMocksFinalClasses ? EASYMOCK_MOCKS : MOCKS) {
                     if (mock.matches(m) && !m.getArguments().isEmpty()) {
                         String finalType = finalInJackson2(classLiteral(m.getArguments().get(0)));
                         if (finalType != null) {
@@ -100,8 +196,8 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends Recipe {
                 String finalType = finalInJackson2(v.getType());
                 if (finalType != null) {
                     for (J.Annotation annotation : v.getLeadingAnnotations()) {
-                        if (TypeUtils.isOfClassType(annotation.getType(), "org.mockito.Mock") ||
-                            TypeUtils.isOfClassType(annotation.getType(), "org.mockito.Spy") ||
+                        if (!mockitoMocksFinalClasses && (TypeUtils.isOfClassType(annotation.getType(), "org.mockito.Mock") ||
+                                                          TypeUtils.isOfClassType(annotation.getType(), "org.mockito.Spy")) ||
                             TypeUtils.isOfClassType(annotation.getType(), "org.easymock.Mock")) {
                             return SearchResult.found(v, mockMessage(finalType));
                         }
@@ -147,7 +243,7 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends Recipe {
     }
 
     private static String mockMessage(String type) {
-        return "Jackson 2's " + type + " is final, which Mockito's and EasyMock's default mock makers can't mock: " +
-               "use a real instance, or Mockito's inline mock maker";
+        return "Jackson 2's " + type + " is final, which EasyMock and Mockito before 5 can't mock: use a real " +
+               "instance, or Mockito's inline mock maker, the default from Mockito 5";
     }
 }

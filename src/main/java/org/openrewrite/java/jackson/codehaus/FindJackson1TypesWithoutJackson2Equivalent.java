@@ -256,6 +256,13 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
         return null;
     }
 
+    /**
+     * Nested classes that Jackson 2 has below 2.12, where {@link MigratePropertyNamingStrategy} keeps them.
+     */
+    private static final Set<String> KEPT_BELOW_PROPERTY_NAMING_STRATEGIES = new HashSet<>(Arrays.asList(
+            "com.fasterxml.jackson.databind.PropertyNamingStrategy$LowerCaseWithUnderscoresStrategy",
+            "com.fasterxml.jackson.databind.PropertyNamingStrategy$PropertyNamingStrategyBase"));
+
     private static final String JACKSON2_CLASSES = FindJackson1TypesWithoutJackson2Equivalent.class.getName() + ".jackson2Classes";
 
     /**
@@ -271,7 +278,8 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
             return false;
         }
         Set<String> classes = ctx.computeMessageIfAbsent(JACKSON2_CLASSES, k -> jackson2Classes(ctx));
-        return classes.contains(name.substring(0, nested)) && !classes.contains(name);
+        return classes.contains(name.substring(0, nested)) && !classes.contains(name) &&
+               !KEPT_BELOW_PROPERTY_NAMING_STRATEGIES.contains(name);
     }
 
     private static Set<String> jackson2Classes(ExecutionContext ctx) {

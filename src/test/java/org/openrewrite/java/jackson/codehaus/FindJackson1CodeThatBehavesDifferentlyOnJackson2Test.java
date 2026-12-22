@@ -16,6 +16,8 @@
 package org.openrewrite.java.jackson.codehaus;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
@@ -23,6 +25,9 @@ import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
 import static org.openrewrite.java.Assertions.java;
+import static org.openrewrite.java.Assertions.mavenProject;
+import static org.openrewrite.java.Assertions.srcTestJava;
+import static org.openrewrite.maven.Assertions.pomXml;
 
 class FindJackson1CodeThatBehavesDifferentlyOnJackson2Test implements RewriteTest {
 
@@ -168,10 +173,10 @@ class FindJackson1CodeThatBehavesDifferentlyOnJackson2Test implements RewriteTes
               import org.mockito.Mockito;
 
               class ConfigTest {
-                  /*~~(Jackson 2's DeserializationConfig is final, which Mockito's and EasyMock's default mock makers can't mock: use a real instance, or Mockito's inline mock maker)~~>*/@Mock
+                  /*~~(Jackson 2's DeserializationConfig is final, which EasyMock and Mockito before 5 can't mock: use a real instance, or Mockito's inline mock maker, the default from Mockito 5)~~>*/@Mock
                   DeserializationConfig deserializationConfig;
 
-                  SerializationConfig serializationConfig = /*~~(Jackson 2's SerializationConfig is final, which Mockito's and EasyMock's default mock makers can't mock: use a real instance, or Mockito's inline mock maker)~~>*/Mockito.mock(SerializationConfig.class);
+                  SerializationConfig serializationConfig = /*~~(Jackson 2's SerializationConfig is final, which EasyMock and Mockito before 5 can't mock: use a real instance, or Mockito's inline mock maker, the default from Mockito 5)~~>*/Mockito.mock(SerializationConfig.class);
               }
               """
           )
@@ -207,6 +212,75 @@ class FindJackson1CodeThatBehavesDifferentlyOnJackson2Test implements RewriteTes
                   }
               }
               """
+          )
+        );
+    }
+
+    @Test
+    void copyOfJackson1SourceIsLeftAlone() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              package org.codehaus.jackson.util;
+
+              import org.codehaus.jackson.JsonParser;
+
+              import java.io.IOException;
+
+              public class JsonParserSequence extends JsonParserDelegate {
+                  JsonParserSequence(JsonParser parser) {
+                      super(parser);
+                  }
+
+                  @Override
+                  public String getText() throws IOException {
+                      return super.getText();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @ParameterizedTest
+    @CsvSource({"mockito-core,5.11.0", "mockito-inline,4.11.0"})
+    void mocksOfFinalConfigsWithMockitosInlineMockMaker(String artifactId, String version) {
+        rewriteRun(
+          mavenProject("my-app",
+            //language=java
+            srcTestJava(java(
+              """
+                import org.codehaus.jackson.map.SerializationConfig;
+                import org.mockito.Mock;
+                import org.mockito.Mockito;
+
+                class ConfigTest {
+                    @Mock
+                    SerializationConfig mocked;
+                    SerializationConfig serializationConfig = Mockito.mock(SerializationConfig.class);
+                }
+                """
+            )),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.mockito</groupId>
+                            <artifactId>%s</artifactId>
+                            <version>%s</version>
+                            <scope>test</scope>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """.formatted(artifactId, version)
+            )
           )
         );
     }

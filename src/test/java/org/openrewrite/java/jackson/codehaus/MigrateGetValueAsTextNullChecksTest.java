@@ -142,4 +142,45 @@ class MigrateGetValueAsTextNullChecksTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void textReturnedOrKeptInAFieldIsMarked() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.JsonNode;
+
+              class Test {
+                  String name;
+                  String id = null;
+
+                  String text(JsonNode node) {
+                      return node.get("id").getValueAsText();
+                  }
+                  void keep(JsonNode node) {
+                      name = node.get("name").getValueAsText();
+                      this.id = node.get("id").getValueAsText();
+                  }
+              }
+              """,
+            """
+              import org.codehaus.jackson.JsonNode;
+
+              class Test {
+                  String name;
+                  String id = null;
+
+                  String text(JsonNode node) {
+                      return /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, and this value is returned or kept in a field, where other code may check it for null)~~>*/node.get("id").getValueAsText();
+                  }
+                  void keep(JsonNode node) {
+                      name = /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, and this value is returned or kept in a field, where other code may check it for null)~~>*/node.get("name").getValueAsText();
+                      this.id = /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, and this value is returned or kept in a field, where other code may check it for null)~~>*/node.get("id").getValueAsText();
+                  }
+              }
+              """
+          )
+        );
+    }
 }

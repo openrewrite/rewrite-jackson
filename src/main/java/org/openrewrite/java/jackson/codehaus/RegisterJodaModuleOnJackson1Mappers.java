@@ -38,7 +38,7 @@ import org.openrewrite.marker.SearchResult;
  * {@code new ObjectMapper()} becomes {@code new ObjectMapper().registerModule(new JodaModule())}, which returns the
  * mapper in Jackson 2. A subclass of {@code ObjectMapper}, which that call would turn into an {@code ObjectMapper}, is
  * marked instead. Meant to run in the modules that depend on Joda, as {@code MigrateJackson1MappersOfJodaModules} does,
- * before the types move to Jackson 2, with {@code AddJodaModuleToJackson1ModulesOfJoda} adding
+ * before the types move to Jackson 2, with {@code CodehausDependencyToFasterXML} adding
  * {@code jackson-datatype-joda}.
  */
 @Value

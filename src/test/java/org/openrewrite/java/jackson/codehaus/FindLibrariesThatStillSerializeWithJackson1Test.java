@@ -165,4 +165,43 @@ class FindLibrariesThatStillSerializeWithJackson1Test implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void dubboRestProtocolThatBringsInRestEasysJackson1Provider() {
+        rewriteRun(
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.apache.dubbo</groupId>
+                          <artifactId>dubbo-rpc-rest</artifactId>
+                          <version>2.7.23</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """,
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <dependencies>
+                      <!--~~(Serializes with Jackson 1, so it ignores the Jackson 2 annotations the migration moves the code to: Dubbo's REST protocol, through RESTEasy's Jackson provider; replace that with resteasy-jackson2-provider)~~>--><dependency>
+                          <groupId>org.apache.dubbo</groupId>
+                          <artifactId>dubbo-rpc-rest</artifactId>
+                          <version>2.7.23</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """
+          )
+        );
+    }
 }
