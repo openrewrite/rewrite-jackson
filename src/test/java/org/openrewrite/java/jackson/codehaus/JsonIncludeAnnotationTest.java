@@ -196,9 +196,11 @@ class JsonIncludeAnnotationTest implements RewriteTest {
               """,
             """
               import com.fasterxml.jackson.annotation.JsonInclude;
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
 
               class Test {
                   @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                  @JsonSerialize
                   Object field;
               }
               """
@@ -222,9 +224,11 @@ class JsonIncludeAnnotationTest implements RewriteTest {
               """,
             """
               import com.fasterxml.jackson.annotation.JsonInclude;
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
 
               class Test {
                   @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                  @JsonSerialize
                   void method() {}
               }
               """
@@ -316,16 +320,20 @@ class JsonIncludeAnnotationTest implements RewriteTest {
               """,
             """
               import com.fasterxml.jackson.annotation.JsonInclude;
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
 
               @JsonInclude(value = JsonInclude.Include.ALWAYS)
               public class Person {
                   @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                  @JsonSerialize
                   private String name;
 
                   @JsonInclude(value = JsonInclude.Include.NON_EMPTY)
+                  @JsonSerialize
                   private String address;
 
                   @JsonInclude(value = JsonInclude.Include.NON_DEFAULT)
+                  @JsonSerialize
                   private int age;
 
                   public Person(String name, String address, int age) {
@@ -353,6 +361,70 @@ class JsonIncludeAnnotationTest implements RewriteTest {
 
                   @JsonSerialize()
                   private String other;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void privateFieldWithoutGetterStaysAProperty() {
+        // Jackson 2 serializes a private field without a getter only when an annotation such as
+        // @JsonSerialize marks it, and @JsonInclude doesn't
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+
+              public class Probe {
+                  @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
+                  private String hidden;
+                  public String visible;
+              }
+              """,
+            """
+              import com.fasterxml.jackson.annotation.JsonInclude;
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+
+              public class Probe {
+                  @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                  @JsonSerialize
+                  private String hidden;
+                  public String visible;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void privateFieldWithPublicGetterNeedsNoMarker() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+
+              public class Probe {
+                  @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
+                  private String name;
+
+                  public String getName() {
+                      return name;
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.annotation.JsonInclude;
+
+              public class Probe {
+                  @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                  private String name;
+
+                  public String getName() {
+                      return name;
+                  }
               }
               """
           )

@@ -27,12 +27,14 @@ import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.maven.tree.Scope;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
+import org.openrewrite.xml.tree.Xml;
 
 import java.util.List;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.gradle.Assertions.buildGradle;
+import static org.openrewrite.gradle.Assertions.settingsGradle;
 import static org.openrewrite.gradle.toolingapi.Assertions.withToolingApi;
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.java.Assertions.mavenProject;
@@ -1190,6 +1192,103 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     implementation 'org.apache.avro:avro:1.7.7'
                 }
                 """
+            )
+          )
+        );
+    }
+
+    @Test
+    void gradleDependenciesAddedAheadOfTaskThatResolvesTheClasspath() {
+        rewriteRun(
+          spec -> spec.recipe(CODEHAUS_TO_FASTERXML).beforeRecipe(withToolingApi()),
+          settingsGradle(
+            """
+              rootProject.name = 'parent'
+              include 'app'
+              """
+          ),
+          //language=groovy
+          buildGradle(
+            """
+              subprojects {
+                  apply plugin: 'java-library'
+                  repositories {
+                      mavenCentral()
+                  }
+                  dependencies {
+                      implementation 'org.apache.avro:avro:1.7.7'
+                  }
+              }
+              """
+          ),
+          mavenProject("app",
+            //language=java
+            srcMainJava(java(MAPPER_USER, spec -> spec.after(actual -> actual))),
+            //language=groovy
+            buildGradle(
+              """
+                /**
+                 * Resolves the test runtime classpath as the build is configured
+                 */
+                test {
+                    jvmArgs "-javaagent:${classpath.find { it.name.contains("avro") }.absolutePath}"
+                }
+                """,
+              spec -> spec.after(actual -> {
+                  assertThat(actual.indexOf("dependencies {"))
+                    .as(actual)
+                    .isGreaterThanOrEqualTo(0)
+                    .isLessThan(actual.indexOf("test {"));
+                  assertThat(actual).startsWith("dependencies {");
+                  return actual;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
+    void jaxRsProviderOnSpringBoot3IsTheJakartaOne() {
+        rewriteRun(
+          spec -> spec.recipe(CODEHAUS_TO_FASTERXML),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER, spec -> spec.after(actual -> actual))),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <parent>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-starter-parent</artifactId>
+                        <version>3.3.2</version>
+                    </parent>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.springframework.boot</groupId>
+                            <artifactId>spring-boot-starter</artifactId>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-jaxrs</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              // jackson-jaxrs-json-provider brings jackson-module-jaxb-annotations, which needs javax.xml.bind
+              spec -> spec.after(actual -> {
+                  assertThat(actual)
+                    .contains("<groupId>com.fasterxml.jackson.jakarta.rs</groupId>")
+                    .contains("<artifactId>jackson-jakarta-rs-json-provider</artifactId>")
+                    .doesNotContain("jackson-jaxrs-json-provider")
+                    .doesNotContain("org.codehaus.jackson");
+                  return actual;
+              })
             )
           )
         );
@@ -2514,6 +2613,166 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     "<artifactId>jackson-datatype-joda</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>");
                   return pom;
               })
+            )
+          )
+        );
+    }
+
+    private static final Recipe CODEHAUS_TO_FASTERXML = Environment.builder()
+      .scanRuntimeClasspath("org.openrewrite.java.jackson")
+      .build()
+      .activateRecipes("org.openrewrite.java.jackson.CodehausToFasterXML");
+
+    //language=xml
+    private static final String PARENT_OF_API_AND_WEB = """
+      <project>
+          <modelVersion>4.0.0</modelVersion>
+          <groupId>com.mycompany.app</groupId>
+          <artifactId>parent</artifactId>
+          <version>1</version>
+          <packaging>pom</packaging>
+          <modules>
+              <module>api</module>
+              <module>web</module>
+          </modules>
+      </project>
+      """;
+
+    //language=xml
+    private static final String API_WITH_TRANSITIVE_JACKSON_1 = """
+      <project>
+          <parent>
+              <groupId>com.mycompany.app</groupId>
+              <artifactId>parent</artifactId>
+              <version>1</version>
+          </parent>
+          <modelVersion>4.0.0</modelVersion>
+          <artifactId>api</artifactId>
+          <dependencies>
+              <dependency>
+                  <groupId>org.apache.avro</groupId>
+                  <artifactId>avro</artifactId>
+                  <version>1.7.7</version>
+              </dependency>
+          </dependencies>
+      </project>
+      """;
+
+    private static void assertJackson2Aligned(Xml.Document pom) {
+        MavenResolutionResult mrr = pom.getMarkers().findFirst(MavenResolutionResult.class).orElseThrow();
+        String databind = mrr.findDependencies("com.fasterxml.jackson.core", "jackson-databind", Scope.Test)
+          .get(0).getVersion();
+        assertThat(databind).doesNotStartWith("2.6.");
+        for (String ga : List.of("com.fasterxml.jackson.core:jackson-core", "com.fasterxml.jackson.core:jackson-annotations",
+          "com.fasterxml.jackson.datatype:jackson-datatype-joda")) {
+            String groupId = ga.substring(0, ga.indexOf(':'));
+            String artifactId = ga.substring(ga.indexOf(':') + 1);
+            assertThat(mrr.findDependencies(groupId, artifactId, Scope.Test))
+              .allSatisfy(d -> assertThat(AlignJackson2AcrossMigratedModules.olderMinor(d.getVersion(), databind))
+                .as(artifactId + " " + d.getVersion() + " beside jackson-databind " + databind)
+                .isFalse());
+        }
+    }
+
+    @Test
+    void transitiveJackson2IsNotHeldBackBelowWhatASiblingModuleGets() {
+        rewriteRun(
+          spec -> spec.recipe(CODEHAUS_TO_FASTERXML),
+          pomXml(PARENT_OF_API_AND_WEB),
+          mavenProject("api",
+            //language=java
+            srcMainJava(java(MAPPER_USER, spec -> spec.after(actual -> actual))),
+            pomXml(API_WITH_TRANSITIVE_JACKSON_1, spec -> spec.after(actual -> {
+                assertThat(actual).contains("<artifactId>jackson-databind</artifactId>");
+                return actual;
+            }))
+          ),
+          mavenProject("web",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <modelVersion>4.0.0</modelVersion>
+                    <artifactId>web</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.mycompany.app</groupId>
+                            <artifactId>api</artifactId>
+                            <version>1</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>io.dropwizard.metrics</groupId>
+                            <artifactId>metrics-json</artifactId>
+                            <version>3.1.0</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              // api gets the newest jackson-databind, which a 2.6.7 managed here would pull down
+              spec -> spec.after(actual -> {
+                  assertThat(actual).doesNotContain("<version>2.6.7</version>");
+                  return actual;
+              }).afterRecipe(CodehausDependencyToFasterXMLTest::assertJackson2Aligned)
+            )
+          )
+        );
+    }
+
+    @Test
+    void jackson2AddedBesideASiblingModuleFollowsTheNewestItGets() {
+        rewriteRun(
+          spec -> spec.recipe(CODEHAUS_TO_FASTERXML),
+          pomXml(PARENT_OF_API_AND_WEB),
+          mavenProject("api",
+            //language=java
+            srcMainJava(java(MAPPER_USER, spec -> spec.after(actual -> actual))),
+            pomXml(API_WITH_TRANSITIVE_JACKSON_1, spec -> spec.after(actual -> actual))
+          ),
+          mavenProject("web",
+            //language=java
+            srcMainJava(java(MAPPER_USER.replace("class Mapper", "class WebMapper"), spec -> spec.after(actual -> actual))),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <modelVersion>4.0.0</modelVersion>
+                    <artifactId>web</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>io.dropwizard.metrics</groupId>
+                            <artifactId>metrics-json</artifactId>
+                            <version>3.2.6</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>com.mycompany.app</groupId>
+                            <artifactId>api</artifactId>
+                            <version>1</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>joda-time</groupId>
+                            <artifactId>joda-time</artifactId>
+                            <version>2.9.9</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              // jackson-datatype-joda at the 2.6.6 of metrics-json would bring jackson-core 2.6.6 nearer than the
+              // newest jackson-databind that api brings, which doesn't compile against it
+              spec -> spec.after(actual -> {
+                  assertThat(actual).contains("<artifactId>jackson-datatype-joda</artifactId>")
+                    .doesNotContain("<version>2.6.6</version>");
+                  return actual;
+              }).afterRecipe(CodehausDependencyToFasterXMLTest::assertJackson2Aligned)
             )
           )
         );

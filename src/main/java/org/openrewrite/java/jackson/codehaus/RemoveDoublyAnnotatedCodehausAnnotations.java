@@ -17,6 +17,7 @@ package org.openrewrite.java.jackson.codehaus;
 
 import lombok.Getter;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
@@ -28,7 +29,9 @@ import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.TypeUtils;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class RemoveDoublyAnnotatedCodehausAnnotations extends Recipe {
@@ -77,7 +80,21 @@ public class RemoveDoublyAnnotatedCodehausAnnotations extends Recipe {
                         }
                         maybeRemoveImport(ORG_CODEHAUS_JACKSON_MAP_ANNOTATE_JSON_SERIALIZE + ".Inclusion.*");
                         maybeRemoveImport(ORG_CODEHAUS_JACKSON_MAP_ANNOTATE_JSON_SERIALIZE + ".Typing.*");
-                        doAfterVisit(ShortenFullyQualifiedTypeReferences.modifyOnly(tree));
+                        // Only Jackson 2 annotations qualified to tell them from Jackson 1's, not the other names
+                        // the file qualifies on purpose
+                        List<J.Annotation> qualified = new ArrayList<>();
+                        new JavaIsoVisitor<List<J.Annotation>>() {
+                            @Override
+                            public J.Annotation visitAnnotation(J.Annotation annotation, List<J.Annotation> found) {
+                                if (annotation.getAnnotationType() instanceof J.FieldAccess && isJackson2(annotation.getType())) {
+                                    found.add(annotation);
+                                }
+                                return annotation;
+                            }
+                        }.visit(tree, qualified);
+                        for (J.Annotation annotation : qualified) {
+                            doAfterVisit(ShortenFullyQualifiedTypeReferences.modifyOnly(annotation));
+                        }
                         return tree;
                     }
                 });
@@ -123,5 +140,10 @@ public class RemoveDoublyAnnotatedCodehausAnnotations extends Recipe {
         String counterpart = Jackson2Counterparts.type(jackson1.getFullyQualifiedName());
         return type != null && counterpart != null &&
                TypeUtils.fullyQualifiedNamesAreEqual(counterpart, type.getFullyQualifiedName());
+    }
+
+    private static boolean isJackson2(@Nullable JavaType type) {
+        JavaType.FullyQualified fq = TypeUtils.asFullyQualified(type);
+        return fq != null && fq.getFullyQualifiedName().startsWith("com.fasterxml.jackson.");
     }
 }

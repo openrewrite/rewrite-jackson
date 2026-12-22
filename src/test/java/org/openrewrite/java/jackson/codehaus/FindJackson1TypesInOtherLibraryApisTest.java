@@ -304,4 +304,22 @@ class FindJackson1TypesInOtherLibraryApisTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void nullForEachJackson1ParameterIsLeftAlone() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.apache.avro.seventeen.RecordSchema;
+
+              class Fields {
+                  RecordSchema.Field field(RecordSchema schema) {
+                      return new RecordSchema.Field("count", schema, null, null);
+                  }
+              }
+              """
+          )
+        );
+    }
 }

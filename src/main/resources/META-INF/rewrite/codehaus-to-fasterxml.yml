@@ -24,11 +24,14 @@ tags:
   - jackson-2
 recipeList:
   - org.openrewrite.java.jackson.codehaus.FindJackson1TypesInOtherLibraryApis
+  - org.openrewrite.java.jackson.codehaus.FindJackson1CodeThatBehavesDifferentlyOnJackson2
+  - org.openrewrite.java.jackson.codehaus.FindLibrariesThatStillSerializeWithJackson1
   - org.openrewrite.java.jackson.codehaus.MigrateJackson1ClassNamesInStrings
   - org.openrewrite.java.jackson.codehaus.MigrateJackson1MappersOfJodaModules
   - org.openrewrite.java.jackson.codehaus.TransferJsonSerializeArgumentsFromCodehausToFasterXML
   - org.openrewrite.java.jackson.codehaus.MigrateCustomSerializerFactory
   - org.openrewrite.java.jackson.codehaus.MigrateJodaSerializers
+  - org.openrewrite.java.jackson.codehaus.MigrateJackson1JaxRsToJakarta
   - org.openrewrite.java.jackson.CodehausClassesToFasterXML
   - org.openrewrite.java.jackson.CodehausModulesToFasterXML
   - org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules
@@ -37,7 +40,7 @@ recipeList:
   - org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules
   - org.openrewrite.java.jackson.codehaus.AddJodaModuleToJackson1ModulesOfJoda
   - org.openrewrite.java.jackson.codehaus.AlignJackson2ForJackson1Modules
-  - org.openrewrite.java.jackson.codehaus.AlignJacksonCoreWithSwappedJackson2
+  - org.openrewrite.java.jackson.codehaus.AlignJackson2AcrossMigratedModules
   - org.openrewrite.java.jackson.codehaus.LeaveJackson2VersionsToSpringDependencyManagement
   - org.openrewrite.java.jackson.codehaus.FindJackson1TypesWithoutJackson2Equivalent
   - org.openrewrite.java.jackson.codehaus.FindJackson1MethodsWithoutJackson2Equivalent
@@ -69,6 +72,7 @@ recipeList:
   - org.openrewrite.java.jackson.codehaus.RemoveDoublyAnnotatedCodehausAnnotations
   - org.openrewrite.java.jackson.codehaus.CastResultsOfReadsOfRawTypeReferences
   - org.openrewrite.java.jackson.codehaus.MigrateReadValueOfTreeAsJavaType
+  - org.openrewrite.java.jackson.codehaus.MigrateGetValueAsTextNullChecks
 
   # Before the type moves, while the calls still resolve to the Jackson 1 types
   - org.openrewrite.java.ChangeMethodName:
@@ -790,6 +794,17 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.ObjectWriter
       newFullyQualifiedTypeName: com.fasterxml.jackson.databind.ObjectWriter
+  # Jackson 2.12 moved the naming strategies to PropertyNamingStrategies and later releases removed them from
+  # PropertyNamingStrategy, before that type moves
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.codehaus.jackson.map.PropertyNamingStrategy.CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES
+      fullyQualifiedConstantName: com.fasterxml.jackson.databind.PropertyNamingStrategies.SNAKE_CASE
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.map.PropertyNamingStrategy$LowerCaseWithUnderscoresStrategy
+      newFullyQualifiedTypeName: com.fasterxml.jackson.databind.PropertyNamingStrategies$SnakeCaseStrategy
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.codehaus.jackson.map.PropertyNamingStrategy$PropertyNamingStrategyBase
+      newFullyQualifiedTypeName: com.fasterxml.jackson.databind.PropertyNamingStrategies$NamingBase
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.PropertyNamingStrategy
       newFullyQualifiedTypeName: com.fasterxml.jackson.databind.PropertyNamingStrategy

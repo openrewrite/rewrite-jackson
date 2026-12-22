@@ -179,6 +179,149 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void getValueAsTextNullCheckKeepsItsMeaning() {
+        rewriteRun(
+          // ChangeType keeps the flags of Jackson 1's isContainerNode, which Jackson 2 makes final
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(ParserTypes.Erasure).build()),
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.JsonNode;
+
+              class Test {
+                  String read(JsonNode node) {
+                      if (node.get("id").getValueAsText() == null) {
+                          return null;
+                      }
+                      return node.get("id").getValueAsText();
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.JsonNode;
+
+              class Test {
+                  String read(JsonNode node) {
+                      if (node.get("id").isContainerNode()) {
+                          return null;
+                      }
+                      return node.get("id").asText();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void propertyNamingStrategies() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.PropertyNamingStrategy;
+
+              class Test {
+                  ObjectMapper snake() {
+                      return new ObjectMapper().setPropertyNamingStrategy(PropertyNamingStrategy.CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES);
+                  }
+                  ObjectMapper lower() {
+                      return new ObjectMapper().setPropertyNamingStrategy(new PropertyNamingStrategy.LowerCaseWithUnderscoresStrategy());
+                  }
+                  static class Upper extends PropertyNamingStrategy.PropertyNamingStrategyBase {
+                      @Override
+                      public String translate(String name) {
+                          return name.toUpperCase();
+                      }
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+
+              class Test {
+                  ObjectMapper snake() {
+                      return new ObjectMapper().setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
+                  }
+                  ObjectMapper lower() {
+                      return new ObjectMapper().setPropertyNamingStrategy(new PropertyNamingStrategies.SnakeCaseStrategy());
+                  }
+                  static class Upper extends PropertyNamingStrategies.NamingBase {
+                      @Override
+                      public String translate(String name) {
+                          return name.toUpperCase();
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void privateFieldWithoutGetterStaysInTheJson() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+
+              public class Probe {
+                  @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
+                  private String hidden;
+                  public String visible;
+              }
+              """,
+            """
+              import com.fasterxml.jackson.annotation.JsonInclude;
+              import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+
+              public class Probe {
+                  @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                  @JsonSerialize
+                  private String hidden;
+                  public String visible;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void propertyOrderKeepsItsFormatting() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.annotate.JsonPropertyOrder;
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+              import org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion;
+
+              @JsonPropertyOrder({ "access_token", "refresh_token" })
+              @JsonSerialize(include = Inclusion.NON_EMPTY)
+              public class AccessToken {
+                  public String access_token;
+                  public String refresh_token;
+              }
+              """,
+            """
+              import com.fasterxml.jackson.annotation.JsonInclude;
+              import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+
+              @JsonInclude(value = JsonInclude.Include.NON_EMPTY)
+              @JsonPropertyOrder({ "access_token", "refresh_token" })
+              public class AccessToken {
+                  public String access_token;
+                  public String refresh_token;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void streamingAndMapperTypes() {
         rewriteRun(
           // the calls keep the exceptions their Jackson 1 methods declare, where a parse against Jackson 2 gives that method's own

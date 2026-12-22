@@ -138,6 +138,52 @@ class RemoveDoublyAnnotatedCodehausAnnotationsTest implements RewriteTest {
     }
 
     @Test
+    void otherQualifiedNamesStayQualified() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+              import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
+
+              class Test {
+                @JsonSerialize(include = NON_NULL)
+                @com.fasterxml.jackson.databind.annotation.JsonSerialize
+                private java.util.Date first;
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+
+              class Test {
+                @JsonSerialize
+                private java.util.Date first;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void fileWithoutDoubledAnnotationsIsLeftAlone() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+
+              class Test {
+                @JsonSerialize
+                private java.util.Date first;
+                ObjectMapper mapper;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void preserveCodehausAnnotationsIfNotDoublyAnnotated() {
         rewriteRun(
           //language=java

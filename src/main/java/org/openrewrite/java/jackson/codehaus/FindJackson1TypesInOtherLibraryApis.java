@@ -24,6 +24,7 @@ import org.openrewrite.Tree;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.search.UsesType;
+import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.TypeUtils;
@@ -79,7 +80,7 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
             @Override
             public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                 J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
-                String message = message(m.getMethodType(), declared);
+                String message = message(m.getMethodType(), m.getArguments(), declared);
                 return message == null ? m : SearchResult.found(m, message);
             }
 
@@ -93,7 +94,7 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
                     JavaType.FullyQualified supertype = n.getClazz() == null ? null : TypeUtils.asFullyQualified(n.getClazz().getType());
                     constructor = supertype == null ? null : constructor.withDeclaringType(supertype);
                 }
-                String message = message(constructor, declared);
+                String message = message(constructor, n.getArguments(), declared);
                 return message == null ? n : SearchResult.found(n, message);
             }
 
@@ -104,16 +105,18 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
                     return m;
                 }
                 JavaType.Method overridden = TypeUtils.findOverriddenMethod(m.getMethodType()).orElse(null);
-                String message = message(overridden, declared);
+                String message = message(overridden, null, declared);
                 return message == null ? m : m.withName(SearchResult.found(m.getName(), message));
             }
         });
     }
 
     /**
-     * What to tell about a method of another library whose declared signature holds a Jackson 1 type, or null.
+     * What to tell about a method of another library whose declared signature holds a Jackson 1 type, or null. A call
+     * that passes {@code null} for each Jackson 1 parameter names no Jackson 1 type, so it compiles either way.
      */
-    private static @Nullable String message(JavaType.@Nullable Method method, Set<String> declared) {
+    private static @Nullable String message(JavaType.@Nullable Method method, @Nullable List<Expression> arguments,
+                                            Set<String> declared) {
         if (method == null) {
             return null;
         }
@@ -130,10 +133,16 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
             return null;
         }
         String jackson1 = jackson1In(signature.getReturnType(), new HashSet<>());
-        for (int i = 0; jackson1 == null && i < signature.getParameterTypes().size(); i++) {
-            jackson1 = jackson1In(signature.getParameterTypes().get(i), new HashSet<>());
+        boolean onlyNullArguments = jackson1 == null && arguments != null;
+        for (int i = 0; i < signature.getParameterTypes().size(); i++) {
+            String parameter = jackson1In(signature.getParameterTypes().get(i), new HashSet<>());
+            if (parameter != null) {
+                jackson1 = jackson1 == null ? parameter : jackson1;
+                onlyNullArguments = onlyNullArguments && arguments.size() == signature.getParameterTypes().size() &&
+                                    J.Literal.isLiteralValue(arguments.get(i), null);
+            }
         }
-        if (jackson1 == null) {
+        if (jackson1 == null || onlyNullArguments) {
             return null;
         }
         return owner.getFullyQualifiedName() + "." + method.getName() + " is declared with the Jackson 1 type " + jackson1 +
