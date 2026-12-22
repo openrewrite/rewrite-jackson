@@ -123,14 +123,18 @@ public class CodehausDependencyToFasterXML extends Recipe {
         recipes.add(new InModulesWith(new UpgradeDependencyVersion("com.fasterxml.jackson*", "*", MINIMUM, null, null, null),
                 usesJackson1()));
         for (String[] artifact : ARTIFACTS) {
+            // Under a parent that stays on Jackson 1, the managed Jackson 1 isn't swapped, so the Jackson 2 artifact
+            // gets a version of its own rather than relying on a swapped management that never comes
+            recipes.add(new InModulesWith(new ChangeDependency(CODEHAUS, artifact[0], artifact[1], artifact[2], newVersion,
+                    null, null, false), new UnderParentKeptOnJackson1()));
             recipes.add(new ChangeDependency(CODEHAUS, artifact[0], artifact[1], artifact[2], newVersion,
                     null, null, null));
         }
         recipes.add(new ChangeJackson1PackagingReferences());
         for (String[] usage : USAGES) {
             for (int i = 2; i < usage.length; i++) {
-                recipes.add(new AddDependency(usage[0], usage[1], newVersion, null, usage[i],
-                        null, familyPattern(usage[1]), null, null, null, null, null, null, true));
+                recipes.add(inModulesNotTakingFromManagementWhatSwapsTo(usage[0], usage[1], new AddDependency(usage[0], usage[1],
+                        newVersion, null, usage[i], null, familyPattern(usage[1]), null, null, null, null, null, null, true)));
             }
         }
         // Where Jackson 1 only arrives transitively beside an older jackson-databind, the adds above take that
@@ -155,6 +159,35 @@ public class CodehausDependencyToFasterXML extends Recipe {
         recipes.add(new MoveAddedDependenciesAheadOfTasks());
         recipes.add(new FindPluginToolsThatCantReadJackson2());
         return recipes;
+    }
+
+    /**
+     * Adds a Jackson 2 artifact only in the modules that don't take, outside their tests, a Jackson 1 artifact whose
+     * swap brings it from a parent's management. The swap gives those modules the artifact, but the add can't see it.
+     */
+    private static Recipe inModulesNotTakingFromManagementWhatSwapsTo(String groupId, String artifactId, AddDependency add) {
+        List<String> swapsTo = new ArrayList<>();
+        for (String[] artifact : ARTIFACTS) {
+            if (swapBrings(artifact, groupId, artifactId)) {
+                swapsTo.add(artifact[0]);
+            }
+        }
+        return swapsTo.isEmpty() ? add : new InModulesWith(add, new WithoutJackson1FromManagement(swapsTo));
+    }
+
+    /**
+     * Whether the Jackson 2 counterpart of a Jackson 1 artifact is, or depends on, the given Jackson 2 artifact. Every
+     * counterpart but {@code jackson-core}'s and {@code jackson-dataformat-smile}'s builds on {@code jackson-databind},
+     * which brings {@code jackson-core} and {@code jackson-annotations}.
+     */
+    private static boolean swapBrings(String[] artifact, String groupId, String artifactId) {
+        if (artifact[1].equals(groupId) && artifact[2].equals(artifactId)) {
+            return true;
+        }
+        if (!"com.fasterxml.jackson.core".equals(groupId) || artifact[0].startsWith("jackson-core-")) {
+            return false;
+        }
+        return "jackson-core".equals(artifactId) || !"jackson-smile".equals(artifact[0]);
     }
 
     private static ModuleHasDependency usesJackson1() {

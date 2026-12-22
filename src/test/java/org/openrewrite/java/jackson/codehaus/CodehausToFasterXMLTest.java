@@ -687,6 +687,121 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void moduleBesideAnOptionalJackson1GetsAVersionItsParentNoLongerManages() {
+        rewriteRun(
+          // The parent stays on Jackson 1 for the module that declares it optional, so the other module's swapped
+          // jackson-databind can't take its version from the parent
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>parent</artifactId>
+                  <version>1</version>
+                  <packaging>pom</packaging>
+                  <modules>
+                      <module>my-lib</module>
+                      <module>my-app</module>
+                  </modules>
+                  <dependencyManagement>
+                      <dependencies>
+                          <dependency>
+                              <groupId>org.codehaus.jackson</groupId>
+                              <artifactId>jackson-mapper-asl</artifactId>
+                              <version>1.9.13</version>
+                          </dependency>
+                      </dependencies>
+                  </dependencyManagement>
+              </project>
+              """
+          ),
+          mavenProject("my-lib",
+            //language=java
+            srcMainJava(java(
+              """
+                import org.codehaus.jackson.map.ObjectMapper;
+
+                class Jackson1Parser {
+                    Object parse(String json) throws Exception {
+                        return new ObjectMapper().readValue(json, Object.class);
+                    }
+                }
+                """,
+              spec -> spec.after(actual -> actual)
+            )),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <artifactId>my-lib</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <optional>true</optional>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> actual)
+            )
+          ),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(
+              """
+                import org.codehaus.jackson.map.ObjectMapper;
+
+                class Parser {
+                    ObjectMapper mapper = new ObjectMapper();
+                }
+                """,
+              """
+                import com.fasterxml.jackson.databind.ObjectMapper;
+
+                class Parser {
+                    ObjectMapper mapper = new ObjectMapper();
+                }
+                """
+            )),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <artifactId>my-app</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(pom -> {
+                  assertThat(pom)
+                    .containsOnlyOnce("<artifactId>jackson-databind</artifactId>")
+                    .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>");
+                  return pom;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
     void customSerializerFactoryOfAnOptionalJackson1AdapterStaysOnJackson1() {
         rewriteRun(
           // Every recipe of the migration leaves such a module alone, those that move Jackson 1 code of their own too

@@ -1635,14 +1635,13 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     /**
-     * The parent manages {@code jackson-mapper-asl} and the module declares it without a version. Both are swapped,
-     * but Maven {@code AddDependency} then adds a second, pinned {@code jackson-databind} below the swapped one: it
-     * resolves the module against the parent's management as it was before the run, so it can't resolve the swapped
-     * declaration and doesn't see it. This is a known limitation of the stock building block, pinned here so a fix
-     * upstream shows up as a test to update: the swapped declaration keeps {@code optional}, the added one doesn't.
+     * The parent manages {@code jackson-mapper-asl} and the module declares it without a version, as in gwt-test-utils,
+     * jetstream and openrtb2x. Both are swapped, and the swapped, versionless {@code jackson-databind} stays the module's
+     * only declaration of it: Maven {@code AddDependency} resolves the module against the parent's management as it was
+     * before the run, so it doesn't see the swapped declaration and isn't run where a declared Jackson 1 swaps to it.
      */
     @Test
-    void versionManagedByParentIsSwappedAndAddedAgain() {
+    void versionManagedByParentLeavesOneDeclaration() {
         rewriteRun(
           spec -> spec.recipe(new CodehausDependencyToFasterXML("2.x")),
           //language=xml
@@ -1694,13 +1693,23 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(pom -> {
-                  assertThat(pom)
-                    .doesNotContain("org.codehaus.jackson")
-                    .containsPattern("<artifactId>jackson-databind</artifactId>\\s*</dependency>")
-                    .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>\\s*</dependency>");
-                  return pom;
-              })
+              """
+                <project>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <modelVersion>4.0.0</modelVersion>
+                    <artifactId>my-app</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-databind</artifactId>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
             )
           )
         );
