@@ -36,8 +36,8 @@ class FindPluginToolsThatCantReadJackson2 extends ScanningRecipe<MigratedJackson
     final String displayName = "Find `maven-plugin-plugin` releases that can't read the newest Jackson 2";
 
     @Getter
-    final String description = "Marks a `maven-plugin-plugin` older than 3.8.2 in a Maven module that moves to the " +
-                               "newest Jackson 2, whose Java 21 classes its ASM can't read.";
+    final String description = "Marks a `maven-plugin-plugin` older than 3.8.2 in a Maven plugin module that moves to " +
+                               "the newest Jackson 2, whose Java 21 classes its ASM can't read.";
 
     @Override
     public MigratedJackson2Versions getInitialValue(ExecutionContext ctx) {
@@ -62,7 +62,9 @@ class FindPluginToolsThatCantReadJackson2 extends ScanningRecipe<MigratedJackson
         return new MavenIsoVisitor<ExecutionContext>() {
             @Override
             public Xml.Document visitDocument(Xml.Document document, ExecutionContext ctx) {
-                if (!MigratedJackson2Versions.NEWEST.equals(jackson2.databindOf(document.getSourcePath()))) {
+                // It reads the dependencies' classes only to build the descriptor of a plugin
+                if (!"maven-plugin".equals(getResolutionResult().getPom().getPackaging()) ||
+                    !MigratedJackson2Versions.NEWEST.equals(jackson2.databindOf(document.getSourcePath()))) {
                     return document;
                 }
                 return super.visitDocument(document, ctx);

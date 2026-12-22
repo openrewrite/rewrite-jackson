@@ -3032,6 +3032,47 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void pluginToolsAreNotMarkedOutsideMavenPlugins() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.codehaus.jackson</groupId>
+                          <artifactId>jackson-mapper-asl</artifactId>
+                          <version>1.9.13</version>
+                      </dependency>
+                  </dependencies>
+                  <build>
+                      <pluginManagement>
+                          <plugins>
+                              <plugin>
+                                  <artifactId>maven-plugin-plugin</artifactId>
+                                  <version>2.7</version>
+                              </plugin>
+                          </plugins>
+                      </pluginManagement>
+                  </build>
+              </project>
+              """,
+            spec -> spec.after(actual -> {
+                assertThat(actual)
+                  .contains("<artifactId>jackson-databind</artifactId>")
+                  .doesNotContain("<!--~~(");
+                return actual;
+            })
+          )
+        );
+    }
+
+    @Test
     void stepsOfTheDependencyMigrationAreNotRecipesOfTheirOwn() {
         assertThat(Environment.builder().scanRuntimeClasspath("org.openrewrite.java.jackson").build().listRecipes())
           .extracting(Recipe::getName)
