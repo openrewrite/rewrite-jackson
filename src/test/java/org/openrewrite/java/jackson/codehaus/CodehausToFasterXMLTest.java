@@ -860,6 +860,65 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void jacksonDatatypeJodaNeedingANewerJodaTimeIsNotMarkedWhereTheBuildChecksNoVersions() {
+        rewriteRun(
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          // As in openmrs-module-htmlformentry, whose management pins joda-time 2.12.5 and whose build checks no
+          // dependency versions, so the pinned joda-time resolves and its tests pass
+          mavenProject("api",
+            //language=java
+            srcMainJava(java(
+              """
+                import org.codehaus.jackson.map.ObjectMapper;
+                import org.joda.time.DateTime;
+
+                class Events {
+                    ObjectMapper mapper = new ObjectMapper();
+                    DateTime at;
+                }
+                """,
+              spec -> spec.after(actual -> actual)
+            )),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>api</artifactId>
+                    <version>1</version>
+                    <dependencyManagement>
+                        <dependencies>
+                            <dependency>
+                                <groupId>joda-time</groupId>
+                                <artifactId>joda-time</artifactId>
+                                <version>2.12.5</version>
+                            </dependency>
+                        </dependencies>
+                    </dependencyManagement>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>joda-time</groupId>
+                            <artifactId>joda-time</artifactId>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(pom -> {
+                  assertThat(pom).contains("<artifactId>jackson-datatype-joda</artifactId>").doesNotContain("~~");
+                  return pom;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
     void withCallInScalaIsMarked() {
         rewriteRun(
           spec -> spec.parser(ScalaParser.builder().classpathFromResource(new InMemoryExecutionContext(),

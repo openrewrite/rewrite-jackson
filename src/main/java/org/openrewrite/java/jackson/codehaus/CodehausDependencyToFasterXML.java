@@ -56,7 +56,8 @@ public class CodehausDependencyToFasterXML extends Recipe {
                          "or a parent manages to it. Carries the swap into the `maven-shade-plugin` and " +
                          "`maven-assembly-plugin` configuration of the modules it changes. Marks a " +
                          "`maven-plugin-plugin` too old to read the Jackson 2 it brings, and a `jackson-datatype-joda` " +
-                         "that depends on a newer joda-time than the module resolves.";
+                         "that depends on a newer joda-time than the module resolves, where the build fails on such a " +
+                         "conflict of dependency versions.";
 
     static final String CODEHAUS = "org.codehaus.jackson";
 

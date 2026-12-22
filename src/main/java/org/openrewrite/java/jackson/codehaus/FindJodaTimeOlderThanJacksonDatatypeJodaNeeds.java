@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.jackson.codehaus;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.ExecutionContext;
@@ -32,8 +33,9 @@ import static java.util.Collections.emptyList;
 
 /**
  * Where a module pins joda-time, as through its parent's management, the pin wins over the newer joda-time that
- * {@code jackson-datatype-joda} asks for, and a build that checks its dependencies' versions fails. Whether the
- * {@code jackson-datatype-joda} works on the older joda-time isn't something the migration can tell, so it marks it.
+ * {@code jackson-datatype-joda} asks for. A build that checks its dependencies' versions then fails, and no
+ * {@code jackson-datatype-joda} of the Jackson 2 line asks for a joda-time as old as such pins, so this marks it.
+ * Builds without such a check resolve the pinned joda-time and are left alone.
  */
 class FindJodaTimeOlderThanJacksonDatatypeJodaNeeds extends Recipe {
 
@@ -42,7 +44,8 @@ class FindJodaTimeOlderThanJacksonDatatypeJodaNeeds extends Recipe {
 
     @Getter
     final String description = "Marks a `jackson-datatype-joda` dependency where the module resolves a joda-time older " +
-                               "than the one that `jackson-datatype-joda` release depends on.";
+                               "than the one that `jackson-datatype-joda` release depends on, and its build fails on " +
+                               "such a conflict of dependency versions.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -54,7 +57,7 @@ class FindJodaTimeOlderThanJacksonDatatypeJodaNeeds extends Recipe {
                     return t;
                 }
                 ResolvedDependency datatype = findDependency(t);
-                if (datatype == null) {
+                if (datatype == null || !failsOnDependencyVersionConflicts(getResolutionResult().getPom())) {
                     return t;
                 }
                 String resolved = null;
@@ -67,8 +70,37 @@ class FindJodaTimeOlderThanJacksonDatatypeJodaNeeds extends Recipe {
                 }
                 return SearchResult.found(t, "jackson-datatype-joda " + datatype.getVersion() + " depends on joda-time " +
                                              needed + ", but this module resolves joda-time " + resolved + ", which a " +
-                                             "check of dependency versions fails: raise joda-time to " + needed +
+                                             "check of dependency versions in this build fails: raise joda-time to " + needed +
                                              ", or make sure this jackson-datatype-joda works with joda-time " + resolved);
+            }
+
+            /**
+             * Whether the build runs a check that fails when a dependency resolves older than another asks for.
+             */
+            private boolean failsOnDependencyVersionConflicts(ResolvedPom pom) {
+                for (Plugin plugin : pom.getPlugins()) {
+                    if (plugin.getArtifactId().contains("dependency-versions-check")) {
+                        if ("true".equals(plugin.getConfigurationStringValue("failBuildInCaseOfConflict"))) {
+                            return true;
+                        }
+                    } else if ("maven-enforcer-plugin".equals(plugin.getArtifactId())) {
+                        if (hasUpperBoundRule(plugin.getConfiguration())) {
+                            return true;
+                        }
+                        for (Plugin.Execution execution : plugin.getExecutions()) {
+                            if (hasUpperBoundRule(execution.getConfiguration())) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+                return false;
+            }
+
+            private boolean hasUpperBoundRule(@Nullable JsonNode configuration) {
+                return configuration != null &&
+                       (configuration.findParent("requireUpperBoundDeps") != null ||
+                        configuration.findParent("dependencyConvergence") != null);
             }
 
             /**
