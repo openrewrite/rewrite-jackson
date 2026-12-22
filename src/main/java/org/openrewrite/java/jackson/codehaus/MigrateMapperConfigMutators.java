@@ -38,15 +38,10 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * In Jackson 1.9, {@code ObjectMapper.getSerializationConfig()} and {@code getDeserializationConfig()} return the
- * mapper's own config, and its mutators such as {@code enable(Feature)} change the mapper in place. Jackson 2's configs
- * are immutable and have none of these mutators, so once the types move, such a call no longer compiles. Where the call
- * configures a mapper's own config, it becomes the mapper's method of the same effect, which Jackson 1 and Jackson 2
- * both have. A setting that the mapper's method would apply to both configs, such as a date format or an annotation
- * introspector, is instead set on the one config it was made on, with
- * {@code mapper.setSerializationConfig(mapper.getSerializationConfig().withDateFormat(df))}, which Jackson 2's
- * {@code setConfig} and {@code with} carry on. Runs before the types move to Jackson 2, while the calls still resolve
- * to the Jackson 1 types.
+ * Jackson 2's configs are immutable, so a Jackson 1 mutator called on a mapper's own config, such as
+ * {@code getSerializationConfig().enable(feature)}, becomes the mapper's method of the same effect, or a
+ * {@code setSerializationConfig(...with(...))} where the mapper's method would apply to both configs. Runs while the
+ * calls still resolve to the Jackson 1 types.
  */
 public class MigrateMapperConfigMutators extends Recipe {
 

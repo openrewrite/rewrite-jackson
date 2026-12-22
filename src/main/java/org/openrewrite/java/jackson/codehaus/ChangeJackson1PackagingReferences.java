@@ -33,14 +33,9 @@ import static org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXM
 import static org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML.CODEHAUS;
 
 /**
- * Carries the swap of the Jackson 1 artifacts into the packaging configuration of the modules the migration
- * changes, where the artifacts are named again: the {@code maven-shade-plugin}'s {@code <artifactSet>} and
- * {@code <filters>} and its relocations of the {@code org.codehaus.jackson} package, and the
- * {@code <dependencySet>} includes and excludes of {@code maven-assembly-plugin} descriptors. Left as they were,
- * they select nothing once the dependency is swapped, and the packaged artifact ships without Jackson 2, which
- * nothing at build time catches. The includes aren't transitive, so where an included Jackson 1 artifact is
- * replaced by one that needs others that it didn't, such as {@code jackson-databind}, which needs
- * {@code jackson-core} and {@code jackson-annotations}, those are included too.
+ * The {@code maven-shade-plugin} and {@code maven-assembly-plugin} name the Jackson 1 artifacts again, and left as
+ * they were would package nothing of Jackson 2, which nothing at build time catches. So the swap is carried into them,
+ * with the Jackson 2 artifacts a swapped one needs that it didn't.
  */
 class ChangeJackson1PackagingReferences extends ScanningRecipe<Jackson1Modules> {
     private static final String JACKSON2_CORE = "com.fasterxml.jackson.core";

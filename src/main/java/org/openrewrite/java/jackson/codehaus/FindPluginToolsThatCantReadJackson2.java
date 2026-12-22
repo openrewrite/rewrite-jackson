@@ -20,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
 import org.openrewrite.marker.SearchResult;
 import org.openrewrite.maven.MavenIsoVisitor;
+import org.openrewrite.maven.tree.Plugin;
 import org.openrewrite.semver.LatestRelease;
 import org.openrewrite.xml.tree.Xml;
 
@@ -76,7 +77,11 @@ class FindPluginToolsThatCantReadJackson2 extends ScanningRecipe<MigratedJackson
                 if (!isPluginTag("org.apache.maven.plugins", "maven-plugin-plugin")) {
                     return t;
                 }
-                String version = t.getChildValue("version").map(v -> getResolutionResult().getPom().getValue(v)).orElse(null);
+                String version = t.getChildValue("version").orElseGet(() -> {
+                    Plugin managed = findManagedPlugin(t);
+                    return managed == null ? null : managed.getVersion();
+                });
+                version = version == null ? null : getResolutionResult().getPom().getValue(version);
                 if (version == null || new LatestRelease(null).compare(null, version, READS_JAVA_21) >= 0) {
                     return t;
                 }

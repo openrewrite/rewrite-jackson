@@ -45,8 +45,10 @@ import java.util.Set;
  */
 class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<LeaveJackson2VersionsToSpringDependencyManagement.Accumulator> {
 
-    private static final String SPRING_DEPENDENCY_MANAGEMENT = "io.spring.dependency-management";
-    private static final String SPRING_BOOT = "org.springframework.boot";
+    private static final String[] SPRING_DEPENDENCY_MANAGEMENT = {"io.spring.dependency-management",
+            "io.spring.gradle.dependencymanagement.DependencyManagementPlugin"};
+    private static final String[] SPRING_BOOT = {"org.springframework.boot",
+            "org.springframework.boot.gradle.plugin.SpringBootPlugin"};
 
     @Getter
     final String displayName = "Leave the versions of Jackson 2 to the Spring dependency management plugin";
@@ -143,13 +145,16 @@ class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<L
         return artifacts;
     }
 
-    private static boolean appliesSpringDependencyManagement(GradleProject project) {
+    static boolean appliesSpringDependencyManagement(GradleProject project) {
         return applies(project, SPRING_DEPENDENCY_MANAGEMENT);
     }
 
-    private static boolean applies(GradleProject project, String pluginId) {
+    /**
+     * Older Gradle, such as 5.6, records a plugin applied from a buildscript classpath by its class alone, with no id.
+     */
+    private static boolean applies(GradleProject project, String[] idAndClass) {
         for (GradlePluginDescriptor plugin : project.getPlugins()) {
-            if (pluginId.equals(plugin.getId())) {
+            if (idAndClass[0].equals(plugin.getId()) || idAndClass[1].equals(plugin.getFullyQualifiedClassName())) {
                 return true;
             }
         }

@@ -22,8 +22,10 @@ import org.openrewrite.Preconditions;
 import org.openrewrite.ScanningRecipe;
 import org.openrewrite.Tree;
 import org.openrewrite.TreeVisitor;
+import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.java.marker.JavaProject;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaSourceFile;
@@ -48,7 +50,9 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
                                "migration to Jackson 2, which are the types Jackson 2 dropped without a counterpart of the " +
                                "same name, and names the Jackson 2 mechanism to use in its place. Also marks each " +
                                "instance created of a class from a dependency that is still built on Jackson 1, which " +
-                               "Jackson 2 can't use, and each copy of Jackson 1's own source, which the migration leaves alone.";
+                               "Jackson 2 can't use, and each copy of Jackson 1's own source, which the migration leaves in place. " +
+                               "Marks the Jackson 1 imports of the files the migration leaves on Jackson 1: those that " +
+                               "use such a copy, and those of a Maven module that declares Jackson 1 `<optional>`.";
 
     public static class Accumulator {
         /**
@@ -61,6 +65,11 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
          * it extends or implements, as they were before the migration.
          */
         final Map<String, String> builtOnJackson1 = new HashMap<>();
+
+        /**
+         * The projects that declare Jackson 1 optional, which the migration leaves on Jackson 1.
+         */
+        final Set<JavaProject> optionalJackson1 = new HashSet<>();
     }
 
     @Override
@@ -77,6 +86,17 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
      */
     @Override
     public TreeVisitor<?, ExecutionContext> getScanner(Accumulator acc) {
+        TreeVisitor<?, ExecutionContext> javaScanner = javaScanner(acc);
+        return new TreeVisitor<Tree, ExecutionContext>() {
+            @Override
+            public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
+                WithoutOptionalJackson1.scan(tree, acc.optionalJackson1);
+                return tree instanceof JavaSourceFile ? javaScanner.visit(tree, ctx) : tree;
+            }
+        };
+    }
+
+    private static TreeVisitor<?, ExecutionContext> javaScanner(Accumulator acc) {
         return new JavaIsoVisitor<ExecutionContext>() {
             @Override
             public @Nullable J visit(@Nullable Tree tree, ExecutionContext ctx) {
@@ -116,8 +136,19 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
                 if (cu.getPackageDeclaration() != null &&
                     (cu.getPackageDeclaration().getPackageName() + ".").startsWith("org.codehaus.jackson.")) {
                     return cu.withPackageDeclaration(SearchResult.found(cu.getPackageDeclaration(),
-                            "This is a copy of Jackson 1's own source, which the migration leaves on Jackson 1: remove " +
-                            "it, or port what it changes to Jackson 2 by hand"));
+                            "This is a copy of Jackson 1's own source, which the migration leaves in place, though " +
+                            "it no longer compiles where it needs the Jackson 1 artifacts the migration removes: " +
+                            "remove it, or port what it changes to Jackson 2 by hand"));
+                }
+                String leftOnJackson1 = WithoutOptionalJackson1.in(cu, acc.optionalJackson1) ?
+                        "Jackson 1 is optional in this module, most likely one of several JSON libraries, so the " +
+                        "migration leaves this adapter on Jackson 1: drop it, or keep it" :
+                        usesCopyOfJackson1(cu, acc.declared) ?
+                                "This file uses a copy of Jackson 1's own source, which the migration leaves in " +
+                                "place, so it leaves this file on Jackson 1 too" : null;
+                if (leftOnJackson1 != null) {
+                    return cu.withImports(ListUtils.map(cu.getImports(), i -> i.getPackageName().startsWith("org.codehaus.jackson") ?
+                            SearchResult.found(i, leftOnJackson1) : i));
                 }
                 return super.visitCompilationUnit(cu, ctx);
             }
@@ -171,6 +202,20 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
                 return identifier;
             }
         });
+    }
+
+    /**
+     * Whether the source uses a type that a copy of Jackson 1's own source in the repository declares, which {@link
+     * OutsideJackson1Packages} keeps it from moving.
+     */
+    static boolean usesCopyOfJackson1(JavaSourceFile cu, Set<String> declared) {
+        for (JavaType type : cu.getTypesInUse().getTypesInUse()) {
+            JavaType.FullyQualified fq = TypeUtils.asFullyQualified(type);
+            if (fq != null && isJackson1(fq) && declared.contains(fq.getFullyQualifiedName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isJackson1(JavaType.FullyQualified type) {

@@ -17,41 +17,73 @@ package org.openrewrite.java.jackson.codehaus;
 
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
-import org.openrewrite.ExecutionContext;
-import org.openrewrite.Recipe;
-import org.openrewrite.SourceFile;
-import org.openrewrite.Tree;
-import org.openrewrite.TreeVisitor;
+import org.openrewrite.*;
+import org.openrewrite.java.JavaIsoVisitor;
+import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaSourceFile;
 import org.openrewrite.marker.SearchResult;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * A precondition that leaves out copies of Jackson 1's own source, in its {@code org.codehaus.jackson} packages, which
- * moved to Jackson 2's packages would shadow Jackson 2's own classes.
+ * moved to Jackson 2's packages would shadow Jackson 2's own classes, and the sources that use them, which compile
+ * against them rather than against Jackson 1.
  */
-class OutsideJackson1Packages extends Recipe {
+class OutsideJackson1Packages extends ScanningRecipe<Set<String>> {
 
     @Getter
     final String displayName = "Find sources outside Jackson Codehaus (legacy) packages";
 
     @Getter
-    final String description = "Finds the source files other than Java sources in an `org.codehaus.jackson` package.";
+    final String description = "Finds every source file except the Java sources in an `org.codehaus.jackson` package " +
+                               "and those that use a type such a source declares.";
+
+    /**
+     * Public, though the class is not, so that the YAML recipes that list it construct it as they do a public recipe.
+     */
+    public OutsideJackson1Packages() {
+    }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getVisitor() {
+    public Set<String> getInitialValue(ExecutionContext ctx) {
+        return new HashSet<>();
+    }
+
+    @Override
+    public TreeVisitor<?, ExecutionContext> getScanner(Set<String> copied) {
+        return new JavaIsoVisitor<ExecutionContext>() {
+            @Override
+            public J.ClassDeclaration visitClassDeclaration(J.ClassDeclaration classDecl, ExecutionContext ctx) {
+                JavaSourceFile cu = getCursor().firstEnclosing(JavaSourceFile.class);
+                if (cu != null && inJackson1Package(cu) && classDecl.getType() != null) {
+                    copied.add(classDecl.getType().getFullyQualifiedName());
+                }
+                return super.visitClassDeclaration(classDecl, ctx);
+            }
+        };
+    }
+
+    @Override
+    public TreeVisitor<?, ExecutionContext> getVisitor(Set<String> copied) {
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 if (!(tree instanceof SourceFile)) {
                     return tree;
                 }
-                JavaSourceFile cu = tree instanceof JavaSourceFile ? (JavaSourceFile) tree : null;
-                if (cu != null && cu.getPackageDeclaration() != null &&
-                    (cu.getPackageDeclaration().getPackageName() + ".").startsWith(CodehausDependencyToFasterXML.CODEHAUS + ".")) {
+                if (tree instanceof JavaSourceFile && (inJackson1Package((JavaSourceFile) tree) ||
+                    FindJackson1TypesWithoutJackson2Equivalent.usesCopyOfJackson1((JavaSourceFile) tree, copied))) {
                     return tree;
                 }
                 return SearchResult.found(tree);
             }
         };
+    }
+
+    private static boolean inJackson1Package(JavaSourceFile cu) {
+        return cu.getPackageDeclaration() != null &&
+               (cu.getPackageDeclaration().getPackageName() + ".").startsWith(CodehausDependencyToFasterXML.CODEHAUS + ".");
     }
 }

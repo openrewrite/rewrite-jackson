@@ -19,21 +19,25 @@ import lombok.EqualsAndHashCode;
 import lombok.Value;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.ExecutionContext;
-import org.openrewrite.Recipe;
+import org.openrewrite.ScanningRecipe;
+import org.openrewrite.Tree;
 import org.openrewrite.SourceFile;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
+import org.openrewrite.java.marker.JavaProject;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.marker.SearchResult;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 @Value
 @EqualsAndHashCode(callSuper = false)
-public class MigrateJackson1ClassNamesInStrings extends Recipe {
+public class MigrateJackson1ClassNamesInStrings extends ScanningRecipe<Set<JavaProject>> {
 
     /**
      * A Jackson 1 package or class name, with {@code $} or {@code .} before a nested class.
@@ -52,10 +56,28 @@ public class MigrateJackson1ClassNamesInStrings extends Recipe {
                          "code names a class the migration moves, or a class nested in one, names its Jackson 2 counterpart " +
                          "instead, since the code that names it is on Jackson 2 too once the migration has run. Marks the " +
                          "other strings that name a Jackson 1 class or package, but not Jackson 1's Maven groupId where " +
-                         "the code passes it as a Maven coordinate, and leaves build scripts alone.";
+                         "the code passes it as a Maven coordinate, and leaves build scripts alone. In a Maven module " +
+                         "that declares Jackson 1 `<optional>`, which the migration leaves on Jackson 1, marks each such " +
+                         "string and leaves it as it is.";
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getVisitor() {
+    public Set<JavaProject> getInitialValue(ExecutionContext ctx) {
+        return new HashSet<>();
+    }
+
+    @Override
+    public TreeVisitor<?, ExecutionContext> getScanner(Set<JavaProject> optionalJackson1) {
+        return new TreeVisitor<Tree, ExecutionContext>() {
+            @Override
+            public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
+                WithoutOptionalJackson1.scan(tree, optionalJackson1);
+                return tree;
+            }
+        };
+    }
+
+    @Override
+    public TreeVisitor<?, ExecutionContext> getVisitor(Set<JavaProject> optionalJackson1) {
         return new JavaIsoVisitor<ExecutionContext>() {
             @Override
             public boolean isAcceptable(SourceFile sourceFile, ExecutionContext ctx) {
@@ -73,6 +95,11 @@ public class MigrateJackson1ClassNamesInStrings extends Recipe {
                 String name = (String) literal.getValue();
                 if (JACKSON1_GROUP_ID.equals(name) && isMavenCoordinate(literal)) {
                     return literal;
+                }
+                if (WithoutOptionalJackson1.in(getCursor().firstEnclosingOrThrow(SourceFile.class), optionalJackson1)) {
+                    return SearchResult.found(literal, "Jackson 1 is optional here, most likely one of several JSON " +
+                                                       "libraries, so the migration leaves the Jackson 1 adapter this " +
+                                                       "loads in place: drop it, or keep it");
                 }
                 String jackson2 = counterpart(name);
                 if (jackson2 != null) {

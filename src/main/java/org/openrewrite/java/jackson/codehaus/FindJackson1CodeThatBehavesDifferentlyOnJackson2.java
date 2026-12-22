@@ -31,12 +31,14 @@ import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.maven.tree.ResolvedDependency;
 import org.openrewrite.text.PlainText;
 
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.*;
 
 /**
  * Code that compiles the same against Jackson 2 after the migration, but whose tests or behaviour change with it.
  */
-public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRecipe<Set<JavaProject>> {
+public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRecipe<FindJackson1CodeThatBehavesDifferentlyOnJackson2.Accumulator> {
 
     private static final List<String> FINAL_IN_JACKSON_2 = Arrays.asList(
             "org.codehaus.jackson.map.SerializationConfig",
@@ -71,31 +73,70 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
 
     /**
      * The projects that mock with Mockito's inline mock maker, which mocks final classes: Mockito 5 and later, where it
-     * is the default, {@code mockito-inline}, or a {@code mockito-extensions} file that selects it.
+     * is the default, or {@code mockito-inline}. And the build files and {@code mockito-extensions} files that select
+     * it, which real LSTs give no project, so that the module of each is found by its path.
      */
-    @Override
-    public Set<JavaProject> getInitialValue(ExecutionContext ctx) {
-        return new HashSet<>();
+    static class Accumulator {
+        final Set<JavaProject> inlineMockMaker = new HashSet<>();
+        final Set<Path> buildFiles = new HashSet<>();
+        final Set<Path> inlineMockMakerFiles = new HashSet<>();
+
+        boolean mocksFinalClasses(JavaSourceFile cu) {
+            if (cu.getMarkers().findFirst(JavaProject.class).filter(inlineMockMaker::contains).isPresent()) {
+                return true;
+            }
+            Path module = moduleOf(cu.getSourcePath());
+            for (Path file : inlineMockMakerFiles) {
+                if (Objects.equals(module, moduleOf(file))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private @Nullable Path moduleOf(Path sourcePath) {
+            Path module = null;
+            int depth = -1;
+            for (Path buildFile : buildFiles) {
+                Path dir = buildFile.getParent() == null ? Paths.get("") : buildFile.getParent();
+                int dirDepth = dir.toString().isEmpty() ? 0 : dir.getNameCount();
+                if ((dirDepth == 0 || sourcePath.startsWith(dir)) && dirDepth > depth) {
+                    module = dir;
+                    depth = dirDepth;
+                }
+            }
+            return module;
+        }
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getScanner(Set<JavaProject> inlineMockMaker) {
+    public Accumulator getInitialValue(ExecutionContext ctx) {
+        return new Accumulator();
+    }
+
+    @Override
+    public TreeVisitor<?, ExecutionContext> getScanner(Accumulator acc) {
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 if (!(tree instanceof SourceFile) || tree instanceof JavaSourceFile) {
                     return tree;
                 }
-                JavaProject project = tree.getMarkers().findFirst(JavaProject.class).orElse(null);
-                if (project == null || inlineMockMaker.contains(project)) {
-                    return tree;
+                Path sourcePath = ((SourceFile) tree).getSourcePath();
+                String fileName = sourcePath.getFileName() == null ? "" : sourcePath.getFileName().toString();
+                if ("pom.xml".equals(fileName) || "build.gradle".equals(fileName) || "build.gradle.kts".equals(fileName)) {
+                    acc.buildFiles.add(sourcePath);
                 }
-                if (((SourceFile) tree).getSourcePath().toString().replace('\\', '/').endsWith("mockito-extensions/org.mockito.plugins.MockMaker")) {
+                if (sourcePath.toString().replace('\\', '/').endsWith("mockito-extensions/org.mockito.plugins.MockMaker")) {
                     // A file with no extension can arrive unparsed, as a Quark, and then most likely selects the
                     // inline mock maker, as Mockito's own docs suggest
                     if (!(tree instanceof PlainText) || ((PlainText) tree).getText().toLowerCase().contains("inline")) {
-                        inlineMockMaker.add(project);
+                        acc.inlineMockMakerFiles.add(sourcePath);
                     }
+                    return tree;
+                }
+                JavaProject project = tree.getMarkers().findFirst(JavaProject.class).orElse(null);
+                if (project == null || acc.inlineMockMaker.contains(project)) {
                     return tree;
                 }
                 List<ResolvedDependency> dependencies = new ArrayList<>();
@@ -123,7 +164,7 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
                     if ("org.mockito".equals(dependency.getGroupId()) &&
                         ("mockito-inline".equals(dependency.getArtifactId()) ||
                          "mockito-core".equals(dependency.getArtifactId()) && majorAtLeast(dependency.getVersion(), 5))) {
-                        inlineMockMaker.add(project);
+                        acc.inlineMockMaker.add(project);
                         break;
                     }
                 }
@@ -141,7 +182,7 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getVisitor(Set<JavaProject> inlineMockMaker) {
+    public TreeVisitor<?, ExecutionContext> getVisitor(Accumulator acc) {
         return Preconditions.check(new UsesType<>("org.codehaus.jackson..*", false), new JavaIsoVisitor<ExecutionContext>() {
             boolean mockitoMocksFinalClasses;
 
@@ -154,8 +195,7 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
                         (cu.getPackageDeclaration().getPackageName() + ".").startsWith(CODEHAUS_PACKAGE + ".")) {
                         return cu;
                     }
-                    mockitoMocksFinalClasses = cu.getMarkers().findFirst(JavaProject.class)
-                            .filter(inlineMockMaker::contains).isPresent();
+                    mockitoMocksFinalClasses = acc.mocksFinalClasses(cu);
                 }
                 return super.visit(tree, ctx);
             }

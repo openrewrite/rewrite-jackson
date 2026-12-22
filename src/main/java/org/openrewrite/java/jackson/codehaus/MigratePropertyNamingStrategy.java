@@ -54,6 +54,12 @@ class MigratePropertyNamingStrategy extends ScanningRecipe<MigratePropertyNaming
                                "module gets Jackson 2.12 or newer, and to `PropertyNamingStrategy.SNAKE_CASE` and " +
                                "`SnakeCaseStrategy` where it gets 2.7 to 2.11. Below 2.7 they keep their names.";
 
+    /**
+     * Public, though the class is not, so that the YAML recipe that lists it constructs it as it does a public recipe.
+     */
+    public MigratePropertyNamingStrategy() {
+    }
+
     static class Accumulator {
         final Set<Path> jackson1Strategies = new HashSet<>();
         final MigratedJackson2Versions jackson2 = new MigratedJackson2Versions();

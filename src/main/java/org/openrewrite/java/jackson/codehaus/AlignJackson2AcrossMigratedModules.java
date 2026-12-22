@@ -23,6 +23,7 @@ import org.openrewrite.SourceFile;
 import org.openrewrite.Tree;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.tree.JavaSourceFile;
+import org.openrewrite.marker.Markup;
 import org.openrewrite.maven.AddManagedDependencyVisitor;
 import org.openrewrite.maven.MavenIsoVisitor;
 import org.openrewrite.maven.UpgradeDependencyVersion;
@@ -75,6 +76,7 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
 
     public static class Accumulator {
         final Set<Path> swapped = new HashSet<>();
+        final Set<Path> declaredJackson1 = new HashSet<>();
         final MigratedJackson2Versions jackson2 = new MigratedJackson2Versions();
         final UpgradeDependencyVersion upgrade;
         final UpgradeTransitiveDependencyVersion upgradeTransitive;
@@ -112,8 +114,11 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
                         }
                     }
                 }
-                if (declaresJackson1 && !declaresJackson2) {
-                    acc.swapped.add(document.getSourcePath());
+                if (declaresJackson1) {
+                    acc.declaredJackson1.add(document.getSourcePath());
+                    if (!declaresJackson2) {
+                        acc.swapped.add(document.getSourcePath());
+                    }
                 }
                 return document;
             }
@@ -140,6 +145,9 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
             @Override
             public Xml.Document visitDocument(Xml.Document document, ExecutionContext ctx) {
                 Xml.Document completed = (Xml.Document) new CompleteTwoPartVersions().visitNonNull(document, ctx);
+                if (acc.declaredJackson1.contains(document.getSourcePath())) {
+                    completed = (Xml.Document) new ReuseJackson2VersionProperty().visitNonNull(completed, ctx);
+                }
                 if (completed != document) {
                     maybeUpdateModel();
                     document = completed;
@@ -192,8 +200,9 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
                 String declared = t.getChildValue("version").orElse("");
                 String value = getResolutionResult().getPom().getValue(declared);
                 Matcher resolved = THREE_PART.matcher(value == null ? "" : value);
+                // The raised property left a warning that jackson-annotations 2.N.P can't be downloaded
                 return declared.contains("${") && resolved.matches() && Integer.parseInt(resolved.group(2)) >= 20 ?
-                        t.withChildValue("version", resolved.group(1)) : t;
+                        t.withChildValue("version", resolved.group(1)).withMarkers(t.getMarkers().removeByType(Markup.Warn.class)) : t;
             }
             Matcher version = TWO_PART.matcher(t.getChildValue("version").orElse(""));
             if (!groupId.startsWith("com.fasterxml.jackson") || "jackson-annotations".equals(artifactId) ||
@@ -208,6 +217,49 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
                 }
             }
             return t.withChildValue("version", complete);
+        }
+    }
+
+    /**
+     * Swapping a Jackson 1 artifact into a Jackson 2 one the module already declares on a version property, such as
+     * {@code ${jackson.version}}, leaves the Jackson 2 one at the property's raised value as a literal, so it is given
+     * the property back.
+     */
+    private static class ReuseJackson2VersionProperty extends MavenIsoVisitor<ExecutionContext> {
+        private final Map<String, String> propertyOfValue = new HashMap<>();
+
+        @Override
+        public Xml.Document visitDocument(Xml.Document document, ExecutionContext ctx) {
+            new MavenIsoVisitor<ExecutionContext>() {
+                @Override
+                public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext ctx) {
+                    if ((isDependencyTag() || isManagedDependencyTag()) && isJackson2(tag)) {
+                        String version = tag.getChildValue("version").orElse("");
+                        String value = getResolutionResult().getPom().getValue(version);
+                        if (version.matches("\\$\\{[^}]+}") && value != null) {
+                            propertyOfValue.putIfAbsent(value, version);
+                        }
+                    }
+                    return super.visitTag(tag, ctx);
+                }
+            }.visitNonNull(document, ctx, getCursor().getParentOrThrow());
+            return super.visitDocument(document, ctx);
+        }
+
+        @Override
+        public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext ctx) {
+            Xml.Tag t = super.visitTag(tag, ctx);
+            if ((isDependencyTag() || isManagedDependencyTag()) && isJackson2(t)) {
+                String property = propertyOfValue.get(t.getChildValue("version").orElse(""));
+                if (property != null) {
+                    return t.withChildValue("version", property);
+                }
+            }
+            return t;
+        }
+
+        private static boolean isJackson2(Xml.Tag tag) {
+            return tag.getChildValue("groupId").orElse("").startsWith("com.fasterxml.jackson");
         }
     }
 

@@ -30,16 +30,9 @@ import org.openrewrite.java.tree.TypeUtils;
 import org.openrewrite.marker.SearchResult;
 
 /**
- * Jackson 1 serialized and deserialized Joda types by itself, wherever Joda was on the classpath. Jackson 2 needs
- * {@code JodaModule} of {@code jackson-datatype-joda} registered on the mapper, and without it writes a Joda
- * {@code DateTime} as a bean and fails to read one. Registering it on a mapper that never meets a Joda type changes
- * nothing, so this registers it on each Jackson 1 {@code ObjectMapper} created in a file that neither registers
- * {@code JodaModule} nor uses the Jackson 1 Joda serializers, which {@link MigrateJodaModuleRegistration} handles:
- * {@code new ObjectMapper()} becomes {@code new ObjectMapper().registerModule(new JodaModule())}, which returns the
- * mapper in Jackson 2. A subclass of {@code ObjectMapper}, which that call would turn into an {@code ObjectMapper}, is
- * marked instead. Meant to run in the modules that depend on Joda, as {@code MigrateJackson1MappersOfJodaModules} does,
- * before the types move to Jackson 2, with {@code CodehausDependencyToFasterXML} adding
- * {@code jackson-datatype-joda}.
+ * Jackson 2 handles Joda types only with {@code JodaModule} registered, which Jackson 1 did without, so this registers
+ * it on each Jackson 1 {@code ObjectMapper} created in a file that doesn't already handle Joda. A subclass of
+ * {@code ObjectMapper}, which {@code registerModule} would turn into an {@code ObjectMapper}, is marked instead.
  */
 @Value
 @EqualsAndHashCode(callSuper = false)

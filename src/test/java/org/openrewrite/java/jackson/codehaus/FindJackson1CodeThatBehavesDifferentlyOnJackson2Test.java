@@ -329,4 +329,46 @@ class FindJackson1CodeThatBehavesDifferentlyOnJackson2Test implements RewriteTes
           )
         );
     }
+
+    @Test
+    void mocksOfFinalConfigsWhereAMockitoExtensionsFileOutsideAnyProjectSelectsTheInlineMockMaker() {
+        rewriteRun(
+          // Real LSTs give a resource file like this one no JavaProject
+          text("mock-maker-inline", spec -> spec.path("my-app/src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker")),
+          mavenProject("my-app",
+            //language=java
+            srcTestJava(java(
+              """
+                import org.codehaus.jackson.map.SerializationConfig;
+                import org.mockito.Mockito;
+
+                class ConfigTest {
+                    SerializationConfig serializationConfig = Mockito.mock(SerializationConfig.class);
+                }
+                """,
+              spec -> spec.path("my-app/src/test/java/ConfigTest.java")
+            )),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.mockito</groupId>
+                            <artifactId>mockito-core</artifactId>
+                            <version>4.11.0</version>
+                            <scope>test</scope>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.path("my-app/pom.xml")
+            )
+          )
+        );
+    }
 }

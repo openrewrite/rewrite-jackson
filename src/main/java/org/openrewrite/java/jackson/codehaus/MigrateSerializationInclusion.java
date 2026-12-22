@@ -32,13 +32,10 @@ import org.openrewrite.java.tree.J;
 import org.openrewrite.marker.SearchResult;
 
 /**
- * Jackson 2's {@code SerializationConfig} has neither {@code withSerializationInclusion(Inclusion)} nor
- * {@code setSerializationInclusion(Inclusion)}, so once the types move, a Jackson 1 call to either no longer compiles.
- * Where the call configures a mapper's own serialization config, it becomes
- * {@code mapper.setSerializationInclusion(inclusion)}, which Jackson 1 and Jackson 2 both have. A
- * {@code withSerializationInclusion} statement whose result is discarded did nothing in Jackson 1, since it returns a
- * new config, so it is removed rather than turned into a setting that would change what the mapper writes. Runs before
- * the types move to Jackson 2, while the calls still resolve to the Jackson 1 types.
+ * Jackson 2's {@code SerializationConfig} has no serialization inclusion setters, so a Jackson 1 call to one on a
+ * mapper's own config becomes {@code mapper.setSerializationInclusion(inclusion)}, and a discarded
+ * {@code withSerializationInclusion}, which did nothing, is removed. Runs while the calls still resolve to the Jackson 1
+ * types.
  */
 public class MigrateSerializationInclusion extends Recipe {
 

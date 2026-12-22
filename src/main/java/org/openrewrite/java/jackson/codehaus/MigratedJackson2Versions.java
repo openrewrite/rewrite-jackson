@@ -18,7 +18,6 @@ package org.openrewrite.java.jackson.codehaus;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.SourceFile;
 import org.openrewrite.gradle.marker.GradleDependencyConfiguration;
-import org.openrewrite.gradle.marker.GradlePluginDescriptor;
 import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.java.tree.JavaSourceFile;
 import org.openrewrite.java.tree.JavaType;
@@ -58,6 +57,7 @@ class MigratedJackson2Versions {
         @Nullable String managedDatabind;
         boolean springManaged;
         boolean declaresJackson1;
+        boolean declaresOptionalJackson1;
         boolean declaresMapper;
         boolean reachesJackson1;
         @Nullable String declaredDatabind;
@@ -81,7 +81,7 @@ class MigratedJackson2Versions {
             return;
         }
         Path dir = source.getSourcePath().getParent() == null ? Paths.get("") : source.getSourcePath().getParent();
-        // Later cycles see the build as the migration left it, so only the first scan of a module counts
+        // A directory with two build files, such as a pom.xml beside a build.gradle, counts the first one scanned
         if (modules.containsKey(dir)) {
             return;
         }
@@ -106,6 +106,7 @@ class MigratedJackson2Versions {
                 }
                 if (dependency.isDirect()) {
                     m.declaresJackson1 |= jackson1;
+                    m.declaresOptionalJackson1 |= jackson1 && "true".equals(dependency.getRequested().getOptional());
                     m.declaresMapper |= jackson1 && dependency.getArtifactId().startsWith("jackson-mapper-");
                     if (databind) {
                         m.declaredDatabind = dependency.getVersion();
@@ -124,9 +125,7 @@ class MigratedJackson2Versions {
         Module m = new Module();
         m.gradle = true;
         m.id = new GroupArtifact(gradle.getGroup(), gradle.getName());
-        for (GradlePluginDescriptor plugin : gradle.getPlugins()) {
-            m.springManaged |= "io.spring.dependency-management".equals(plugin.getId());
-        }
+        m.springManaged = LeaveJackson2VersionsToSpringDependencyManagement.appliesSpringDependencyManagement(gradle);
         for (GradleDependencyConfiguration configuration : gradle.getConfigurations()) {
             for (Dependency requested : configuration.getRequested()) {
                 if (CODEHAUS.equals(requested.getGroupId())) {
@@ -193,12 +192,17 @@ class MigratedJackson2Versions {
      * that depend on it, leaving out what it gets from other modules of the build in turn.
      */
     private @Nullable String decide(Path dir, Module m, boolean itself) {
+        // WithoutOptionalJackson1 leaves such a module as it is
+        if (m.declaresOptionalJackson1) {
+            return m.declaredDatabind != null ? m.declaredDatabind : m.reachedDatabind;
+        }
         if (m.gradle ? m.springManaged && m.reachedDatabind != null : m.managedDatabind != null) {
             return m.gradle ? m.reachedDatabind : m.declaredDatabind != null ? m.declaredDatabind : m.managedDatabind;
         }
-        // A swapped artifact other than jackson-databind leaves the jackson-databind declared beside it, though the
-        // modules that depend on this one still get the newest Jackson 2 the swapped artifact brings
-        if (m.declaresJackson1 && (m.gradle || m.declaresMapper || m.declaredDatabind == null || !itself)) {
+        // A swapped artifact other than jackson-databind leaves the jackson-databind declared beside it, or one that
+        // reaches the module some other way, though the modules that depend on this one still get the newest Jackson 2
+        // the swapped artifact brings
+        if (m.declaresJackson1 && (m.gradle || m.declaresMapper || m.declaredDatabind == null && m.reachedDatabind == null || !itself)) {
             return NEWEST;
         }
         if (itself && dependsOnModuleMovingToNewest(m)) {

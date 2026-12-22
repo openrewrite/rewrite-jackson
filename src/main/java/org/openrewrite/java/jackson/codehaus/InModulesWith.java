@@ -19,7 +19,6 @@ import lombok.EqualsAndHashCode;
 import lombok.Value;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
-import org.openrewrite.java.dependencies.search.ModuleHasDependency;
 import org.openrewrite.java.marker.JavaProject;
 
 import java.util.ArrayList;
@@ -29,8 +28,9 @@ import java.util.Set;
 import static java.util.Arrays.asList;
 
 /**
- * Runs a dependency recipe only in the modules that match every condition, as a declarative recipe's preconditions
- * would, so that {@link CodehausDependencyToFasterXML} can hold each step of the dependency migration in order.
+ * Runs a dependency recipe only in the modules that match every condition, such as a {@code ModuleHasDependency}, as a
+ * declarative recipe's preconditions would, so that {@link CodehausDependencyToFasterXML} can hold each step of the
+ * dependency migration in order.
  */
 @Value
 @EqualsAndHashCode(callSuper = false)
@@ -39,11 +39,22 @@ class InModulesWith extends ScanningRecipe<InModulesWith.Accumulator> {
     @SuppressWarnings("rawtypes")
     ScanningRecipe delegate;
 
-    List<ModuleHasDependency> conditions;
+    List<ScanningRecipe<Set<JavaProject>>> conditions;
 
-    InModulesWith(ScanningRecipe<?> delegate, ModuleHasDependency... conditions) {
+    @SafeVarargs
+    InModulesWith(ScanningRecipe<?> delegate, ScanningRecipe<Set<JavaProject>>... conditions) {
         this.delegate = delegate;
         this.conditions = asList(conditions);
+    }
+
+    /**
+     * The same recipe, also kept out of the modules that declare Jackson 1 optional.
+     */
+    @SuppressWarnings("unchecked")
+    InModulesWith withoutOptionalJackson1() {
+        List<ScanningRecipe<Set<JavaProject>>> all = new ArrayList<>(conditions);
+        all.add(new WithoutOptionalJackson1());
+        return new InModulesWith(delegate, all.toArray(new ScanningRecipe[0]));
     }
 
     @Override
@@ -70,7 +81,7 @@ class InModulesWith extends ScanningRecipe<InModulesWith.Accumulator> {
     public Accumulator getInitialValue(ExecutionContext ctx) {
         Accumulator acc = new Accumulator();
         acc.delegate = delegate.getInitialValue(ctx);
-        for (ModuleHasDependency condition : conditions) {
+        for (ScanningRecipe<Set<JavaProject>> condition : conditions) {
             acc.conditions.add(condition.getInitialValue(ctx));
         }
         return acc;

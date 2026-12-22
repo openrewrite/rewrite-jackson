@@ -21,7 +21,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.Recipe;
+import org.openrewrite.SourceFile;
 import org.openrewrite.config.Environment;
+import org.openrewrite.gradle.marker.GradlePluginDescriptor;
+import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.maven.tree.Scope;
@@ -1442,6 +1445,75 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void swappedDatabindLeavesVersionToSpringBootThatOlderGradleRecordsByPluginClass() {
+        rewriteRun(
+          spec -> spec.recipe(CODEHAUS_TO_FASTERXML).beforeRecipe(sources -> {
+              withToolingApi().accept(sources);
+              // Gradle 5.6, which Spring Boot 2.1 builds use, records buildscript plugins with no id
+              sources.replaceAll(source -> source.getMarkers().findFirst(GradleProject.class)
+                .<SourceFile>map(gradle -> source.withMarkers(source.getMarkers().setByType(gradle.withPlugins(
+                  gradle.getPlugins().stream()
+                    .map(plugin -> new GradlePluginDescriptor(plugin.getFullyQualifiedClassName(), null))
+                    .toList()))))
+                .orElse(source));
+          }),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER,
+              """
+                import com.fasterxml.jackson.databind.ObjectMapper;
+
+                class Mapper {
+                    ObjectMapper mapper = new ObjectMapper();
+                }
+                """)),
+            //language=groovy
+            buildGradle(
+              """
+                buildscript {
+                    repositories {
+                        mavenCentral()
+                    }
+                    dependencies {
+                        classpath 'org.springframework.boot:spring-boot-gradle-plugin:2.7.18'
+                    }
+                }
+                apply plugin: 'java'
+                apply plugin: 'org.springframework.boot'
+                apply plugin: 'io.spring.dependency-management'
+                repositories {
+                    mavenCentral()
+                }
+                dependencies {
+                    implementation 'org.codehaus.jackson:jackson-mapper-asl:1.9.13'
+                }
+                """,
+              """
+                buildscript {
+                    repositories {
+                        mavenCentral()
+                    }
+                    dependencies {
+                        classpath 'org.springframework.boot:spring-boot-gradle-plugin:2.7.18'
+                    }
+                }
+                apply plugin: 'java'
+                apply plugin: 'org.springframework.boot'
+                apply plugin: 'io.spring.dependency-management'
+                repositories {
+                    mavenCentral()
+                }
+                dependencies {
+                    implementation "com.fasterxml.jackson.core:jackson-core"
+                    implementation 'com.fasterxml.jackson.core:jackson-databind'
+                }
+                """
+            )
+          )
+        );
+    }
+
+    @Test
     void jackson2DeclaredBesideJackson1KeepsItsVersionUnderSpringDependencyManagement() {
         rewriteRun(
           spec -> spec.recipe(Environment.builder()
@@ -1618,7 +1690,6 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                         <dependency>
                             <groupId>org.codehaus.jackson</groupId>
                             <artifactId>jackson-mapper-asl</artifactId>
-                            <optional>true</optional>
                         </dependency>
                     </dependencies>
                 </project>
@@ -1626,7 +1697,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
               spec -> spec.after(pom -> {
                   assertThat(pom)
                     .doesNotContain("org.codehaus.jackson")
-                    .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<optional>true</optional>")
+                    .containsPattern("<artifactId>jackson-databind</artifactId>\\s*</dependency>")
                     .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>\\s*</dependency>");
                   return pom;
               })
@@ -2967,6 +3038,77 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void pluginToolsTooOldToReadTheNewestJackson2AreMarkedAtTheVersionTheParentManages() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>parent</artifactId>
+                  <version>1</version>
+                  <packaging>pom</packaging>
+                  <modules>
+                      <module>my-plugin</module>
+                  </modules>
+                  <build>
+                      <pluginManagement>
+                          <plugins>
+                              <plugin>
+                                  <groupId>org.apache.maven.plugins</groupId>
+                                  <artifactId>maven-plugin-plugin</artifactId>
+                                  <version>3.4</version>
+                              </plugin>
+                          </plugins>
+                      </pluginManagement>
+                  </build>
+              </project>
+              """
+          ),
+          mavenProject("my-plugin",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <artifactId>my-plugin</artifactId>
+                    <packaging>maven-plugin</packaging>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                    <build>
+                        <plugins>
+                            <plugin>
+                                <groupId>org.apache.maven.plugins</groupId>
+                                <artifactId>maven-plugin-plugin</artifactId>
+                            </plugin>
+                        </plugins>
+                    </build>
+                </project>
+                """,
+              spec -> spec.after(actual -> {
+                  assertThat(actual)
+                    .contains("<artifactId>jackson-databind</artifactId>")
+                    .contains("<!--~~(maven-plugin-plugin 3.4 can't read the Java 21 classes of the newest Jackson 2");
+                  return actual;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
     void jacksonAnnotationsSharingARaisedVersionPropertyGetsAVersionItHas() {
         rewriteRun(
           spec -> spec.recipe(CODEHAUS_TO_FASTERXML),
@@ -3024,7 +3166,9 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                 Matcher property = Pattern.compile("<jackson.version>2\\.(\\d+)\\.\\d+</jackson.version>").matcher(actual);
                 assertThat(property.find()).as(actual).isTrue();
                 assertThat(actual).containsPattern("<artifactId>jackson-annotations</artifactId>\\s*<version>2\\." +
-                                                   property.group(1) + "</version>");
+                                                   property.group(1) + "</version>")
+                  .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>\\$\\{jackson.version}</version>")
+                  .doesNotContain("Unable to download");
                 return actual;
             })
           ))

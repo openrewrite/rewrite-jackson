@@ -40,14 +40,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Jackson 2 moved some of the features of Jackson 1's {@code SerializationConfig.Feature} and
- * {@code DeserializationConfig.Feature}, such as {@code AUTO_DETECT_FIELDS}, to {@code MapperFeature}, where
- * {@code ObjectMapper.configure}, {@code enable} and {@code disable} apply them to serialization and deserialization
- * alike, and are deprecated. Where Jackson 1 set such a feature on the mapper for one direction, this sets it on that
- * direction's config alone, with {@code mapper.setSerializationConfig(mapper.getSerializationConfig().with(feature))},
- * which Jackson 2's {@code setConfig} and {@code with(MapperFeature...)} carry on. Jackson 2 has no
- * {@code WRITE_NULL_PROPERTIES}, so setting it becomes the serialization inclusion that has the same effect. Runs
- * before the types move to Jackson 2, while the calls still resolve to the Jackson 1 types.
+ * Jackson 2 moved some per-direction features, such as {@code AUTO_DETECT_FIELDS}, to {@code MapperFeature}, so a
+ * feature Jackson 1 set on the mapper for one direction is set on that direction's config alone. Runs while the calls
+ * still resolve to the Jackson 1 types.
  */
 public class MigrateMapperFeatureSettings extends Recipe {
 

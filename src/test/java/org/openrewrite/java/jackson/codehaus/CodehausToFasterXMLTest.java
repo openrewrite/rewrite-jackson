@@ -23,6 +23,7 @@ import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.Issue;
 import org.openrewrite.Recipe;
+import org.openrewrite.internal.RecipeIntrospectionUtils;
 import org.openrewrite.java.ChangeType;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
@@ -345,6 +346,220 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void propertyNamingStrategyTakesTheNamesOfTheJackson2ThatReachesAModuleSwappingOnlyJacksonCore() {
+        rewriteRun(
+          spec -> spec.typeValidationOptions(TypeValidation.none())
+            .recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(NAMING_STRATEGIES_OF_JACKSON_1,
+              """
+                import com.fasterxml.jackson.databind.ObjectMapper;
+                import com.fasterxml.jackson.databind.PropertyNamingStrategy;
+
+                class Test {
+                    ObjectMapper snake() {
+                        return new ObjectMapper().setPropertyNamingStrategy(PropertyNamingStrategy.SNAKE_CASE);
+                    }
+                    ObjectMapper lower() {
+                        return new ObjectMapper().setPropertyNamingStrategy(new PropertyNamingStrategy.SnakeCaseStrategy());
+                    }
+                    static class Upper extends PropertyNamingStrategy.PropertyNamingStrategyBase {
+                        @Override
+                        public String translate(String name) {
+                            return name.toUpperCase();
+                        }
+                    }
+                }
+                """
+            )),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-core-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                        <!-- Brings jackson-mapper-asl -->
+                        <dependency>
+                            <groupId>com.sun.jersey</groupId>
+                            <artifactId>jersey-json</artifactId>
+                            <version>1.19</version>
+                        </dependency>
+                        <!-- Brings jackson-databind 2.9.5, which stays -->
+                        <dependency>
+                            <groupId>io.swagger</groupId>
+                            <artifactId>swagger-core</artifactId>
+                            <version>1.5.20</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> {
+                  assertThat(actual).doesNotContain("<artifactId>jackson-databind</artifactId>");
+                  return actual;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
+    void classMigrationOnItsOwnGivesNamingStrategiesNamesTheNewestJackson2Has() {
+        rewriteRun(
+          spec -> spec.recipeFromResources("org.openrewrite.java.jackson.CodehausClassesToFasterXML"),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(NAMING_STRATEGIES_OF_JACKSON_1, spec -> spec.after(actual -> {
+                assertThat(actual)
+                  .contains("PropertyNamingStrategies.SNAKE_CASE", "PropertyNamingStrategies.SnakeCaseStrategy",
+                    "PropertyNamingStrategies.NamingBase")
+                  .doesNotContain("CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES");
+                return actual;
+            }))),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
+
+    @Test
+    void recipesTheYamlListsConstructWithoutFallingBackToJackson() {
+        for (Class<?> recipe : List.of(OutsideJackson1Packages.class, WithoutOptionalJackson1.class,
+          MigratePropertyNamingStrategy.class)) {
+            assertThat(RecipeIntrospectionUtils.constructRecipe(recipe)).isInstanceOf(recipe);
+        }
+    }
+
+    @Test
+    void optionalJackson1AdapterOfALibraryOfSeveralJsonLibrariesStaysOnJackson1AndIsMarked() {
+        rewriteRun(
+          // As in dbunit-plus, rest-assert and jsonpath-debs
+          mavenProject("my-lib",
+            //language=java
+            srcMainJava(
+              java(
+                """
+                  import org.codehaus.jackson.map.ObjectMapper;
+
+                  class Jackson1Parser {
+                      Object parse(String json) throws Exception {
+                          return new ObjectMapper().readValue(json, Object.class);
+                      }
+                  }
+                  """,
+                """
+                  /*~~(Jackson 1 is optional in this module, most likely one of several JSON libraries, so the migration leaves this adapter on Jackson 1: drop it, or keep it)~~>*/import org.codehaus.jackson.map.ObjectMapper;
+
+                  class Jackson1Parser {
+                      Object parse(String json) throws Exception {
+                          return new ObjectMapper().readValue(json, Object.class);
+                      }
+                  }
+                  """
+              ),
+              java(
+                """
+                  class Parsers {
+                      static boolean jackson1() {
+                          try {
+                              Class.forName("org.codehaus.jackson.map.ObjectMapper");
+                              return true;
+                          } catch (ClassNotFoundException e) {
+                              return false;
+                          }
+                      }
+                  }
+                  """,
+                """
+                  class Parsers {
+                      static boolean jackson1() {
+                          try {
+                              Class.forName(/*~~(Jackson 1 is optional here, most likely one of several JSON libraries, so the migration leaves the Jackson 1 adapter this loads in place: drop it, or keep it)~~>*/"org.codehaus.jackson.map.ObjectMapper");
+                              return true;
+                          } catch (ClassNotFoundException e) {
+                              return false;
+                          }
+                      }
+                  }
+                  """
+              )
+            ),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-lib</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.google.code.gson</groupId>
+                            <artifactId>gson</artifactId>
+                            <version>2.10.1</version>
+                            <optional>true</optional>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                            <optional>true</optional>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-lib</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.google.code.gson</groupId>
+                            <artifactId>gson</artifactId>
+                            <version>2.10.1</version>
+                            <optional>true</optional>
+                        </dependency>
+                        <!--~~(This library offers Jackson 1 as an optional choice, most likely beside other JSON libraries, so the migration leaves this module and its Jackson 1 adapter on Jackson 1: drop Jackson 1 support, or keep it)~~>--><dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                            <optional>true</optional>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
+
+    @Test
     void propertyNamingStrategyKeepsItsNamesBelowJackson27() {
         rewriteRun(
           spec -> spec.typeValidationOptions(TypeValidation.none())
@@ -560,8 +775,9 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
-    void copyOfJackson1SourceStaysOnJackson1AndIsMarked() {
+    void copyOfJackson1SourceAndTheCodeThatUsesItStayOnJackson1AndAreMarked() {
         rewriteRun(
+          // As in WorldWindJava, an Ant build with Jackson 1's source copied in and no Jackson 1 artifact
           //language=java
           java(
             """
@@ -578,7 +794,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
               }
               """,
             """
-              /*~~(This is a copy of Jackson 1's own source, which the migration leaves on Jackson 1: remove it, or port what it changes to Jackson 2 by hand)~~>*/package org.codehaus.jackson.util;
+              /*~~(This is a copy of Jackson 1's own source, which the migration leaves in place, though it no longer compiles where it needs the Jackson 1 artifacts the migration removes: remove it, or port what it changes to Jackson 2 by hand)~~>*/package org.codehaus.jackson.util;
 
               import org.codehaus.jackson.JsonParser;
 
@@ -590,11 +806,13 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   }
               }
               """,
-            spec -> spec.path("src/main/java/org/codehaus/jackson/util/JsonParserDelegate.java")
+            spec -> spec.path("src/org/codehaus/jackson/util/JsonParserDelegate.java")
           ),
           //language=java
           java(
             """
+              package gov.nasa.json;
+
               import org.codehaus.jackson.JsonParser;
               import org.codehaus.jackson.util.JsonParserDelegate;
 
@@ -605,15 +823,18 @@ class CodehausToFasterXMLTest implements RewriteTest {
               }
               """,
             """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.core.util.JsonParserDelegate;
+              package gov.nasa.json;
+
+              /*~~(This file uses a copy of Jackson 1's own source, which the migration leaves in place, so it leaves this file on Jackson 1 too)~~>*/import org.codehaus.jackson.JsonParser;
+              /*~~(This file uses a copy of Jackson 1's own source, which the migration leaves in place, so it leaves this file on Jackson 1 too)~~>*/import org.codehaus.jackson.util.JsonParserDelegate;
 
               class Lenient extends JsonParserDelegate {
                   Lenient(JsonParser d) {
                       super(d);
                   }
               }
-              """
+              """,
+            spec -> spec.path("src/gov/nasa/json/Lenient.java")
           )
         );
     }
