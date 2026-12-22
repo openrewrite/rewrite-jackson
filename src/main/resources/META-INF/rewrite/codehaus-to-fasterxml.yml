@@ -34,7 +34,9 @@ description: >-
   Migrates the code and the builds of every Maven module but those that declare Jackson 1 `<optional>`, the parents
   that manage its version for them and the modules that declare Jackson 1 and depend on them. A library that declares
   Jackson 1 optional offers it beside other JSON libraries, behind an adapter it loads only where Jackson 1 is on the
-  classpath. Moved, that adapter would duplicate the Jackson 2 one and drop Jackson 1 for the library's users.
+  classpath. Moved, that adapter would duplicate the Jackson 2 one and drop Jackson 1 for the library's users. It
+  skips those modules without saying so: run `org.openrewrite.java.jackson.CodehausToFasterXML` instead to also mark
+  what stays on Jackson 1.
 tags:
   - jackson-2
 preconditions:
