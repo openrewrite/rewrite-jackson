@@ -687,6 +687,70 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void customSerializerFactoryOfAnOptionalJackson1AdapterStaysOnJackson1() {
+        rewriteRun(
+          // Every recipe of the migration leaves such a module alone, those that move Jackson 1 code of their own too
+          mavenProject("my-lib",
+            //language=java
+            srcMainJava(
+              java(
+                """
+                  import org.codehaus.jackson.map.ObjectMapper;
+                  import org.codehaus.jackson.map.ser.CustomSerializerFactory;
+                  import org.codehaus.jackson.map.ser.ToStringSerializer;
+
+                  class Jackson1Mapper {
+                      static ObjectMapper mapper() {
+                          ObjectMapper objectMapper = new ObjectMapper();
+                          CustomSerializerFactory serializerFactory = new CustomSerializerFactory();
+                          serializerFactory.addSpecificMapping(Long.class, ToStringSerializer.instance);
+                          objectMapper.setSerializerFactory(serializerFactory);
+                          return objectMapper;
+                      }
+                  }
+                  """,
+                """
+                  %1$simport org.codehaus.jackson.map.ObjectMapper;
+                  %1$simport org.codehaus.jackson.map.ser.CustomSerializerFactory;
+                  %1$simport org.codehaus.jackson.map.ser.ToStringSerializer;
+
+                  class Jackson1Mapper {
+                      static ObjectMapper mapper() {
+                          ObjectMapper objectMapper = new ObjectMapper();
+                          CustomSerializerFactory serializerFactory = new CustomSerializerFactory();
+                          serializerFactory.addSpecificMapping(Long.class, ToStringSerializer.instance);
+                          objectMapper.setSerializerFactory(serializerFactory);
+                          return objectMapper;
+                      }
+                  }
+                  """.formatted("/*~~(Jackson 1 is optional in this module or one it depends on, most likely one of several JSON libraries, so the migration leaves this file on Jackson 1: drop it, or keep it)~~>*/")
+              )
+            ),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-lib</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                            <optional>true</optional>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> actual)
+            )
+          )
+        );
+    }
+
+    @Test
     void propertyNamingStrategyKeepsItsNamesBelowJackson27() {
         rewriteRun(
           spec -> spec.typeValidationOptions(TypeValidation.none())

@@ -20,7 +20,6 @@ import lombok.Value;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.Option;
 import org.openrewrite.Recipe;
-import org.openrewrite.ScanningRecipe;
 import org.openrewrite.java.dependencies.AddDependency;
 import org.openrewrite.java.dependencies.ChangeDependency;
 import org.openrewrite.java.dependencies.UpgradeDependencyVersion;
@@ -56,10 +55,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
                          "Gradle would resolve them. Leaves the version of what a Spring dependency management plugin " +
                          "or a parent manages to it. Carries the swap into the `maven-shade-plugin` and " +
                          "`maven-assembly-plugin` configuration of the modules it changes, and marks a " +
-                         "`maven-plugin-plugin` too old to read the Jackson 2 it brings. Leaves on Jackson 1, and " +
-                         "marks, the Maven modules that declare Jackson 1 `<optional>`, as libraries that offer it " +
-                         "beside other JSON libraries do, with the parents that manage its version and the modules " +
-                         "that bring it to them.";
+                         "`maven-plugin-plugin` too old to read the Jackson 2 it brings.";
 
     static final String CODEHAUS = "org.codehaus.jackson";
 
@@ -158,14 +154,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
         recipes.add(new LeaveJackson2VersionsToSpringDependencyManagement());
         recipes.add(new MoveAddedDependenciesAheadOfTasks());
         recipes.add(new FindPluginToolsThatCantReadJackson2());
-        List<Recipe> outsideOptionalJackson1 = new ArrayList<>();
-        for (Recipe recipe : recipes) {
-            outsideOptionalJackson1.add(recipe instanceof InModulesWith ?
-                    ((InModulesWith) recipe).withoutOptionalJackson1() :
-                    new InModulesWith((ScanningRecipe<?>) recipe, new WithoutOptionalJackson1()));
-        }
-        outsideOptionalJackson1.add(new FindOptionalJackson1Dependencies());
-        return outsideOptionalJackson1;
+        return recipes;
     }
 
     private static ModuleHasDependency usesJackson1() {

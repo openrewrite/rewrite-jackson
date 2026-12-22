@@ -45,18 +45,6 @@ class InModulesWith extends ScanningRecipe<InModulesWith.Accumulator> {
         this.conditions = asList(conditions);
     }
 
-    /**
-     * The same recipe, also kept out of the modules that declare Jackson 1 optional.
-     */
-    InModulesWith withoutOptionalJackson1() {
-        List<ScanningRecipe<?>> all = new ArrayList<>();
-        for (ScanningRecipe<?> condition : conditions) {
-            all.add(condition);
-        }
-        all.add(new WithoutOptionalJackson1());
-        return new InModulesWith(delegate, all.toArray(new ScanningRecipe<?>[0]));
-    }
-
     @Override
     public String getDisplayName() {
         return delegate.getDisplayName();

@@ -23,6 +23,23 @@ description: >-
 tags:
   - jackson-2
 recipeList:
+  - org.openrewrite.java.jackson.codehaus.MigrateModulesWithoutOptionalJackson1
+  - org.openrewrite.java.jackson.codehaus.FindOptionalJackson1
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.codehaus.MigrateModulesWithoutOptionalJackson1
+displayName: Migrate from Jackson Codehaus (legacy) to Jackson FasterXML where Jackson 1 isn't optional
+description: >-
+  Migrates the code and the builds of every Maven module but those that declare Jackson 1 `<optional>`, the parents
+  that manage its version for them and the modules that declare Jackson 1 and depend on them. A library that declares
+  Jackson 1 optional offers it beside other JSON libraries, behind an adapter it loads only where Jackson 1 is on the
+  classpath. Moved, that adapter would duplicate the Jackson 2 one and drop Jackson 1 for the library's users.
+tags:
+  - jackson-2
+preconditions:
+  - org.openrewrite.java.jackson.codehaus.WithoutOptionalJackson1
+recipeList:
   - org.openrewrite.java.jackson.codehaus.FindJackson1TypesInOtherLibraryApis
   - org.openrewrite.java.jackson.codehaus.FindJackson1CodeThatBehavesDifferentlyOnJackson2
   - org.openrewrite.java.jackson.codehaus.FindLibrariesThatStillSerializeWithJackson1
@@ -58,8 +75,6 @@ preconditions:
   # Copies of Jackson 1's own source, and the code that uses them, stay where they are, as moved the copies would
   # shadow Jackson 2's classes
   - org.openrewrite.java.jackson.codehaus.OutsideJackson1Packages
-  # A library's optional Jackson 1 adapter stays on Jackson 1
-  - org.openrewrite.java.jackson.codehaus.WithoutOptionalJackson1
 recipeList:
   - org.openrewrite.java.jackson.codehaus.JsonIncludeAnnotation
   - org.openrewrite.java.jackson.codehaus.ReplaceSerializationConfigAnnotationIntrospector
@@ -1575,8 +1590,6 @@ preconditions:
   # Copies of Jackson 1's own source, and the code that uses them, stay where they are, as moved the copies would
   # shadow Jackson 2's classes
   - org.openrewrite.java.jackson.codehaus.OutsideJackson1Packages
-  # A library's optional Jackson 1 adapter stays on Jackson 1
-  - org.openrewrite.java.jackson.codehaus.WithoutOptionalJackson1
 recipeList:
   # jaxrs
   - org.openrewrite.java.ChangeType:
@@ -1670,8 +1683,6 @@ description: >-
   where registering `JodaModule` takes their place.
 tags:
   - jackson-2
-preconditions:
-  - org.openrewrite.java.jackson.codehaus.WithoutOptionalJackson1
 recipeList:
   - org.openrewrite.java.jackson.codehaus.MigrateJodaModuleRegistration
   - org.openrewrite.java.ChangeType:
@@ -1711,6 +1722,5 @@ preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: joda-time
       artifactIdPattern: joda-time
-  - org.openrewrite.java.jackson.codehaus.WithoutOptionalJackson1
 recipeList:
   - org.openrewrite.java.jackson.codehaus.RegisterJodaModuleOnJackson1Mappers
