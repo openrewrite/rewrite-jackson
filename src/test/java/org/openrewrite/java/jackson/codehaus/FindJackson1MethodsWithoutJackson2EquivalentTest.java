@@ -25,8 +25,6 @@ import org.openrewrite.java.tree.J;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
-import java.nio.file.Path;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
@@ -227,9 +225,86 @@ class FindJackson1MethodsWithoutJackson2EquivalentTest implements RewriteTest {
         }.visitNonNull(cu, 0);
 
         FindJackson1MethodsWithoutJackson2Equivalent recipe = new FindJackson1MethodsWithoutJackson2Equivalent();
-        Set<Path> jackson1Sources = recipe.getInitialValue(ctx);
+        FindJackson1MethodsWithoutJackson2Equivalent.Accumulator jackson1Sources = recipe.getInitialValue(ctx);
         recipe.getScanner(jackson1Sources).visit(cu, ctx);
-        assertThat(jackson1Sources).containsExactly(cu.getSourcePath());
+        assertThat(jackson1Sources.jackson1Sources).containsExactly(cu.getSourcePath());
         assertThat(recipe.getVisitor(jackson1Sources).visit(withoutArguments, ctx)).isSameAs(withoutArguments);
+    }
+
+    @Test
+    void marksOverrideOfMethodJackson2Renamed() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.JsonFactory;
+              import org.codehaus.jackson.JsonGenerator;
+              import org.codehaus.jackson.impl.Utf8Generator;
+              import org.codehaus.jackson.io.IOContext;
+
+              import java.io.IOException;
+              import java.io.OutputStream;
+
+              class Test {
+                  JsonFactory factory = new JsonFactory() {
+                      @Override
+                      protected JsonGenerator _createUTF8JsonGenerator(OutputStream out, IOContext ctxt) throws IOException {
+                          return new Utf8Generator(ctxt, _generatorFeatures, _objectCodec, out, new byte[8192], 0, true);
+                      }
+                  };
+              }
+              """,
+            spec -> spec.after(actual -> {
+                assertThat(actual)
+                  .contains("import com.fasterxml.jackson.core.JsonFactory;")
+                  .contains("/*~~(Jackson 2's JsonFactory has no _createUTF8JsonGenerator taking 2 arguments to " +
+                            "override: override the Jackson 2 method that took over this purpose)~~>*/@Override");
+                return actual;
+            })
+          )
+        );
+    }
+
+    @Test
+    void overridesJackson2HasAreLeftAlone() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.JsonGenerator;
+              import org.codehaus.jackson.map.JsonSerializer;
+              import org.codehaus.jackson.map.SerializerProvider;
+
+              import java.io.IOException;
+
+              class Test extends JsonSerializer<String> {
+                  @Override
+                  public void serialize(String value, JsonGenerator gen, SerializerProvider provider) throws IOException {
+                      gen.writeString(value);
+                  }
+
+                  void helper(String value) {
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.core.JsonGenerator;
+              import com.fasterxml.jackson.databind.JsonSerializer;
+              import com.fasterxml.jackson.databind.SerializerProvider;
+
+              import java.io.IOException;
+
+              class Test extends JsonSerializer<String> {
+                  @Override
+                  public void serialize(String value, JsonGenerator gen, SerializerProvider provider) throws IOException {
+                      gen.writeString(value);
+                  }
+
+                  void helper(String value) {
+                  }
+              }
+              """
+          )
+        );
     }
 }

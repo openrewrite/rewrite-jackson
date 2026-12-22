@@ -49,7 +49,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * and reads what Jackson 2 declares from {@code jackson-core}, {@code jackson-databind} and
  * {@code jackson-annotations}, so the types of the companion modules are left alone.
  */
-public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe<Set<Path>> {
+public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe<FindJackson1MethodsWithoutJackson2Equivalent.Accumulator> {
 
     private static final String JACKSON2 = "com.fasterxml.jackson.";
 
@@ -65,24 +65,46 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
     final String description = "Marks each call to a method of a Jackson 1 type whose Jackson 2 counterpart has no " +
                                "method of that name taking as many arguments, such as " +
                                "`BeanSerializerFactory.createSerializer(config, type, property)`. The migration moves " +
-                               "the type and leaves the call, which no longer compiles.";
+                               "the type and leaves the call, which no longer compiles. Also marks each override of " +
+                               "such a method, such as `JsonFactory._createUTF8JsonGenerator(out, ctxt)`, which Jackson " +
+                               "2 renamed.";
 
-    /**
-     * The source files that used Jackson 1 before the migration.
-     */
-    @Override
-    public Set<Path> getInitialValue(ExecutionContext ctx) {
-        return new HashSet<>();
+    public static class Accumulator {
+        /**
+         * The source files that used Jackson 1 before the migration.
+         */
+        final Set<Path> jackson1Sources = new HashSet<>();
+
+        /**
+         * The methods that overrode a Jackson 1 method before the migration, by source file, declaring type, name and
+         * number of parameters.
+         */
+        final Set<String> jackson1Overrides = new HashSet<>();
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getScanner(Set<Path> jackson1Sources) {
+    public Accumulator getInitialValue(ExecutionContext ctx) {
+        return new Accumulator();
+    }
+
+    @Override
+    public TreeVisitor<?, ExecutionContext> getScanner(Accumulator acc) {
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 if (tree instanceof J.CompilationUnit &&
                     new UsesType<>("org.codehaus.jackson..*", true).visit(tree, ctx) != tree) {
-                    jackson1Sources.add(((SourceFile) tree).getSourcePath());
+                    Path sourcePath = ((SourceFile) tree).getSourcePath();
+                    acc.jackson1Sources.add(sourcePath);
+                    new JavaIsoVisitor<ExecutionContext>() {
+                        @Override
+                        public J.MethodDeclaration visitMethodDeclaration(J.MethodDeclaration method, ExecutionContext ctx) {
+                            if (overridesJackson1(method.getMethodType())) {
+                                acc.jackson1Overrides.add(overrideKey(sourcePath, method.getMethodType()));
+                            }
+                            return super.visitMethodDeclaration(method, ctx);
+                        }
+                    }.visit(tree, ctx);
                 }
                 return tree;
             }
@@ -90,12 +112,34 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getVisitor(Set<Path> jackson1Sources) {
+    public TreeVisitor<?, ExecutionContext> getVisitor(Accumulator acc) {
         return new JavaIsoVisitor<ExecutionContext>() {
             @Override
             public boolean isAcceptable(SourceFile sourceFile, ExecutionContext ctx) {
                 // Java only: the arguments of a call in another language, such as Scala's default ones, don't tell
-                return sourceFile instanceof J.CompilationUnit && jackson1Sources.contains(sourceFile.getSourcePath());
+                return sourceFile instanceof J.CompilationUnit && acc.jackson1Sources.contains(sourceFile.getSourcePath());
+            }
+
+            @Override
+            public J.MethodDeclaration visitMethodDeclaration(J.MethodDeclaration method, ExecutionContext ctx) {
+                J.MethodDeclaration m = super.visitMethodDeclaration(method, ctx);
+                JavaType.Method type = m.getMethodType();
+                if (type == null || m.getMarkers().findFirst(SearchResult.class).isPresent() ||
+                    !acc.jackson1Overrides.contains(overrideKey(getCursor().firstEnclosingOrThrow(J.CompilationUnit.class).getSourcePath(), type))) {
+                    return m;
+                }
+                JavaType.FullyQualified jackson2 = jackson2Supertype(type.getDeclaringType(), new HashSet<>());
+                if (jackson2 == null) {
+                    return m;
+                }
+                Set<String> declared = declared(jackson2.getFullyQualifiedName(), ctx);
+                int parameters = type.getParameterTypes().size();
+                if (declared.isEmpty() || declared.contains(type.getName() + "/" + parameters)) {
+                    return m;
+                }
+                return SearchResult.found(m, "Jackson 2's " + jackson2.getClassName() + " has no " + type.getName() +
+                                             " taking " + parameters + " arguments to override: override the Jackson 2 " +
+                                             "method that took over this purpose");
             }
 
             @Override
@@ -126,6 +170,44 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
                 return getCursor().firstEnclosing(Javadoc.class) != null;
             }
         };
+    }
+
+    private static boolean overridesJackson1(JavaType.@Nullable Method method) {
+        if (method == null || method.isConstructor() || method.hasFlags(Flag.Static)) {
+            return false;
+        }
+        for (JavaType.Method overridden = TypeUtils.findOverriddenMethod(method).orElse(null);
+             overridden != null;
+             overridden = TypeUtils.findOverriddenMethod(overridden).orElse(null)) {
+            if (overridden.getDeclaringType().getFullyQualifiedName().startsWith("org.codehaus.jackson.")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String overrideKey(Path sourcePath, JavaType.Method method) {
+        return sourcePath + "#" + method.getDeclaringType().getFullyQualifiedName() + "#" + method.getName() + "/" +
+               method.getParameterTypes().size();
+    }
+
+    /**
+     * The nearest Jackson 2 type the class extends or implements, or null.
+     */
+    private static JavaType.@Nullable FullyQualified jackson2Supertype(JavaType.@Nullable FullyQualified type, Set<String> seen) {
+        if (type == null || !seen.add(type.getFullyQualifiedName())) {
+            return null;
+        }
+        if (type.getFullyQualifiedName().startsWith(JACKSON2)) {
+            return type;
+        }
+        JavaType.FullyQualified found = jackson2Supertype(type.getSupertype(), seen);
+        for (JavaType.FullyQualified anInterface : type.getInterfaces()) {
+            if (found == null) {
+                found = jackson2Supertype(anInterface, seen);
+            }
+        }
+        return found;
     }
 
     /**
