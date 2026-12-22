@@ -54,7 +54,9 @@ public class CodehausDependencyToFasterXML extends Recipe {
                          "the Jackson 2 artifacts of each Maven module with those of the modules it depends on, as " +
                          "Gradle would resolve them. Leaves the version of what a Spring dependency management plugin " +
                          "or a parent manages to it. Carries the swap into the `maven-shade-plugin` and " +
-                         "`maven-assembly-plugin` configuration of the modules it changes.";
+                         "`maven-assembly-plugin` configuration of the modules it changes. Gives migrated code the names of " +
+                         "Jackson 1's naming strategies that the Jackson 2 its module ends up with has, and marks a " +
+                         "`maven-plugin-plugin` too old to read that Jackson 2.";
 
     static final String CODEHAUS = "org.codehaus.jackson";
 
@@ -152,6 +154,8 @@ public class CodehausDependencyToFasterXML extends Recipe {
         recipes.add(new AlignJackson2AcrossMigratedModules(newVersion));
         recipes.add(new LeaveJackson2VersionsToSpringDependencyManagement());
         recipes.add(new MoveAddedDependenciesAheadOfTasks());
+        recipes.add(new MigratePropertyNamingStrategy());
+        recipes.add(new FindPluginToolsThatCantReadJackson2());
         return recipes;
     }
 

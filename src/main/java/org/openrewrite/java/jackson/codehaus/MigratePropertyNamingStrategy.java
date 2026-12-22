@@ -18,38 +18,31 @@ package org.openrewrite.java.jackson.codehaus;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
-import org.openrewrite.gradle.marker.GradleDependencyConfiguration;
-import org.openrewrite.gradle.marker.GradlePluginDescriptor;
-import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.java.ChangeType;
 import org.openrewrite.java.ReplaceConstantWithAnotherConstant;
-import org.openrewrite.java.marker.JavaProject;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.JavaSourceFile;
-import org.openrewrite.maven.tree.Dependency;
-import org.openrewrite.maven.tree.GroupArtifact;
-import org.openrewrite.maven.tree.MavenResolutionResult;
-import org.openrewrite.maven.tree.ResolvedDependency;
 
-import java.util.*;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import static org.openrewrite.java.jackson.codehaus.AlignJackson2AcrossMigratedModules.olderMinor;
-import static org.openrewrite.java.jackson.codehaus.CodehausDependencyToFasterXML.CODEHAUS;
 
 /**
- * Jackson 2.12 moved the naming strategies to {@code PropertyNamingStrategies}, and later releases removed Jackson 1's
- * names for them from {@code PropertyNamingStrategy}. So which of the two the migrated code can use depends on the
- * Jackson 2 the module ends up with, which is decided from the build as it is before the migration: a version that a
- * parent, BOM or Spring dependency management plugin manages, or a {@code jackson-databind} that only reaches the
- * module transitively, stays; otherwise the module gets the newest Jackson 2.
+ * Jackson 2.7 renamed Jackson 1's snake case strategy on {@code PropertyNamingStrategy}, and 2.12 moved the naming
+ * strategies to {@code PropertyNamingStrategies}, after which later releases removed the old names. So the names the
+ * migrated code can use depend on the Jackson 2 the module ends up with, which {@link MigratedJackson2Versions} works
+ * out from the build as it was before. Runs after the types have moved, on the files that used Jackson 1's
+ * {@code PropertyNamingStrategy}, so that on its own it leaves Jackson 1 code alone.
  */
-public class MigratePropertyNamingStrategy extends ScanningRecipe<MigratePropertyNamingStrategy.Accumulator> {
+class MigratePropertyNamingStrategy extends ScanningRecipe<MigratePropertyNamingStrategy.Accumulator> {
 
     private static final String JACKSON1_STRATEGY = "org.codehaus.jackson.map.PropertyNamingStrategy";
+    private static final String STRATEGY = "com.fasterxml.jackson.databind.PropertyNamingStrategy";
     private static final String STRATEGIES = "com.fasterxml.jackson.databind.PropertyNamingStrategies";
-    private static final String DATABIND_GROUP = "com.fasterxml.jackson.core";
-    private static final String DATABIND = "jackson-databind";
-    private static final String STRATEGIES_SINCE = "2.12";
 
     @Getter
     final String displayName = "Migrate Jackson Codehaus (legacy) `PropertyNamingStrategy` to the Jackson 2 the module gets";
@@ -57,34 +50,13 @@ public class MigratePropertyNamingStrategy extends ScanningRecipe<MigratePropert
     @Getter
     final String description = "Moves Jackson 1's `CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES`, " +
                                "`LowerCaseWithUnderscoresStrategy` and `PropertyNamingStrategyBase` to " +
-                               "`PropertyNamingStrategies.SNAKE_CASE`, `SnakeCaseStrategy` and `NamingBase`, where the " +
-                               "module gets Jackson 2.12 or newer. Where its Jackson 2 stays below 2.12, such as one a " +
-                               "Spring Boot 1 parent manages, they keep their names on Jackson 2's " +
-                               "`PropertyNamingStrategy`, which has them up to 2.12.";
+                               "`PropertyNamingStrategies.SNAKE_CASE`, `SnakeCaseStrategy` and `NamingBase` where the " +
+                               "module gets Jackson 2.12 or newer, and to `PropertyNamingStrategy.SNAKE_CASE` and " +
+                               "`SnakeCaseStrategy` where it gets 2.7 to 2.11. Below 2.7 they keep their names.";
 
-    public static class Accumulator {
-        final Set<JavaProject> belowStrategies = new HashSet<>();
-        final Map<JavaProject, Set<GroupArtifact>> mavenDependencies = new HashMap<>();
-        final Map<JavaProject, Boolean> mavenBelow = new HashMap<>();
-        final Set<GroupArtifact> movingToNewest = new HashSet<>();
-
-        boolean below(JavaProject project) {
-            if (belowStrategies.contains(project)) {
-                return true;
-            }
-            Boolean maven = mavenBelow.get(project);
-            if (maven == null || !maven) {
-                return false;
-            }
-            // A Maven module that depends on another module of the build that moves to the newest Jackson 2 is
-            // aligned with it by the dependency migration
-            for (GroupArtifact dependency : mavenDependencies.getOrDefault(project, Collections.emptySet())) {
-                if (movingToNewest.contains(dependency)) {
-                    return false;
-                }
-            }
-            return true;
-        }
+    static class Accumulator {
+        final Set<Path> jackson1Strategies = new HashSet<>();
+        final MigratedJackson2Versions jackson2 = new MigratedJackson2Versions();
     }
 
     @Override
@@ -94,116 +66,54 @@ public class MigratePropertyNamingStrategy extends ScanningRecipe<MigratePropert
 
     @Override
     public TreeVisitor<?, ExecutionContext> getScanner(Accumulator acc) {
+        TreeVisitor<?, ExecutionContext> usesStrategy = new UsesType<>(JACKSON1_STRATEGY, true);
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
-                if (!(tree instanceof SourceFile) || tree instanceof JavaSourceFile) {
+                if (!(tree instanceof SourceFile)) {
                     return tree;
                 }
-                JavaProject project = tree.getMarkers().findFirst(JavaProject.class).orElse(null);
-                if (project == null) {
-                    return tree;
-                }
-                MavenResolutionResult mrr = tree.getMarkers().findFirst(MavenResolutionResult.class).orElse(null);
-                if (mrr != null) {
-                    scanMaven(mrr, project, acc);
-                }
-                GradleProject gradle = tree.getMarkers().findFirst(GradleProject.class).orElse(null);
-                if (gradle != null && gradleStaysBelow(gradle)) {
-                    acc.belowStrategies.add(project);
+                acc.jackson2.scan((SourceFile) tree);
+                if (tree instanceof JavaSourceFile && usesStrategy.visit(tree, ctx) != tree) {
+                    acc.jackson1Strategies.add(((SourceFile) tree).getSourcePath());
                 }
                 return tree;
             }
         };
     }
 
-    private static void scanMaven(MavenResolutionResult mrr, JavaProject project, Accumulator acc) {
-        String managed = mrr.getPom().getManagedVersion(DATABIND_GROUP, DATABIND, null, null);
-        boolean declaresJackson1 = false;
-        for (Dependency requested : mrr.getPom().getRequestedDependencies()) {
-            declaresJackson1 |= CODEHAUS.equals(requested.getGroupId());
-        }
-        Set<GroupArtifact> dependencies = new HashSet<>();
-        String databind = null;
-        String declaredDatabind = null;
-        for (List<ResolvedDependency> resolved : mrr.getDependencies().values()) {
-            for (ResolvedDependency dependency : resolved) {
-                dependencies.add(new GroupArtifact(dependency.getGroupId(), dependency.getArtifactId()));
-                if (DATABIND_GROUP.equals(dependency.getGroupId()) && DATABIND.equals(dependency.getArtifactId())) {
-                    databind = dependency.getVersion();
-                    if (dependency.isDirect()) {
-                        declaredDatabind = dependency.getVersion();
-                    }
-                }
-            }
-        }
-        acc.mavenDependencies.put(project, dependencies);
-        boolean below;
-        if (managed != null) {
-            below = olderMinor(managed, STRATEGIES_SINCE);
-        } else if (declaredDatabind != null) {
-            below = olderMinor(declaredDatabind, STRATEGIES_SINCE);
-        } else if (declaresJackson1) {
-            below = false;
-            acc.movingToNewest.add(new GroupArtifact(mrr.getPom().getGroupId(), mrr.getPom().getArtifactId()));
-        } else {
-            below = databind != null && olderMinor(databind, STRATEGIES_SINCE);
-        }
-        acc.mavenBelow.put(project, below);
-    }
-
-    /**
-     * Gradle takes the newest of the versions that reach a configuration, so only a version that the Spring dependency
-     * management plugin manages, or a {@code jackson-databind} that reaches a project that declares no Jackson 1, stays.
-     */
-    private static boolean gradleStaysBelow(GradleProject gradle) {
-        boolean springManaged = false;
-        for (GradlePluginDescriptor plugin : gradle.getPlugins()) {
-            springManaged |= "io.spring.dependency-management".equals(plugin.getId());
-        }
-        boolean declaresJackson1 = false;
-        String databind = null;
-        for (GradleDependencyConfiguration configuration : gradle.getConfigurations()) {
-            for (Dependency requested : configuration.getRequested()) {
-                declaresJackson1 |= CODEHAUS.equals(requested.getGroupId());
-            }
-            for (ResolvedDependency resolved : configuration.getResolved()) {
-                ResolvedDependency found = DATABIND_GROUP.equals(resolved.getGroupId()) &&
-                                           DATABIND.equals(resolved.getArtifactId()) ? resolved :
-                        resolved.findDependency(DATABIND_GROUP, DATABIND);
-                if (found != null && (databind == null || olderMinor(found.getVersion(), databind))) {
-                    databind = found.getVersion();
-                }
-            }
-        }
-        return databind != null && (springManaged || !declaresJackson1) && olderMinor(databind, STRATEGIES_SINCE);
-    }
-
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor(Accumulator acc) {
+        TreeVisitor<?, ExecutionContext> toStrategy = new ReplaceConstantWithAnotherConstant(
+                STRATEGY + ".CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES", STRATEGY + ".SNAKE_CASE").getVisitor();
+        TreeVisitor<?, ExecutionContext> toSnakeCaseStrategy = new ChangeType(
+                STRATEGY + "$LowerCaseWithUnderscoresStrategy", STRATEGY + "$SnakeCaseStrategy", null).getVisitor();
         List<TreeVisitor<?, ExecutionContext>> toStrategies = Arrays.asList(
-                new ReplaceConstantWithAnotherConstant(JACKSON1_STRATEGY + ".CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES",
+                new ReplaceConstantWithAnotherConstant(STRATEGY + ".CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES",
                         STRATEGIES + ".SNAKE_CASE").getVisitor(),
-                new ChangeType(JACKSON1_STRATEGY + "$LowerCaseWithUnderscoresStrategy",
+                new ChangeType(STRATEGY + "$LowerCaseWithUnderscoresStrategy",
                         STRATEGIES + "$SnakeCaseStrategy", null).getVisitor(),
-                new ChangeType(JACKSON1_STRATEGY + "$PropertyNamingStrategyBase",
+                new ChangeType(STRATEGY + "$PropertyNamingStrategyBase",
                         STRATEGIES + "$NamingBase", null).getVisitor());
-        return Preconditions.check(new UsesType<>("org.codehaus.jackson.map..*", true), new TreeVisitor<Tree, ExecutionContext>() {
+        return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
-                if (!(tree instanceof JavaSourceFile)) {
+                if (!(tree instanceof JavaSourceFile) || !acc.jackson1Strategies.contains(((SourceFile) tree).getSourcePath())) {
                     return tree;
                 }
-                JavaProject project = tree.getMarkers().findFirst(JavaProject.class).orElse(null);
-                if (project != null && acc.below(project)) {
-                    return tree;
+                String databind = acc.jackson2.databindOf(((SourceFile) tree).getSourcePath());
+                if (databind == null || MigratedJackson2Versions.NEWEST.equals(databind) || !olderMinor(databind, "2.12")) {
+                    Tree t = tree;
+                    for (TreeVisitor<?, ExecutionContext> visitor : toStrategies) {
+                        t = visitor.visit(t, ctx);
+                    }
+                    return t;
                 }
-                Tree t = tree;
-                for (TreeVisitor<?, ExecutionContext> visitor : toStrategies) {
-                    t = visitor.visit(t, ctx);
+                if (!olderMinor(databind, "2.7")) {
+                    return toSnakeCaseStrategy.visit(toStrategy.visit(tree, ctx), ctx);
                 }
-                return t;
+                return tree;
             }
-        });
+        };
     }
 }

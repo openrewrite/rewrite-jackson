@@ -26,6 +26,7 @@ import org.openrewrite.gradle.RemoveRedundantDependencyVersions;
 import org.openrewrite.gradle.marker.GradleDependencyConfiguration;
 import org.openrewrite.gradle.marker.GradlePluginDescriptor;
 import org.openrewrite.gradle.marker.GradleProject;
+import org.openrewrite.gradle.trait.GradleDependency;
 import org.openrewrite.maven.tree.Dependency;
 
 import java.nio.file.Path;
@@ -42,9 +43,10 @@ import java.util.Set;
  * Spring Boot BOM, and fail at runtime with {@code NoClassDefFoundError}. A Gradle {@code platform} is left to the
  * dependency recipes, which already leave out the version it manages.
  */
-class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<Map<Path, Set<String>>> {
+class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<LeaveJackson2VersionsToSpringDependencyManagement.Accumulator> {
 
     private static final String SPRING_DEPENDENCY_MANAGEMENT = "io.spring.dependency-management";
+    private static final String SPRING_BOOT = "org.springframework.boot";
 
     @Getter
     final String displayName = "Leave the versions of Jackson 2 to the Spring dependency management plugin";
@@ -56,16 +58,21 @@ class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<M
                                "the managed version of the other Jackson 2 artifacts, such as Spring Boot's. The Jackson " +
                                "2 artifacts the project declared itself keep their versions.";
 
-    /**
-     * The build files of the projects to change, and the Jackson 2 artifacts each declared before the migration.
-     */
-    @Override
-    public Map<Path, Set<String>> getInitialValue(ExecutionContext ctx) {
-        return new HashMap<>();
+    static class Accumulator {
+        /**
+         * The build files of the projects to change, and the Jackson 2 artifacts each declared before the migration.
+         */
+        final Map<Path, Set<String>> managed = new HashMap<>();
+        final Set<Path> springBoot = new HashSet<>();
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getScanner(Map<Path, Set<String>> managed) {
+    public Accumulator getInitialValue(ExecutionContext ctx) {
+        return new Accumulator();
+    }
+
+    @Override
+    public TreeVisitor<?, ExecutionContext> getScanner(Accumulator acc) {
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
@@ -74,7 +81,10 @@ class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<M
                     if (project != null && appliesSpringDependencyManagement(project)) {
                         Set<String> jackson2 = new HashSet<>();
                         if (declaresJackson1(project, jackson2)) {
-                            managed.put(((SourceFile) tree).getSourcePath(), jackson2);
+                            if (applies(project, SPRING_BOOT)) {
+                                acc.springBoot.add(((SourceFile) tree).getSourcePath());
+                            }
+                            acc.managed.put(((SourceFile) tree).getSourcePath(), jackson2);
                         }
                     }
                 }
@@ -84,14 +94,14 @@ class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<M
     }
 
     @Override
-    public TreeVisitor<?, ExecutionContext> getVisitor(Map<Path, Set<String>> managed) {
+    public TreeVisitor<?, ExecutionContext> getVisitor(Accumulator acc) {
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 if (!(tree instanceof SourceFile)) {
                     return tree;
                 }
-                Set<String> declared = managed.get(((SourceFile) tree).getSourcePath());
+                Set<String> declared = acc.managed.get(((SourceFile) tree).getSourcePath());
                 if (declared == null) {
                     return tree;
                 }
@@ -100,6 +110,13 @@ class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<M
                     if (!declared.contains(artifact[0] + ":" + artifact[1])) {
                         t = new RemoveRedundantDependencyVersions(artifact[0], artifact[1],
                                 RemoveRedundantDependencyVersions.Comparator.ANY).getVisitor().visit(t, ctx);
+                        // That finds Spring Boot's version only where the plugins block applies it, not a buildscript
+                        // classpath, yet Spring Boot's BOM manages every Jackson 2 artifact the migration brings
+                        if (acc.springBoot.contains(((SourceFile) tree).getSourcePath())) {
+                            t = new GradleDependency.Matcher().groupId(artifact[0]).artifactId(artifact[1])
+                                    .asVisitor((dependency, c) -> dependency.removeVersion().getTree())
+                                    .visit(t, ctx);
+                        }
                     }
                 }
                 return t;
@@ -127,8 +144,12 @@ class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<M
     }
 
     private static boolean appliesSpringDependencyManagement(GradleProject project) {
+        return applies(project, SPRING_DEPENDENCY_MANAGEMENT);
+    }
+
+    private static boolean applies(GradleProject project, String pluginId) {
         for (GradlePluginDescriptor plugin : project.getPlugins()) {
-            if (SPRING_DEPENDENCY_MANAGEMENT.equals(plugin.getId())) {
+            if (pluginId.equals(plugin.getId())) {
                 return true;
             }
         }

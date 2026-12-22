@@ -90,10 +90,10 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
                 if (project == null || inlineMockMaker.contains(project)) {
                     return tree;
                 }
-                if (tree instanceof PlainText) {
-                    PlainText text = (PlainText) tree;
-                    if (text.getSourcePath().toString().replace('\\', '/').endsWith("mockito-extensions/org.mockito.plugins.MockMaker") &&
-                        text.getText().contains("inline")) {
+                if (((SourceFile) tree).getSourcePath().toString().replace('\\', '/').endsWith("mockito-extensions/org.mockito.plugins.MockMaker")) {
+                    // A file with no extension can arrive unparsed, as a Quark, and then most likely selects the
+                    // inline mock maker, as Mockito's own docs suggest
+                    if (!(tree instanceof PlainText) || ((PlainText) tree).getText().toLowerCase().contains("inline")) {
                         inlineMockMaker.add(project);
                     }
                     return tree;

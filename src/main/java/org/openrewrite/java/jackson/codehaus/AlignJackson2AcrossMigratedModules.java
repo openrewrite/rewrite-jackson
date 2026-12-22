@@ -23,19 +23,16 @@ import org.openrewrite.SourceFile;
 import org.openrewrite.Tree;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.tree.JavaSourceFile;
-import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.maven.AddManagedDependencyVisitor;
 import org.openrewrite.maven.MavenIsoVisitor;
 import org.openrewrite.maven.UpgradeDependencyVersion;
 import org.openrewrite.maven.UpgradeTransitiveDependencyVersion;
-import org.openrewrite.maven.tree.GroupArtifact;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.maven.tree.ResolvedDependency;
 import org.openrewrite.maven.tree.Scope;
 import org.openrewrite.xml.tree.Xml;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -62,7 +59,7 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
     final String description = "In a Maven module that declared Jackson 1 and no Jackson 2, where another dependency " +
                                "brings an older `jackson-core` that Maven takes over the one of the swapped " +
                                "`jackson-databind`, manages `jackson-core` at the version of that `jackson-databind`. " +
-                               "In a Maven module that depends on another module of the build that moves to the " +
+                               "In a Maven module that depends, outside its tests, on another module of the build that moves to the " +
                                "newest Jackson 2, upgrades the Jackson 2 artifacts it declares or manages, and the " +
                                "`jackson-core`, `jackson-databind` and `jackson-annotations` that reach it, to that " +
                                "Jackson 2 too, as Gradle would resolve them.";
@@ -78,16 +75,11 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
 
     public static class Accumulator {
         final Set<Path> swapped = new HashSet<>();
-        final Map<Path, GroupArtifact> moduleDirs = new HashMap<>();
-        final Set<GroupArtifact> declaringJackson1 = new HashSet<>();
-        final Set<Path> managingDatabind = new HashSet<>();
-        final Set<GroupArtifact> reachingJackson1WithoutDatabind = new HashSet<>();
-        final List<Path> jackson1Sources = new ArrayList<>();
+        final MigratedJackson2Versions jackson2 = new MigratedJackson2Versions();
         final UpgradeDependencyVersion upgrade;
         final UpgradeTransitiveDependencyVersion upgradeTransitive;
         final UpgradeDependencyVersion.Accumulator upgradeAcc;
         final UpgradeTransitiveDependencyVersion.Accumulator upgradeTransitiveAcc;
-        @Nullable Set<GroupArtifact> movingToNewest;
 
         Accumulator(String version, ExecutionContext ctx) {
             upgrade = new UpgradeDependencyVersion("com.fasterxml.jackson*", "*", version, null, null, null);
@@ -95,38 +87,6 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
                     null, null, null, null, null, null, null, null);
             upgradeAcc = upgrade.getInitialValue(ctx);
             upgradeTransitiveAcc = upgradeTransitive.getInitialValue(ctx);
-        }
-
-        /**
-         * The modules that the migration gives the newest Jackson 2: those that declare Jackson 1, which is swapped,
-         * and those whose code uses Jackson 1 that only reaches them transitively, with no {@code jackson-databind}
-         * for {@code CodehausDependencyToFasterXML} to take instead of adding the newest.
-         */
-        Set<GroupArtifact> movingToNewest() {
-            if (movingToNewest == null) {
-                movingToNewest = new HashSet<>(declaringJackson1);
-                for (Path source : jackson1Sources) {
-                    GroupArtifact module = moduleOf(source);
-                    if (module != null && reachingJackson1WithoutDatabind.contains(module)) {
-                        movingToNewest.add(module);
-                    }
-                }
-            }
-            return movingToNewest;
-        }
-
-        private @Nullable GroupArtifact moduleOf(Path source) {
-            GroupArtifact module = null;
-            int depth = -1;
-            for (Map.Entry<Path, GroupArtifact> dir : moduleDirs.entrySet()) {
-                boolean root = dir.getKey().toString().isEmpty();
-                int dirDepth = root ? 0 : dir.getKey().getNameCount();
-                if ((root || source.startsWith(dir.getKey())) && dirDepth > depth) {
-                    module = dir.getValue();
-                    depth = dirDepth;
-                }
-            }
-            return module;
         }
     }
 
@@ -142,23 +102,12 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
         TreeVisitor<?, ExecutionContext> pomScanner = new MavenIsoVisitor<ExecutionContext>() {
             @Override
             public Xml.Document visitDocument(Xml.Document document, ExecutionContext ctx) {
-                MavenResolutionResult mrr = getResolutionResult();
-                GroupArtifact module = new GroupArtifact(mrr.getPom().getGroupId(), mrr.getPom().getArtifactId());
-                Path dir = document.getSourcePath().getParent();
-                acc.moduleDirs.put(dir == null ? Paths.get("") : dir, module);
-
                 boolean declaresJackson1 = false;
                 boolean declaresJackson2 = false;
-                boolean reachesJackson1 = false;
-                boolean reachesDatabind = false;
-                for (List<ResolvedDependency> dependencies : mrr.getDependencies().values()) {
+                for (List<ResolvedDependency> dependencies : getResolutionResult().getDependencies().values()) {
                     for (ResolvedDependency dependency : dependencies) {
-                        boolean jackson1 = CodehausDependencyToFasterXML.CODEHAUS.equals(dependency.getGroupId());
-                        reachesJackson1 |= jackson1;
-                        reachesDatabind |= JACKSON2_CORE.equals(dependency.getGroupId()) &&
-                                           "jackson-databind".equals(dependency.getArtifactId());
                         if (dependency.isDirect()) {
-                            declaresJackson1 |= jackson1;
+                            declaresJackson1 |= CodehausDependencyToFasterXML.CODEHAUS.equals(dependency.getGroupId());
                             declaresJackson2 |= dependency.getGroupId().startsWith("com.fasterxml.jackson");
                         }
                     }
@@ -166,32 +115,16 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
                 if (declaresJackson1 && !declaresJackson2) {
                     acc.swapped.add(document.getSourcePath());
                 }
-                // Where a parent or BOM manages jackson-databind, such as Spring Boot's, the Jackson 2 that is
-                // swapped in or added takes its version rather than the newest
-                if (managesDatabind(mrr)) {
-                    acc.managingDatabind.add(document.getSourcePath());
-                } else {
-                    if (declaresJackson1) {
-                        acc.declaringJackson1.add(module);
-                    } else if (reachesJackson1 && !reachesDatabind) {
-                        acc.reachingJackson1WithoutDatabind.add(module);
-                    }
-                }
                 return document;
             }
         };
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
-                if (tree instanceof JavaSourceFile) {
-                    for (JavaType type : ((JavaSourceFile) tree).getTypesInUse().getTypesInUse()) {
-                        if (type instanceof JavaType.FullyQualified &&
-                            ((JavaType.FullyQualified) type).getFullyQualifiedName().startsWith(CodehausDependencyToFasterXML.CODEHAUS + ".")) {
-                            acc.jackson1Sources.add(((JavaSourceFile) tree).getSourcePath());
-                            break;
-                        }
-                    }
-                } else if (tree instanceof SourceFile && pomScanner.isAcceptable((SourceFile) tree, ctx)) {
+                if (tree instanceof SourceFile) {
+                    acc.jackson2.scan((SourceFile) tree);
+                }
+                if (!(tree instanceof JavaSourceFile) && tree instanceof SourceFile && pomScanner.isAcceptable((SourceFile) tree, ctx)) {
                     pomScanner.visit(tree, ctx);
                     upgradeScanner.visit(tree, ctx);
                     upgradeTransitiveScanner.visit(tree, ctx);
@@ -211,8 +144,7 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
                     maybeUpdateModel();
                     document = completed;
                 }
-                if (!acc.managingDatabind.contains(document.getSourcePath()) &&
-                    dependsOnModuleMovingToNewest(getResolutionResult(), acc)) {
+                if (acc.jackson2.dependsOnModuleMovingToNewest(document.getSourcePath())) {
                     Xml.Document d = (Xml.Document) acc.upgrade.getVisitor(acc.upgradeAcc).visitNonNull(document, ctx);
                     return (Xml.Document) acc.upgradeTransitive.getVisitor(acc.upgradeTransitiveAcc).visitNonNull(d, ctx);
                 }
@@ -240,10 +172,13 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
     /**
      * From 2.20 on, {@code jackson-annotations} is released as 2.N where the other Jackson 2 artifacts are released as
      * 2.N.P, and Maven's {@code AddDependency} gives an artifact it adds the highest version of its family, which can
-     * be that of {@code jackson-annotations}, such as a {@code jackson-datatype-joda} 2.23 that doesn't exist.
+     * be that of {@code jackson-annotations}, such as a {@code jackson-datatype-joda} 2.23 that doesn't exist. The
+     * other way round, a version property that the migration raises can also set {@code jackson-annotations}, which then
+     * takes 2.N of its own.
      */
     private static class CompleteTwoPartVersions extends MavenIsoVisitor<ExecutionContext> {
         private static final Pattern TWO_PART = Pattern.compile("2\\.(\\d+)");
+        private static final Pattern THREE_PART = Pattern.compile("(2\\.(\\d+))\\.\\d+");
 
         @Override
         public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext ctx) {
@@ -253,6 +188,13 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
             }
             String groupId = t.getChildValue("groupId").orElse("");
             String artifactId = t.getChildValue("artifactId").orElse("");
+            if ("com.fasterxml.jackson.core".equals(groupId) && "jackson-annotations".equals(artifactId)) {
+                String declared = t.getChildValue("version").orElse("");
+                String value = getResolutionResult().getPom().getValue(declared);
+                Matcher resolved = THREE_PART.matcher(value == null ? "" : value);
+                return declared.contains("${") && resolved.matches() && Integer.parseInt(resolved.group(2)) >= 20 ?
+                        t.withChildValue("version", resolved.group(1)) : t;
+            }
             Matcher version = TWO_PART.matcher(t.getChildValue("version").orElse(""));
             if (!groupId.startsWith("com.fasterxml.jackson") || "jackson-annotations".equals(artifactId) ||
                 !version.matches() || Integer.parseInt(version.group(1)) < 20) {
@@ -267,24 +209,6 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
             }
             return t.withChildValue("version", complete);
         }
-    }
-
-    private static boolean managesDatabind(MavenResolutionResult mrr) {
-        return mrr.getPom().getManagedVersion(JACKSON2_CORE, "jackson-databind", null, null) != null;
-    }
-
-    private static boolean dependsOnModuleMovingToNewest(MavenResolutionResult mrr, Accumulator acc) {
-        GroupArtifact self = new GroupArtifact(mrr.getPom().getGroupId(), mrr.getPom().getArtifactId());
-        Set<GroupArtifact> movingToNewest = acc.movingToNewest();
-        for (List<ResolvedDependency> dependencies : mrr.getDependencies().values()) {
-            for (ResolvedDependency dependency : dependencies) {
-                GroupArtifact ga = new GroupArtifact(dependency.getGroupId(), dependency.getArtifactId());
-                if (!ga.equals(self) && movingToNewest.contains(ga)) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     private static @Nullable String version(MavenResolutionResult mrr, String artifactId, Scope scope, boolean direct) {

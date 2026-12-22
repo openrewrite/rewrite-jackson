@@ -28,6 +28,8 @@ import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.java.Assertions.mavenProject;
 import static org.openrewrite.java.Assertions.srcTestJava;
 import static org.openrewrite.maven.Assertions.pomXml;
+import static org.openrewrite.test.SourceSpecs.other;
+import static org.openrewrite.test.SourceSpecs.text;
 
 class FindJackson1CodeThatBehavesDifferentlyOnJackson2Test implements RewriteTest {
 
@@ -280,6 +282,49 @@ class FindJackson1CodeThatBehavesDifferentlyOnJackson2Test implements RewriteTes
                     </dependencies>
                 </project>
                 """.formatted(artifactId, version)
+            )
+          )
+        );
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    void mocksOfFinalConfigsWhereAMockitoExtensionsFileSelectsTheInlineMockMaker(boolean parsedAsText) {
+        String mockMaker = "src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker";
+        rewriteRun(
+          mavenProject("my-app",
+            //language=java
+            srcTestJava(java(
+              """
+                import org.codehaus.jackson.map.SerializationConfig;
+                import org.mockito.Mockito;
+
+                class ConfigTest {
+                    SerializationConfig serializationConfig = Mockito.mock(SerializationConfig.class);
+                }
+                """
+            )),
+            // A file with no extension may reach the recipe unparsed, as a Quark
+            parsedAsText ? text("mock-maker-inline", spec -> spec.path(mockMaker)) :
+              other("mock-maker-inline", spec -> spec.path(mockMaker)),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.mockito</groupId>
+                            <artifactId>mockito-core</artifactId>
+                            <version>4.11.0</version>
+                            <scope>test</scope>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
             )
           )
         );

@@ -48,7 +48,7 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
                                "migration to Jackson 2, which are the types Jackson 2 dropped without a counterpart of the " +
                                "same name, and names the Jackson 2 mechanism to use in its place. Also marks each " +
                                "instance created of a class from a dependency that is still built on Jackson 1, which " +
-                               "Jackson 2 can't use.";
+                               "Jackson 2 can't use, and each copy of Jackson 1's own source, which the migration leaves alone.";
 
     public static class Accumulator {
         /**
@@ -110,6 +110,18 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
                 new UsesType<>("org.codehaus.jackson..*", false),
                 new UsesJackson1Subtype(acc.builtOnJackson1.keySet()),
                 new UsesMissingJackson2NestedType()), new JavaIsoVisitor<ExecutionContext>() {
+            @Override
+            public J.CompilationUnit visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
+                // The migration leaves copies of Jackson 1's own source alone, as moved they would shadow Jackson 2's
+                if (cu.getPackageDeclaration() != null &&
+                    (cu.getPackageDeclaration().getPackageName() + ".").startsWith("org.codehaus.jackson.")) {
+                    return cu.withPackageDeclaration(SearchResult.found(cu.getPackageDeclaration(),
+                            "This is a copy of Jackson 1's own source, which the migration leaves on Jackson 1: remove " +
+                            "it, or port what it changes to Jackson 2 by hand"));
+                }
+                return super.visitCompilationUnit(cu, ctx);
+            }
+
             @Override
             public J.NewClass visitNewClass(J.NewClass newClass, ExecutionContext ctx) {
                 J.NewClass n = super.visitNewClass(newClass, ctx);

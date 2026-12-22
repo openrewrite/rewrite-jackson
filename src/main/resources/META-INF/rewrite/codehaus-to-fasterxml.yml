@@ -54,6 +54,8 @@ preconditions:
   - org.openrewrite.java.search.HasType:
       fullyQualifiedTypeName: org.codehaus.jackson..*
       checkAssignability: true
+  # Copies of Jackson 1's own source stay where they are, as moved they would shadow Jackson 2's classes
+  - org.openrewrite.java.jackson.codehaus.OutsideJackson1Packages
 recipeList:
   - org.openrewrite.java.jackson.codehaus.JsonIncludeAnnotation
   - org.openrewrite.java.jackson.codehaus.ReplaceSerializationConfigAnnotationIntrospector
@@ -788,8 +790,6 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.ObjectWriter
       newFullyQualifiedTypeName: com.fasterxml.jackson.databind.ObjectWriter
-  # Before PropertyNamingStrategy moves, as which Jackson 2 type has the naming strategies depends on the version
-  - org.openrewrite.java.jackson.codehaus.MigratePropertyNamingStrategy
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.codehaus.jackson.map.PropertyNamingStrategy
       newFullyQualifiedTypeName: com.fasterxml.jackson.databind.PropertyNamingStrategy
@@ -1566,6 +1566,8 @@ preconditions:
   - org.openrewrite.java.search.HasType:
       fullyQualifiedTypeName: org.codehaus.jackson..*
       checkAssignability: false
+  # Copies of Jackson 1's own source stay where they are, as moved they would shadow Jackson 2's classes
+  - org.openrewrite.java.jackson.codehaus.OutsideJackson1Packages
 recipeList:
   # jaxrs
   - org.openrewrite.java.ChangeType:

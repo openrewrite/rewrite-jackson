@@ -30,6 +30,7 @@ import org.openrewrite.test.RewriteTest;
 import org.openrewrite.xml.tree.Xml;
 
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -1379,6 +1380,68 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void swappedDatabindLeavesVersionToSpringBootAppliedFromTheBuildscriptClasspath() {
+        rewriteRun(
+          spec -> spec.recipe(CODEHAUS_TO_FASTERXML).beforeRecipe(withToolingApi()),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(MAPPER_USER,
+              """
+                import com.fasterxml.jackson.databind.ObjectMapper;
+
+                class Mapper {
+                    ObjectMapper mapper = new ObjectMapper();
+                }
+                """)),
+            //language=groovy
+            buildGradle(
+              """
+                buildscript {
+                    repositories {
+                        mavenCentral()
+                    }
+                    dependencies {
+                        classpath 'org.springframework.boot:spring-boot-gradle-plugin:2.7.18'
+                    }
+                }
+                apply plugin: 'java'
+                apply plugin: 'org.springframework.boot'
+                apply plugin: 'io.spring.dependency-management'
+                repositories {
+                    mavenCentral()
+                }
+                dependencies {
+                    implementation 'org.springframework.boot:spring-boot-starter-json'
+                    implementation 'org.codehaus.jackson:jackson-mapper-asl:1.9.13'
+                }
+                """,
+              """
+                buildscript {
+                    repositories {
+                        mavenCentral()
+                    }
+                    dependencies {
+                        classpath 'org.springframework.boot:spring-boot-gradle-plugin:2.7.18'
+                    }
+                }
+                apply plugin: 'java'
+                apply plugin: 'org.springframework.boot'
+                apply plugin: 'io.spring.dependency-management'
+                repositories {
+                    mavenCentral()
+                }
+                dependencies {
+                    implementation "com.fasterxml.jackson.core:jackson-core"
+                    implementation 'org.springframework.boot:spring-boot-starter-json'
+                    implementation 'com.fasterxml.jackson.core:jackson-databind'
+                }
+                """
+            )
+          )
+        );
+    }
+
+    @Test
     void jackson2DeclaredBesideJackson1KeepsItsVersionUnderSpringDependencyManagement() {
         rewriteRun(
           spec -> spec.recipe(Environment.builder()
@@ -2695,6 +2758,215 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void moduleThatOnlyTestsAMigratedModuleKeepsItsOwnJackson2() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>parent</artifactId>
+                  <version>1</version>
+                  <packaging>pom</packaging>
+                  <modules>
+                      <module>lib</module>
+                      <module>sample</module>
+                      <module>jaxrs</module>
+                  </modules>
+              </project>
+              """
+          ),
+          mavenProject("lib",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <modelVersion>4.0.0</modelVersion>
+                    <artifactId>lib</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-databind</artifactId>
+                            <version>2.6.4</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          ),
+          mavenProject("sample",
+            //language=java
+            srcMainJava(java(MAPPER_USER)),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <modelVersion>4.0.0</modelVersion>
+                    <artifactId>sample</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                            <version>1.9.13</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> actual)
+            )
+          ),
+          mavenProject("jaxrs",
+            // Only its tests reach the migrated sample, so its own library keeps the Jackson 2 it is written against
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <modelVersion>4.0.0</modelVersion>
+                    <artifactId>jaxrs</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.mycompany.app</groupId>
+                            <artifactId>lib</artifactId>
+                            <version>1</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>com.mycompany.app</groupId>
+                            <artifactId>sample</artifactId>
+                            <version>1</version>
+                            <scope>test</scope>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
+
+    @Test
+    void pluginToolsTooOldToReadTheNewestJackson2AreMarked() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-plugin</artifactId>
+                  <version>1</version>
+                  <packaging>maven-plugin</packaging>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.codehaus.jackson</groupId>
+                          <artifactId>jackson-mapper-asl</artifactId>
+                          <version>1.9.13</version>
+                      </dependency>
+                  </dependencies>
+                  <build>
+                      <plugins>
+                          <plugin>
+                              <groupId>org.apache.maven.plugins</groupId>
+                              <artifactId>maven-plugin-plugin</artifactId>
+                              <version>3.3</version>
+                          </plugin>
+                      </plugins>
+                  </build>
+              </project>
+              """,
+            spec -> spec.after(actual -> {
+                assertThat(actual)
+                  .contains("<artifactId>jackson-databind</artifactId>")
+                  .contains("<!--~~(maven-plugin-plugin 3.3 can't read the Java 21 classes of the newest Jackson 2");
+                return actual;
+            })
+          )
+        );
+    }
+
+    @Test
+    void jacksonAnnotationsSharingARaisedVersionPropertyGetsAVersionItHas() {
+        rewriteRun(
+          spec -> spec.recipe(CODEHAUS_TO_FASTERXML),
+          mavenProject("my-app",
+          //language=java
+          srcMainJava(java(
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.type.TypeReference;
+
+              import java.util.Map;
+
+              class Json {
+                  Map<String, String> read(String json) throws Exception {
+                      return new ObjectMapper().readValue(json, new TypeReference<Map<String, String>>() {});
+                  }
+              }
+              """, spec -> spec.after(actual -> actual))),
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <properties>
+                      <jackson-mapper.version>1.9.13</jackson-mapper.version>
+                      <jackson.version>2.8.9</jackson.version>
+                  </properties>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.codehaus.jackson</groupId>
+                          <artifactId>jackson-mapper-asl</artifactId>
+                          <version>${jackson-mapper.version}</version>
+                      </dependency>
+                      <dependency>
+                          <groupId>com.fasterxml.jackson.core</groupId>
+                          <artifactId>jackson-core</artifactId>
+                          <version>${jackson.version}</version>
+                      </dependency>
+                      <dependency>
+                          <groupId>com.fasterxml.jackson.core</groupId>
+                          <artifactId>jackson-databind</artifactId>
+                          <version>${jackson.version}</version>
+                      </dependency>
+                      <dependency>
+                          <groupId>com.fasterxml.jackson.core</groupId>
+                          <artifactId>jackson-annotations</artifactId>
+                          <version>${jackson.version}</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """,
+            spec -> spec.after(actual -> {
+                Matcher property = Pattern.compile("<jackson.version>2\\.(\\d+)\\.\\d+</jackson.version>").matcher(actual);
+                assertThat(property.find()).as(actual).isTrue();
+                assertThat(actual).containsPattern("<artifactId>jackson-annotations</artifactId>\\s*<version>2\\." +
+                                                   property.group(1) + "</version>");
+                return actual;
+            })
+          ))
+        );
+    }
+
+    @Test
     void stepsOfTheDependencyMigrationAreNotRecipesOfTheirOwn() {
         assertThat(Environment.builder().scanRuntimeClasspath("org.openrewrite.java.jackson").build().listRecipes())
           .extracting(Recipe::getName)
@@ -2705,7 +2977,10 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
             "org.openrewrite.java.jackson.codehaus.UpgradeJackson2ForJackson1Modules",
             "org.openrewrite.java.jackson.codehaus.UpgradeTransitiveJackson2ForJackson1Modules",
             "org.openrewrite.java.jackson.codehaus.AddJodaModuleToJackson1ModulesOfJoda",
-            "org.openrewrite.java.jackson.codehaus.AlignJackson2ForJackson1Modules");
+            "org.openrewrite.java.jackson.codehaus.AlignJackson2ForJackson1Modules",
+            "org.openrewrite.java.jackson.codehaus.MigratePropertyNamingStrategy",
+            "org.openrewrite.java.jackson.codehaus.OutsideJackson1Packages",
+            "org.openrewrite.java.jackson.codehaus.FindPluginToolsThatCantReadJackson2");
     }
 
     @Test

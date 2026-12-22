@@ -282,10 +282,71 @@ class CodehausToFasterXMLTest implements RewriteTest {
       }
       """;
 
+    private static String bootParentWithJackson1(String bootVersion) {
+        //language=xml
+        return """
+          <project>
+              <modelVersion>4.0.0</modelVersion>
+              <parent>
+                  <groupId>org.springframework.boot</groupId>
+                  <artifactId>spring-boot-starter-parent</artifactId>
+                  <version>%s</version>
+              </parent>
+              <groupId>com.mycompany.app</groupId>
+              <artifactId>my-app</artifactId>
+              <version>1</version>
+              <dependencies>
+                  <dependency>
+                      <groupId>org.codehaus.jackson</groupId>
+                      <artifactId>jackson-mapper-asl</artifactId>
+                      <version>1.9.13</version>
+                  </dependency>
+              </dependencies>
+          </project>
+          """.formatted(bootVersion);
+    }
+
     @Test
-    void propertyNamingStrategyKeepsItsNamesWhereAParentHoldsJackson2Below212() {
+    void propertyNamingStrategyTakesTheNamesOfJackson2Between27And211() {
         rewriteRun(
-          // The names kept are those of Jackson 2 below 2.12, which the parser's newer jackson-databind doesn't have
+          // The names are those of Jackson 2 below 2.12, which the parser's newer jackson-databind doesn't have
+          spec -> spec.typeValidationOptions(TypeValidation.none())
+            .recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(NAMING_STRATEGIES_OF_JACKSON_1,
+              """
+                import com.fasterxml.jackson.databind.ObjectMapper;
+                import com.fasterxml.jackson.databind.PropertyNamingStrategy;
+
+                class Test {
+                    ObjectMapper snake() {
+                        return new ObjectMapper().setPropertyNamingStrategy(PropertyNamingStrategy.SNAKE_CASE);
+                    }
+                    ObjectMapper lower() {
+                        return new ObjectMapper().setPropertyNamingStrategy(new PropertyNamingStrategy.SnakeCaseStrategy());
+                    }
+                    static class Upper extends PropertyNamingStrategy.PropertyNamingStrategyBase {
+                        @Override
+                        public String translate(String name) {
+                            return name.toUpperCase();
+                        }
+                    }
+                }
+                """
+            )),
+            // Spring Boot 1.5 manages jackson-databind 2.8
+            pomXml(bootParentWithJackson1("1.5.22.RELEASE"), spec -> spec.after(actual -> {
+                assertThat(actual).containsPattern("<artifactId>jackson-databind</artifactId>\\s*</dependency>");
+                return actual;
+            }))
+          )
+        );
+    }
+
+    @Test
+    void propertyNamingStrategyKeepsItsNamesBelowJackson27() {
+        rewriteRun(
           spec -> spec.typeValidationOptions(TypeValidation.none())
             .recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
           mavenProject("my-app",
@@ -311,16 +372,27 @@ class CodehausToFasterXMLTest implements RewriteTest {
                 }
                 """
             )),
+            // Spring Boot 1.3 manages jackson-databind 2.6
+            pomXml(bootParentWithJackson1("1.3.8.RELEASE"), spec -> spec.after(actual -> actual))
+          )
+        );
+    }
+
+    @Test
+    void propertyNamingStrategiesWhereDeclaredJackson2Below212IsMergedIntoTheSwappedOne() {
+        rewriteRun(
+          mavenProject("my-app",
+            //language=java
+            srcMainJava(java(NAMING_STRATEGIES_OF_JACKSON_1, spec -> spec.after(actual -> {
+                assertThat(actual).contains("PropertyNamingStrategies.SNAKE_CASE",
+                  "PropertyNamingStrategies.SnakeCaseStrategy", "PropertyNamingStrategies.NamingBase");
+                return actual;
+            }))),
             //language=xml
             pomXml(
               """
                 <project>
                     <modelVersion>4.0.0</modelVersion>
-                    <parent>
-                        <groupId>org.springframework.boot</groupId>
-                        <artifactId>spring-boot-starter-parent</artifactId>
-                        <version>1.5.22.RELEASE</version>
-                    </parent>
                     <groupId>com.mycompany.app</groupId>
                     <artifactId>my-app</artifactId>
                     <version>1</version>
@@ -330,13 +402,118 @@ class CodehausToFasterXMLTest implements RewriteTest {
                             <artifactId>jackson-mapper-asl</artifactId>
                             <version>1.9.13</version>
                         </dependency>
+                        <dependency>
+                            <groupId>com.fasterxml.jackson.core</groupId>
+                            <artifactId>jackson-databind</artifactId>
+                            <version>2.6.7</version>
+                        </dependency>
                     </dependencies>
                 </project>
                 """,
-              // Spring Boot 1.5 manages jackson-databind 2.8
               spec -> spec.after(actual -> {
-                  assertThat(actual).containsPattern(
-                    "<artifactId>jackson-databind</artifactId>\\s*</dependency>");
+                  assertThat(actual).doesNotContain("2.6.7");
+                  return actual;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
+    void propertyNamingStrategiesWhereAModuleIsAlignedWithASiblingMovingToTheNewestJackson2() {
+        rewriteRun(
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>parent</artifactId>
+                  <version>1</version>
+                  <packaging>pom</packaging>
+                  <modules>
+                      <module>m</module>
+                      <module>c</module>
+                  </modules>
+              </project>
+              """
+          ),
+          mavenProject("m",
+            //language=java
+            srcMainJava(java(
+              """
+                import org.codehaus.jackson.map.ObjectMapper;
+
+                class Mapper {
+                    ObjectMapper mapper = new ObjectMapper();
+                }
+                """,
+              """
+                import com.fasterxml.jackson.databind.ObjectMapper;
+
+                class Mapper {
+                    ObjectMapper mapper = new ObjectMapper();
+                }
+                """
+            )),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <modelVersion>4.0.0</modelVersion>
+                    <artifactId>m</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.sun.jersey</groupId>
+                            <artifactId>jersey-json</artifactId>
+                            <version>1.19</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> actual)
+            )
+          ),
+          mavenProject("c",
+            //language=java
+            srcMainJava(java(NAMING_STRATEGIES_OF_JACKSON_1, spec -> spec.after(actual -> {
+                assertThat(actual).contains("PropertyNamingStrategies.SNAKE_CASE",
+                  "PropertyNamingStrategies.SnakeCaseStrategy", "PropertyNamingStrategies.NamingBase");
+                return actual;
+            }))),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <parent>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>parent</artifactId>
+                        <version>1</version>
+                    </parent>
+                    <modelVersion>4.0.0</modelVersion>
+                    <artifactId>c</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.mycompany.app</groupId>
+                            <artifactId>m</artifactId>
+                            <version>1</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>io.swagger</groupId>
+                            <artifactId>swagger-core</artifactId>
+                            <version>1.5.20</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              // c takes the newest jackson-databind that m gets, and is aligned with it
+              spec -> spec.after(actual -> {
+                  assertThat(actual).contains("<artifactId>jackson-annotations</artifactId>");
                   return actual;
               })
             )
@@ -378,6 +555,65 @@ class CodehausToFasterXMLTest implements RewriteTest {
                 """,
               spec -> spec.after(actual -> actual)
             )
+          )
+        );
+    }
+
+    @Test
+    void copyOfJackson1SourceStaysOnJackson1AndIsMarked() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              package org.codehaus.jackson.util;
+
+              import org.codehaus.jackson.JsonParser;
+
+              public class JsonParserDelegate {
+                  protected JsonParser delegate;
+
+                  public JsonParserDelegate(JsonParser d) {
+                      delegate = d;
+                  }
+              }
+              """,
+            """
+              /*~~(This is a copy of Jackson 1's own source, which the migration leaves on Jackson 1: remove it, or port what it changes to Jackson 2 by hand)~~>*/package org.codehaus.jackson.util;
+
+              import org.codehaus.jackson.JsonParser;
+
+              public class JsonParserDelegate {
+                  protected JsonParser delegate;
+
+                  public JsonParserDelegate(JsonParser d) {
+                      delegate = d;
+                  }
+              }
+              """,
+            spec -> spec.path("src/main/java/org/codehaus/jackson/util/JsonParserDelegate.java")
+          ),
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.JsonParser;
+              import org.codehaus.jackson.util.JsonParserDelegate;
+
+              class Lenient extends JsonParserDelegate {
+                  Lenient(JsonParser d) {
+                      super(d);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.core.JsonParser;
+              import com.fasterxml.jackson.core.util.JsonParserDelegate;
+
+              class Lenient extends JsonParserDelegate {
+                  Lenient(JsonParser d) {
+                      super(d);
+                  }
+              }
+              """
           )
         );
     }
