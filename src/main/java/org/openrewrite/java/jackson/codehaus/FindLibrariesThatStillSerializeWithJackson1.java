@@ -25,12 +25,17 @@ import org.openrewrite.TreeVisitor;
 import org.openrewrite.gradle.trait.GradleDependency;
 import org.openrewrite.groovy.tree.G;
 import org.openrewrite.maven.MavenIsoVisitor;
+import org.openrewrite.maven.tree.Pom;
 import org.openrewrite.maven.tree.ResolvedDependency;
 import org.openrewrite.marker.SearchResult;
 import org.openrewrite.xml.tree.Xml;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+
+import static java.util.Collections.emptySet;
 
 /**
  * Libraries that serialize the application's objects with Jackson 1 at runtime keep doing so after the migration, and
@@ -60,7 +65,11 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
                         Xml.Tag t = super.visitTag(tag, ctx);
                         if (isDependencyTag()) {
                             ResolvedDependency dependency = findDependency(t);
-                            String message = dependency == null ? null : message(dependency);
+                            Set<String> modules = new HashSet<>();
+                            for (Pom pom : getResolutionResult().getProjectPoms().values()) {
+                                modules.add(pom.getGroupId() + ":" + pom.getArtifactId());
+                            }
+                            String message = dependency == null ? null : message(dependency, modules);
                             if (message != null) {
                                 return SearchResult.found(t, message);
                             }
@@ -69,7 +78,7 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
                     }
                 };
         TreeVisitor<?, ExecutionContext> gradle = new GradleDependency.Matcher().asVisitor((dependency, ctx) -> {
-            String message = message(dependency.getResolvedDependency());
+            String message = message(dependency.getResolvedDependency(), emptySet());
             return message == null ? dependency.getTree() : SearchResult.found(dependency.getTree(), message);
         });
         return new TreeVisitor<Tree, ExecutionContext>() {
@@ -88,10 +97,14 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
         };
     }
 
-    private static @Nullable String message(ResolvedDependency dependency) {
+    /**
+     * @param modules The {@code groupId:artifactId} of each module of the build. Dubbo's own modules that depend on its
+     *                REST protocol are left alone, as the protocol's own dependency on RESTEasy's provider is marked.
+     */
+    private static @Nullable String message(ResolvedDependency dependency, Set<String> modules) {
         String message = message(dependency.getGroupId(), dependency.getArtifactId(), dependency.getVersion());
         if (message == null) {
-            message = dubboRestMessage(dependency);
+            message = dubboRestMessage(dependency, modules);
         }
         if (message != null) {
             return message;
@@ -109,7 +122,7 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
             }
             message = message(library.getGroupId(), library.getArtifactId(), library.getVersion());
             if (message == null) {
-                message = dubboRestMessage(library);
+                message = dubboRestMessage(library, modules);
             }
             if (message != null) {
                 return "Brings in " + library.getGroupId() + ":" + library.getArtifactId() + ":" + library.getVersion() +
@@ -119,8 +132,9 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
         return null;
     }
 
-    private static @Nullable String dubboRestMessage(ResolvedDependency dependency) {
+    private static @Nullable String dubboRestMessage(ResolvedDependency dependency, Set<String> modules) {
         if ("dubbo-rpc-rest".equals(dependency.getArtifactId()) &&
+            !modules.contains(dependency.getGroupId() + ":" + dependency.getArtifactId()) &&
             dependency.findDependency("org.jboss.resteasy", "resteasy-jackson-provider") != null) {
             return SERIALIZES + "Dubbo's REST protocol, through RESTEasy's Jackson provider; replace that with " +
                    "resteasy-jackson2-provider";

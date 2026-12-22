@@ -20,6 +20,8 @@ import org.openrewrite.DocumentExample;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.openrewrite.java.Assertions.mavenProject;
 import static org.openrewrite.maven.Assertions.pomXml;
 
 class FindLibrariesThatStillSerializeWithJackson1Test implements RewriteTest {
@@ -201,6 +203,78 @@ class FindLibrariesThatStillSerializeWithJackson1Test implements RewriteTest {
                   </dependencies>
               </project>
               """
+          )
+        );
+    }
+
+    @Test
+    void dubbosOwnModulesThatDependOnItsRestProtocolAreLeftAlone() {
+        rewriteRun(
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>org.apache.dubbo</groupId>
+                  <artifactId>dubbo-parent</artifactId>
+                  <version>2.7.23</version>
+                  <packaging>pom</packaging>
+                  <modules>
+                      <module>dubbo-rpc-rest</module>
+                      <module>dubbo-all</module>
+                  </modules>
+              </project>
+              """
+          ),
+          mavenProject("dubbo-rpc-rest",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <parent>
+                        <groupId>org.apache.dubbo</groupId>
+                        <artifactId>dubbo-parent</artifactId>
+                        <version>2.7.23</version>
+                    </parent>
+                    <artifactId>dubbo-rpc-rest</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.jboss.resteasy</groupId>
+                            <artifactId>resteasy-jackson-provider</artifactId>
+                            <version>3.0.20.Final</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(actual -> {
+                  assertThat(actual).contains("<!--~~(Serializes with Jackson 1").contains("RESTEasy's Jackson provider");
+                  return actual;
+              })
+            )
+          ),
+          mavenProject("dubbo-all",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <parent>
+                        <groupId>org.apache.dubbo</groupId>
+                        <artifactId>dubbo-parent</artifactId>
+                        <version>2.7.23</version>
+                    </parent>
+                    <artifactId>dubbo-all</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.apache.dubbo</groupId>
+                            <artifactId>dubbo-rpc-rest</artifactId>
+                            <version>2.7.23</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
           )
         );
     }
