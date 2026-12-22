@@ -3006,6 +3006,160 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void bytecodeChecksBelowJava8AreMarked() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <properties>
+                      <java.level>7</java.level>
+                  </properties>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.codehaus.jackson</groupId>
+                          <artifactId>jackson-mapper-asl</artifactId>
+                          <version>1.9.13</version>
+                      </dependency>
+                  </dependencies>
+                  <build>
+                      <plugins>
+                          <plugin>
+                              <artifactId>maven-enforcer-plugin</artifactId>
+                              <executions>
+                                  <execution>
+                                      <goals>
+                                          <goal>enforce</goal>
+                                      </goals>
+                                      <configuration>
+                                          <rules>
+                                              <enforceBytecodeVersion>
+                                                  <maxJdkVersion>1.${java.level}</maxJdkVersion>
+                                              </enforceBytecodeVersion>
+                                          </rules>
+                                      </configuration>
+                                  </execution>
+                              </executions>
+                          </plugin>
+                      </plugins>
+                  </build>
+              </project>
+              """,
+            spec -> spec.after(actual -> {
+                assertThat(actual)
+                  .contains("<!--~~(Jackson 2 is Java 8 bytecode from 2.13 on, and this build's enforceBytecodeVersion " +
+                            "allows only Java 7: raise the build to Java 8, or exclude Jackson 2 from the rule)~~>--><dependency>")
+                  .contains("<artifactId>jackson-databind</artifactId>");
+                return actual;
+            })
+          )
+        );
+    }
+
+    @Test
+    void bytecodeChecksOfJava8AreLeftAlone() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <properties>
+                      <java.level>8</java.level>
+                  </properties>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.codehaus.jackson</groupId>
+                          <artifactId>jackson-mapper-asl</artifactId>
+                          <version>1.9.13</version>
+                      </dependency>
+                  </dependencies>
+                  <build>
+                      <plugins>
+                          <plugin>
+                              <artifactId>maven-enforcer-plugin</artifactId>
+                              <executions>
+                                  <execution>
+                                      <goals>
+                                          <goal>enforce</goal>
+                                      </goals>
+                                      <configuration>
+                                          <rules>
+                                              <enforceBytecodeVersion>
+                                                  <maxJdkVersion>1.${java.level}</maxJdkVersion>
+                                              </enforceBytecodeVersion>
+                                          </rules>
+                                      </configuration>
+                                  </execution>
+                              </executions>
+                          </plugin>
+                      </plugins>
+                  </build>
+              </project>
+              """,
+            spec -> spec.after(actual -> {
+                assertThat(actual)
+                  .doesNotContain("~~(")
+                  .contains("<artifactId>jackson-databind</artifactId>");
+                return actual;
+            })
+          )
+        );
+    }
+
+    @Test
+    void jenkinsPluginParentsOfJava7AreMarked() {
+        rewriteRun(
+          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <parent>
+                      <groupId>org.jenkins-ci.plugins</groupId>
+                      <artifactId>plugin</artifactId>
+                      <version>2.11</version>
+                  </parent>
+                  <artifactId>my-plugin</artifactId>
+                  <version>1</version>
+                  <packaging>hpi</packaging>
+                  <repositories>
+                      <repository>
+                          <id>repo.jenkins-ci.org</id>
+                          <url>https://repo.jenkins-ci.org/public/</url>
+                      </repository>
+                  </repositories>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.codehaus.jackson</groupId>
+                          <artifactId>jackson-jaxrs</artifactId>
+                          <version>1.9.13</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """,
+            spec -> spec.after(actual -> {
+                assertThat(actual)
+                  .contains("<!--~~(Jackson 2 is Java 8 bytecode from 2.13 on, and this build's enforceBytecodeVersion " +
+                            "allows only Java 7: raise the build to Java 8, or exclude Jackson 2 from the rule)~~>--><dependency>")
+                  .contains("<artifactId>jackson-jaxrs-json-provider</artifactId>");
+                return actual;
+            })
+          )
+        );
+    }
+
+    @Test
     void pluginToolsTooOldToReadTheNewestJackson2AreMarked() {
         rewriteRun(
           spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),

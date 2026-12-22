@@ -160,6 +160,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
         recipes.add(new LeaveJackson2VersionsToSpringDependencyManagement());
         recipes.add(new MoveAddedDependenciesAheadOfTasks());
         recipes.add(new FindPluginToolsThatCantReadJackson2());
+        recipes.add(new FindBytecodeChecksThatRejectJackson2());
         recipes.add(new InModulesWith(new FindJodaTimeOlderThanJacksonDatatypeJodaNeeds(), usesJackson1()));
         return recipes;
     }
