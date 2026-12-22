@@ -34,13 +34,12 @@ import static java.util.Arrays.asList;
 @EqualsAndHashCode(callSuper = false)
 class InModulesWith extends ScanningRecipe<InModulesWith.Accumulator> {
 
-    @SuppressWarnings("rawtypes")
-    ScanningRecipe delegate;
+    Recipe delegate;
 
     @SuppressWarnings("rawtypes")
     List<ScanningRecipe> conditions;
 
-    InModulesWith(ScanningRecipe<?> delegate, ScanningRecipe<?>... conditions) {
+    InModulesWith(Recipe delegate, ScanningRecipe<?>... conditions) {
         this.delegate = delegate;
         this.conditions = asList(conditions);
     }
@@ -68,7 +67,7 @@ class InModulesWith extends ScanningRecipe<InModulesWith.Accumulator> {
     @Override
     public Accumulator getInitialValue(ExecutionContext ctx) {
         Accumulator acc = new Accumulator();
-        acc.delegate = delegate.getInitialValue(ctx);
+        acc.delegate = delegate instanceof ScanningRecipe ? ((ScanningRecipe<?>) delegate).getInitialValue(ctx) : null;
         for (ScanningRecipe<?> condition : conditions) {
             acc.conditions.add(condition.getInitialValue(ctx));
         }
@@ -78,7 +77,8 @@ class InModulesWith extends ScanningRecipe<InModulesWith.Accumulator> {
     @Override
     @SuppressWarnings("unchecked")
     public TreeVisitor<?, ExecutionContext> getScanner(Accumulator acc) {
-        TreeVisitor<?, ExecutionContext> delegateScanner = delegate.getScanner(acc.delegate);
+        TreeVisitor<?, ExecutionContext> delegateScanner = delegate instanceof ScanningRecipe ?
+                ((ScanningRecipe<Object>) delegate).getScanner(acc.delegate) : TreeVisitor.noop();
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
@@ -96,7 +96,8 @@ class InModulesWith extends ScanningRecipe<InModulesWith.Accumulator> {
     @Override
     @SuppressWarnings("unchecked")
     public TreeVisitor<?, ExecutionContext> getVisitor(Accumulator acc) {
-        TreeVisitor<?, ExecutionContext> delegateVisitor = delegate.getVisitor(acc.delegate);
+        TreeVisitor<?, ExecutionContext> delegateVisitor = delegate instanceof ScanningRecipe ?
+                ((ScanningRecipe<Object>) delegate).getVisitor(acc.delegate) : delegate.getVisitor();
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {

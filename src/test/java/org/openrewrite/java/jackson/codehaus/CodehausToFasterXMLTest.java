@@ -802,6 +802,62 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     @Test
+    void jacksonDatatypeJodaNeedingANewerJodaTimeThanTheParentPinsIsMarked() {
+        rewriteRun(
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          // As in meteo, whose parent pins joda-time 2.0 and checks the versions of the dependencies in the build
+          mavenProject("core",
+            //language=java
+            srcMainJava(java(
+              """
+                import org.codehaus.jackson.map.ObjectMapper;
+                import org.joda.time.DateTime;
+
+                class Events {
+                    ObjectMapper mapper = new ObjectMapper();
+                    DateTime at;
+                }
+                """,
+              spec -> spec.after(actual -> actual)
+            )),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <parent>
+                        <groupId>com.ning</groupId>
+                        <artifactId>metrics.base-pom</artifactId>
+                        <version>0.0.20</version>
+                    </parent>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>core</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.jackson</groupId>
+                            <artifactId>jackson-mapper-asl</artifactId>
+                        </dependency>
+                        <dependency>
+                            <groupId>joda-time</groupId>
+                            <artifactId>joda-time</artifactId>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(pom -> {
+                  assertThat(pom).containsPattern("<!--~~\\(jackson-datatype-joda 2\\.\\d+\\.\\d+ depends on joda-time [\\d.]+, " +
+                                                  "but this module resolves joda-time 2\\.0, [^)]*\\)~~>--><dependency>\\s*" +
+                                                  "<groupId>com\\.fasterxml\\.jackson\\.datatype</groupId>\\s*" +
+                                                  "<artifactId>jackson-datatype-joda</artifactId>");
+                  return pom;
+              })
+            )
+          )
+        );
+    }
+
+    @Test
     void customSerializerFactoryOfAnOptionalJackson1AdapterStaysOnJackson1() {
         rewriteRun(
           // Every recipe of the migration leaves such a module alone, those that move Jackson 1 code of their own too

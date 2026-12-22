@@ -54,8 +54,9 @@ public class CodehausDependencyToFasterXML extends Recipe {
                          "the Jackson 2 artifacts of each Maven module with those of the modules it depends on, as " +
                          "Gradle would resolve them. Leaves the version of what a Spring dependency management plugin " +
                          "or a parent manages to it. Carries the swap into the `maven-shade-plugin` and " +
-                         "`maven-assembly-plugin` configuration of the modules it changes, and marks a " +
-                         "`maven-plugin-plugin` too old to read the Jackson 2 it brings.";
+                         "`maven-assembly-plugin` configuration of the modules it changes. Marks a " +
+                         "`maven-plugin-plugin` too old to read the Jackson 2 it brings, and a `jackson-datatype-joda` " +
+                         "that depends on a newer joda-time than the module resolves.";
 
     static final String CODEHAUS = "org.codehaus.jackson";
 
@@ -158,6 +159,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
         recipes.add(new LeaveJackson2VersionsToSpringDependencyManagement());
         recipes.add(new MoveAddedDependenciesAheadOfTasks());
         recipes.add(new FindPluginToolsThatCantReadJackson2());
+        recipes.add(new InModulesWith(new FindJodaTimeOlderThanJacksonDatatypeJodaNeeds(), usesJackson1()));
         return recipes;
     }
 
