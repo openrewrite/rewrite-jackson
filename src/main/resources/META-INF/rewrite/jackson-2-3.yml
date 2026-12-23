@@ -137,17 +137,18 @@ recipeList:
   - org.openrewrite.maven.RemoveManagedDependency:
       groupId: com.fasterxml.jackson.datatype
       artifactId: jackson-datatype-jsr310
-  - org.openrewrite.java.dependencies.ChangeDependency:
-      oldGroupId: com.fasterxml.jackson.core
-      oldArtifactId: jackson-core
-      newGroupId: tools.jackson.core
-      newArtifactId: jackson-core
-      newVersion: 3.1.x
+  # First, so that it manages the other dependencies when they are renamed
   - org.openrewrite.java.dependencies.ChangeDependency:
       oldGroupId: com.fasterxml.jackson
       oldArtifactId: jackson-bom
       newGroupId: tools.jackson
       newArtifactId: jackson-bom
+      newVersion: 3.1.x
+  - org.openrewrite.java.dependencies.ChangeDependency:
+      oldGroupId: com.fasterxml.jackson.core
+      oldArtifactId: jackson-core
+      newGroupId: tools.jackson.core
+      newArtifactId: jackson-core
       newVersion: 3.1.x
   - org.openrewrite.java.dependencies.ChangeDependency:
       oldGroupId: com.fasterxml.jackson.core

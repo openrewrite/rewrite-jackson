@@ -409,6 +409,36 @@ class Jackson3DependenciesTest implements RewriteTest {
     }
 
     @Test
+    void dependenciesManagedByBomInGradleStayWithoutVersion() {
+        rewriteRun(spec -> spec.beforeRecipe(withToolingApi()),
+          buildGradle(
+            //language=gradle
+            """
+              plugins {
+                  id("java-library")
+              }
+
+              repositories {
+                  mavenCentral()
+              }
+
+              dependencies {
+                  implementation(platform("com.fasterxml.jackson:jackson-bom:2.19.0"))
+                  implementation("com.fasterxml.jackson.core:jackson-core")
+                  implementation("com.fasterxml.jackson.core:jackson-databind")
+              }
+              """,
+            spec -> spec.after(gradle ->
+              assertThat(gradle)
+                .containsPattern("tools\\.jackson:jackson-bom:3\\.\\d+\\.\\d+")
+                .contains("\"tools.jackson.core:jackson-core\"")
+                .contains("\"tools.jackson.core:jackson-databind\"")
+                .actual())
+          )
+        );
+    }
+
+    @Test
     void jacksonBom() {
         rewriteRun(
           pomXml(
