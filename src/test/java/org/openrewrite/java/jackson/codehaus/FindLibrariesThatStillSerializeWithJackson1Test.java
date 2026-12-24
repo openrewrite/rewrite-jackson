@@ -247,10 +247,7 @@ class FindLibrariesThatStillSerializeWithJackson1Test implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(actual -> {
-                  assertThat(actual).contains("<!--~~(Serializes with Jackson 1").contains("RESTEasy's Jackson provider");
-                  return actual;
-              })
+              spec -> spec.after(actual -> assertThat(actual).contains("<!--~~(Serializes with Jackson 1").contains("RESTEasy's Jackson provider").actual())
             )
           ),
           mavenProject("dubbo-all",

@@ -38,17 +38,17 @@ import org.openrewrite.test.TypeValidation;
 
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
-import static org.openrewrite.maven.Assertions.pomXml;
-import static org.openrewrite.java.Assertions.srcMainJava;
 import static org.openrewrite.java.Assertions.mavenProject;
+import static org.openrewrite.java.Assertions.srcMainJava;
+import static org.openrewrite.maven.Assertions.pomXml;
 import static org.openrewrite.scala.Assertions.scala;
+import static org.openrewrite.test.RewriteTest.fromRuntimeClasspath;
 import static org.openrewrite.xml.Assertions.xml;
 
 class CodehausToFasterXMLTest implements RewriteTest {
@@ -339,10 +339,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                 """
             )),
             // Spring Boot 1.5 manages jackson-databind 2.8
-            pomXml(bootParentWithJackson1("1.5.22.RELEASE"), spec -> spec.after(actual -> {
-                assertThat(actual).containsPattern("<artifactId>jackson-databind</artifactId>\\s*</dependency>");
-                return actual;
-            }))
+            pomXml(bootParentWithJackson1("1.5.22.RELEASE"), spec -> spec.after(actual -> assertThat(actual).containsPattern("<artifactId>jackson-databind</artifactId>\\s*</dependency>").actual()))
           )
         );
     }
@@ -404,10 +401,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(actual -> {
-                  assertThat(actual).doesNotContain("<artifactId>jackson-databind</artifactId>");
-                  return actual;
-              })
+              spec -> spec.after(actual -> assertThat(actual).doesNotContain("<artifactId>jackson-databind</artifactId>").actual())
             )
           )
         );
@@ -419,13 +413,10 @@ class CodehausToFasterXMLTest implements RewriteTest {
           spec -> spec.recipeFromResources("org.openrewrite.java.jackson.CodehausClassesToFasterXML"),
           mavenProject("my-app",
             //language=java
-            srcMainJava(java(NAMING_STRATEGIES_OF_JACKSON_1, spec -> spec.after(actual -> {
-                assertThat(actual)
-                  .contains("PropertyNamingStrategies.SNAKE_CASE", "PropertyNamingStrategies.SnakeCaseStrategy",
-                    "PropertyNamingStrategies.NamingBase")
-                  .doesNotContain("CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES");
-                return actual;
-            }))),
+            srcMainJava(java(NAMING_STRATEGIES_OF_JACKSON_1, spec -> spec.after(actual -> assertThat(actual)
+                        .contains("PropertyNamingStrategies.SNAKE_CASE", "PropertyNamingStrategies.SnakeCaseStrategy",
+                                "PropertyNamingStrategies.NamingBase")
+                        .doesNotContain("CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES").actual()))),
             //language=xml
             pomXml(
               """
@@ -792,12 +783,9 @@ class CodehausToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(pom -> {
-                  assertThat(pom)
-                    .containsOnlyOnce("<artifactId>jackson-databind</artifactId>")
-                    .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>");
-                  return pom;
-              })
+              spec -> spec.after(pom -> assertThat(pom)
+                          .containsOnlyOnce("<artifactId>jackson-databind</artifactId>")
+                          .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>").actual())
             )
           )
         );
@@ -847,13 +835,10 @@ class CodehausToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(pom -> {
-                  assertThat(pom).containsPattern("<!--~~\\(jackson-datatype-joda 2\\.\\d+\\.\\d+ depends on joda-time [\\d.]+, " +
-                                                  "but this module resolves joda-time 2\\.0, [^)]*\\)~~>--><dependency>\\s*" +
-                                                  "<groupId>com\\.fasterxml\\.jackson\\.datatype</groupId>\\s*" +
-                                                  "<artifactId>jackson-datatype-joda</artifactId>");
-                  return pom;
-              })
+              spec -> spec.after(pom -> assertThat(pom).containsPattern("<!--~~\\(jackson-datatype-joda 2\\.\\d+\\.\\d+ depends on joda-time [\\d.]+, " +
+                          "but this module resolves joda-time 2\\.0, [^)]*\\)~~>--><dependency>\\s*" +
+                          "<groupId>com\\.fasterxml\\.jackson\\.datatype</groupId>\\s*" +
+                          "<artifactId>jackson-datatype-joda</artifactId>").actual())
             )
           )
         );
@@ -909,10 +894,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(pom -> {
-                  assertThat(pom).contains("<artifactId>jackson-datatype-joda</artifactId>").doesNotContain("~~");
-                  return pom;
-              })
+              spec -> spec.after(pom -> assertThat(pom).contains("<artifactId>jackson-datatype-joda</artifactId>").doesNotContain("~~").actual())
             )
           )
         );
@@ -941,10 +923,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                 }
               }
               """,
-            spec -> spec.after(actual -> {
-                assertThat(actual).containsPattern("/\\*~~\\(Scala reserves `with` as a keyword[^)]*\\)~~>\\*/m\\.getSerializationConfig\\.with\\(");
-                return actual;
-            })
+            spec -> spec.after(actual -> assertThat(actual).containsPattern("/\\*~~\\(Scala reserves `with` as a keyword[^)]*\\)~~>\\*/m\\.getSerializationConfig\\.with\\(").actual())
           )
         );
     }
@@ -1052,11 +1031,8 @@ class CodehausToFasterXMLTest implements RewriteTest {
         rewriteRun(
           mavenProject("my-app",
             //language=java
-            srcMainJava(java(NAMING_STRATEGIES_OF_JACKSON_1, spec -> spec.after(actual -> {
-                assertThat(actual).contains("PropertyNamingStrategies.SNAKE_CASE",
-                  "PropertyNamingStrategies.SnakeCaseStrategy", "PropertyNamingStrategies.NamingBase");
-                return actual;
-            }))),
+            srcMainJava(java(NAMING_STRATEGIES_OF_JACKSON_1, spec -> spec.after(actual -> assertThat(actual).contains("PropertyNamingStrategies.SNAKE_CASE",
+                        "PropertyNamingStrategies.SnakeCaseStrategy", "PropertyNamingStrategies.NamingBase").actual()))),
             //language=xml
             pomXml(
               """
@@ -1079,10 +1055,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(actual -> {
-                  assertThat(actual).doesNotContain("2.6.7");
-                  return actual;
-              })
+              spec -> spec.after(actual -> assertThat(actual).doesNotContain("2.6.7").actual())
             )
           )
         );
@@ -1150,11 +1123,8 @@ class CodehausToFasterXMLTest implements RewriteTest {
           ),
           mavenProject("c",
             //language=java
-            srcMainJava(java(NAMING_STRATEGIES_OF_JACKSON_1, spec -> spec.after(actual -> {
-                assertThat(actual).contains("PropertyNamingStrategies.SNAKE_CASE",
-                  "PropertyNamingStrategies.SnakeCaseStrategy", "PropertyNamingStrategies.NamingBase");
-                return actual;
-            }))),
+            srcMainJava(java(NAMING_STRATEGIES_OF_JACKSON_1, spec -> spec.after(actual -> assertThat(actual).contains("PropertyNamingStrategies.SNAKE_CASE",
+                        "PropertyNamingStrategies.SnakeCaseStrategy", "PropertyNamingStrategies.NamingBase").actual()))),
             //language=xml
             pomXml(
               """
@@ -1181,10 +1151,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                 </project>
                 """,
               // c takes the newest jackson-databind that m gets, and is aligned with it
-              spec -> spec.after(actual -> {
-                  assertThat(actual).contains("<artifactId>jackson-annotations</artifactId>");
-                  return actual;
-              })
+              spec -> spec.after(actual -> assertThat(actual).contains("<artifactId>jackson-annotations</artifactId>").actual())
             )
           )
         );
@@ -1195,11 +1162,8 @@ class CodehausToFasterXMLTest implements RewriteTest {
         rewriteRun(
           mavenProject("my-app",
             //language=java
-            srcMainJava(java(NAMING_STRATEGIES_OF_JACKSON_1, spec -> spec.after(actual -> {
-                assertThat(actual).contains("PropertyNamingStrategies.SNAKE_CASE",
-                  "PropertyNamingStrategies.SnakeCaseStrategy", "PropertyNamingStrategies.NamingBase");
-                return actual;
-            }))),
+            srcMainJava(java(NAMING_STRATEGIES_OF_JACKSON_1, spec -> spec.after(actual -> assertThat(actual).contains("PropertyNamingStrategies.SNAKE_CASE",
+                        "PropertyNamingStrategies.SnakeCaseStrategy", "PropertyNamingStrategies.NamingBase").actual()))),
             //language=xml
             pomXml(
               """
@@ -1545,9 +1509,9 @@ class CodehausToFasterXMLTest implements RewriteTest {
     }
 
     private static void assertTargetTypesExist(String recipe, int atLeast, String... artifacts) throws Exception {
-        List<String> types = targetTypes(RewriteTest.fromRuntimeClasspath(recipe)).toList();
+        List<String> types = targetTypes(fromRuntimeClasspath(recipe)).toList();
         assertThat(types).hasSizeGreaterThanOrEqualTo(atLeast);
-        List<Path> jars = JavaParser.dependenciesFromResources(new InMemoryExecutionContext(), artifacts);
+        var jars = JavaParser.dependenciesFromResources(new InMemoryExecutionContext(), artifacts);
         URL[] jackson2 = new URL[jars.size()];
         for (var i = 0; i < jars.size(); i++) {
             jackson2[i] = jars.get(i).toUri().toURL();
@@ -1820,11 +1784,8 @@ class CodehausToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(actual -> {
-                  assertThat(actual).contains("<artifactId>jackson-databind</artifactId>", "<artifactId>jackson-datatype-joda</artifactId>")
-                    .doesNotContain("org.codehaus.jackson");
-                  return actual;
-              }))
+              spec -> spec.after(actual -> assertThat(actual).contains("<artifactId>jackson-databind</artifactId>", "<artifactId>jackson-datatype-joda</artifactId>")
+                          .doesNotContain("org.codehaus.jackson").actual()))
           )
         );
     }
@@ -1954,7 +1915,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
               """,
             spec -> spec.afterRecipe(cu -> {
                 // The read the try block holds still throws the IOException its catch clause names
-                List<String> reads = new JavaIsoVisitor<List<String>>() {
+                var reads = new JavaIsoVisitor<List<String>>() {
                     @Override
                     public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, List<String> found) {
                         if ("readValue".equals(method.getSimpleName())) {
@@ -1965,7 +1926,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                         }
                         return super.visitMethodInvocation(method, found);
                     }
-                }.reduce(cu, new ArrayList<>());
+                }.reduce(cu, new ArrayList<String>());
                 assertThat(reads).hasSize(1);
             })
           )
@@ -2161,8 +2122,12 @@ class CodehausToFasterXMLTest implements RewriteTest {
           // the marked call doesn't compile against the library, which ChangeType moves to Jackson 2 in the call's type
           spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build())
             .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "jackson-core-asl", "jackson-mapper-asl",
-              "jackson-annotations-2", "jackson-core-2", "jackson-databind-2")
+            .classpathFromResources(new InMemoryExecutionContext(),
+              "jackson-core-asl",
+              "jackson-mapper-asl",
+              "jackson-annotations-2",
+              "jackson-core-2",
+              "jackson-databind-2")
             //language=java
             .dependsOn("""
               package org.apache.avro;
@@ -2244,8 +2209,12 @@ class CodehausToFasterXMLTest implements RewriteTest {
           // the marked argument doesn't compile against Jackson 2's SimpleModule, which is what the marker is for
           spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build())
             .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "jackson-core-asl", "jackson-mapper-asl",
-              "jackson-annotations-2", "jackson-core-2", "jackson-databind-2")
+            .classpathFromResources(new InMemoryExecutionContext(),
+              "jackson-core-asl",
+              "jackson-mapper-asl",
+              "jackson-annotations-2",
+              "jackson-core-2",
+              "jackson-databind-2")
             //language=java
             .dependsOn(
               """

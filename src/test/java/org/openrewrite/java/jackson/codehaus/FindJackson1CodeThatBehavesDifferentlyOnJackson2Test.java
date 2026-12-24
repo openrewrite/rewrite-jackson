@@ -18,6 +18,7 @@ package org.openrewrite.java.jackson.codehaus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
@@ -245,8 +246,8 @@ class FindJackson1CodeThatBehavesDifferentlyOnJackson2Test implements RewriteTes
         );
     }
 
-    @ParameterizedTest
     @CsvSource({"mockito-core,5.11.0", "mockito-inline,4.11.0"})
+    @ParameterizedTest
     void mocksOfFinalConfigsWithMockitosInlineMockMaker(String artifactId, String version) {
         rewriteRun(
           mavenProject("my-app",
@@ -288,9 +289,9 @@ class FindJackson1CodeThatBehavesDifferentlyOnJackson2Test implements RewriteTes
     }
 
     @ParameterizedTest
-    @CsvSource({"true", "false"})
+    @ValueSource(booleans = {true, false})
     void mocksOfFinalConfigsWhereAMockitoExtensionsFileSelectsTheInlineMockMaker(boolean parsedAsText) {
-        String mockMaker = "src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker";
+        var mockMaker = "src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker";
         rewriteRun(
           mavenProject("my-app",
             //language=java

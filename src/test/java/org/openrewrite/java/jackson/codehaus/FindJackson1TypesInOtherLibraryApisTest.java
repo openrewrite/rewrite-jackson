@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.jackson.codehaus;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -26,9 +27,7 @@ import static org.openrewrite.java.Assertions.java;
 
 class FindJackson1TypesInOtherLibraryApisTest implements RewriteTest {
 
-    /**
-     * A library built on Jackson 1, as Avro 1.7 is, that is a dependency rather than a source of the project.
-     */
+    /// A library built on Jackson 1, as Avro 1.7 is, that is a dependency rather than a source of the project.
     //language=java
     private static final String SCHEMA = """
       package org.apache.avro;
@@ -54,9 +53,7 @@ class FindJackson1TypesInOtherLibraryApisTest implements RewriteTest {
       }
       """;
 
-    /**
-     * A library that declares a generic method a subclass inherits, as Mockito's {@code ArgumentMatchers.any} is.
-     */
+    /// A library that declares a generic method a subclass inherits, as Mockito's `ArgumentMatchers.any` is.
     //language=java
     private static final String MATCHERS = """
       package org.mockito;
@@ -74,10 +71,8 @@ class FindJackson1TypesInOtherLibraryApisTest implements RewriteTest {
       }
       """;
 
-    /**
-     * Avro 1.7's {@code JsonProperties}, which declares {@code getJsonProp} for its subclasses, such as {@code Schema.Field},
-     * whose constructor takes the default value as a Jackson 1 {@code JsonNode}.
-     */
+    /// Avro 1.7's `JsonProperties`, which declares `getJsonProp` for its subclasses, such as `Schema.Field`,
+    /// whose constructor takes the default value as a Jackson 1 `JsonNode`.
     //language=java
     private static final String JSON_PROPERTIES = """
       package org.apache.avro.seventeen;
@@ -160,113 +155,6 @@ class FindJackson1TypesInOtherLibraryApisTest implements RewriteTest {
     }
 
     @Test
-    void jackson1TypesAsTypeArgumentsOfOtherLibrariesAreLeftAlone() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.JsonNode;
-              import org.codehaus.jackson.map.ObjectMapper;
-
-              import java.util.ArrayList;
-              import java.util.List;
-              import java.util.Optional;
-
-              class Nodes {
-                  JsonNode first(ObjectMapper mapper, List<JsonNode> nodes) throws Exception {
-                      List<JsonNode> copy = new ArrayList<>(nodes);
-                      copy.add(mapper.readTree("{}"));
-                      return Optional.ofNullable(copy.get(0)).orElse(null);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void genericMethodsInheritedFromAnotherClassAreLeftAlone() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.JsonNode;
-              import org.mockito.Mockito;
-
-              import static org.mockito.Mockito.any;
-
-              class Matching {
-                  JsonNode match() {
-                      JsonNode node = Mockito.any(JsonNode.class);
-                      return node == null ? any(JsonNode.class) : node;
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void anonymousSubclassesOfJackson1TypesAreLeftAlone() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.JsonFactory;
-              import org.codehaus.jackson.JsonParser;
-              import org.codehaus.jackson.map.ObjectMapper;
-              import org.codehaus.jackson.util.JsonParserDelegate;
-
-              class Anonymous {
-                  JsonParser wrap(JsonParser parser, ObjectMapper mapper) {
-                      JsonFactory factory = new JsonFactory(mapper) {
-                      };
-                      return new JsonParserDelegate(parser) {
-                          @Override
-                          public String getText() throws java.io.IOException {
-                              return super.getText().trim();
-                          }
-                      };
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void classesOfTheSourcesAreLeftAlone() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.JsonNode;
-
-              class Holder {
-                  JsonNode value;
-
-                  JsonNode get() {
-                      return value;
-                  }
-              }
-              """
-          ),
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.JsonNode;
-
-              class User {
-                  JsonNode read(Holder holder) {
-                      return holder.get();
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void avroFieldConstructorAndInheritedJsonProp() {
         rewriteRun(
           //language=java
@@ -305,21 +193,132 @@ class FindJackson1TypesInOtherLibraryApisTest implements RewriteTest {
         );
     }
 
-    @Test
-    void nullForEachJackson1ParameterIsLeftAlone() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.apache.avro.seventeen.RecordSchema;
+    @Nested
+    class NoChange {
 
-              class Fields {
-                  RecordSchema.Field field(RecordSchema schema) {
-                      return new RecordSchema.Field("count", schema, null, null);
+        @Test
+        void jackson1TypesAsTypeArgumentsOfOtherLibrariesAreLeftAlone() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.codehaus.jackson.JsonNode;
+                  import org.codehaus.jackson.map.ObjectMapper;
+
+                  import java.util.ArrayList;
+                  import java.util.List;
+                  import java.util.Optional;
+
+                  class Nodes {
+                      JsonNode first(ObjectMapper mapper, List<JsonNode> nodes) throws Exception {
+                          List<JsonNode> copy = new ArrayList<>(nodes);
+                          copy.add(mapper.readTree("{}"));
+                          return Optional.ofNullable(copy.get(0)).orElse(null);
+                      }
                   }
-              }
-              """
-          )
-        );
+                  """
+              )
+            );
+        }
+
+        @Test
+        void genericMethodsInheritedFromAnotherClassAreLeftAlone() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.codehaus.jackson.JsonNode;
+                  import org.mockito.Mockito;
+
+                  import static org.mockito.Mockito.any;
+
+                  class Matching {
+                      JsonNode match() {
+                          JsonNode node = Mockito.any(JsonNode.class);
+                          return node == null ? any(JsonNode.class) : node;
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void anonymousSubclassesOfJackson1TypesAreLeftAlone() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.codehaus.jackson.JsonFactory;
+                  import org.codehaus.jackson.JsonParser;
+                  import org.codehaus.jackson.map.ObjectMapper;
+                  import org.codehaus.jackson.util.JsonParserDelegate;
+
+                  class Anonymous {
+                      JsonParser wrap(JsonParser parser, ObjectMapper mapper) {
+                          JsonFactory factory = new JsonFactory(mapper) {
+                          };
+                          return new JsonParserDelegate(parser) {
+                              @Override
+                              public String getText() throws java.io.IOException {
+                                  return super.getText().trim();
+                              }
+                          };
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void classesOfTheSourcesAreLeftAlone() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.codehaus.jackson.JsonNode;
+
+                  class Holder {
+                      JsonNode value;
+
+                      JsonNode get() {
+                          return value;
+                      }
+                  }
+                  """
+              ),
+              //language=java
+              java(
+                """
+                  import org.codehaus.jackson.JsonNode;
+
+                  class User {
+                      JsonNode read(Holder holder) {
+                          return holder.get();
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void nullForEachJackson1ParameterIsLeftAlone() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.apache.avro.seventeen.RecordSchema;
+
+                  class Fields {
+                      RecordSchema.Field field(RecordSchema schema) {
+                          return new RecordSchema.Field("count", schema, null, null);
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }

@@ -189,10 +189,7 @@ class MigrateJackson1MappersOfJodaModulesTest implements RewriteTest {
                 """
             )),
             //language=xml
-            pomXml(pom(""), spec -> spec.after(actual -> {
-                assertThat(actual).contains("jackson-databind").doesNotContain("jackson-datatype-joda");
-                return actual;
-            }))
+            pomXml(pom(""), spec -> spec.after(actual -> assertThat(actual).contains("jackson-databind").doesNotContain("jackson-datatype-joda").actual()))
           )
         );
     }

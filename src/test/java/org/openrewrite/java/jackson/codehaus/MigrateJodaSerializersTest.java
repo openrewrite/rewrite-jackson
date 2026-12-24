@@ -23,7 +23,6 @@ import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 import org.openrewrite.test.TypeValidation;
 
-
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.test.RewriteTest.fromRuntimeClasspath;
 
@@ -34,8 +33,13 @@ class MigrateJodaSerializersTest implements RewriteTest {
         spec
           .recipe(fromRuntimeClasspath("org.openrewrite.java.jackson.codehaus.MigrateJodaSerializers"))
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-core-asl", "jackson-mapper-asl", "jackson-annotations-2", "jackson-core-2", "jackson-databind-2",
-            "jackson-datatype-joda", "joda-time"));
+            "jackson-core-asl",
+            "jackson-mapper-asl",
+            "jackson-annotations-2",
+            "jackson-core-2",
+            "jackson-databind-2",
+            "jackson-datatype-joda",
+            "joda-time"));
     }
 
     @DocumentExample

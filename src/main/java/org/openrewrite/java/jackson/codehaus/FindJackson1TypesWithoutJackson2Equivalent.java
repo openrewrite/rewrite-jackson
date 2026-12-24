@@ -17,11 +17,7 @@ package org.openrewrite.java.jackson.codehaus;
 
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
-import org.openrewrite.ExecutionContext;
-import org.openrewrite.Preconditions;
-import org.openrewrite.ScanningRecipe;
-import org.openrewrite.Tree;
-import org.openrewrite.TreeVisitor;
+import org.openrewrite.*;
 import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
@@ -358,12 +354,12 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
             return "Jackson 2 handles Joda types in jackson-datatype-joda: register com.fasterxml.jackson.datatype.joda.JodaModule " +
                    "with ObjectMapper.registerModule, or name its serializers in com.fasterxml.jackson.datatype.joda.ser and .deser";
         }
-        if (type.equals("org.codehaus.jackson.map.ser.CustomSerializerFactory")) {
+        if ("org.codehaus.jackson.map.ser.CustomSerializerFactory".equals(type)) {
             return "Jackson 2 has no CustomSerializerFactory: add the serializers to a com.fasterxml.jackson.databind.module.SimpleModule " +
                    "with addSerializer and register it with ObjectMapper.registerModule; addSerializer also applies to subclasses, " +
                    "where addSpecificMapping did not, so override findSerializer of the module's SimpleSerializers to keep a mapping exact";
         }
-        if (type.equals("org.codehaus.jackson.map.deser.CustomDeserializerFactory")) {
+        if ("org.codehaus.jackson.map.deser.CustomDeserializerFactory".equals(type)) {
             return "Jackson 2 has no CustomDeserializerFactory: add the deserializers to a com.fasterxml.jackson.databind.module.SimpleModule " +
                    "with addDeserializer and register it with ObjectMapper.registerModule";
         }

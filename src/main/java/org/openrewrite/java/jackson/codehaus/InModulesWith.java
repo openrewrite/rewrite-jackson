@@ -61,6 +61,7 @@ class InModulesWith extends ScanningRecipe<InModulesWith.Accumulator> {
 
     static class Accumulator {
         @Nullable Object delegate;
+
         final List<Object> conditions = new ArrayList<>();
     }
 

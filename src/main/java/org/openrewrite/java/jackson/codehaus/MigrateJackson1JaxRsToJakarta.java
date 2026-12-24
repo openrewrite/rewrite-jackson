@@ -31,6 +31,8 @@ import org.openrewrite.maven.tree.ResolvedDependency;
 
 import java.util.*;
 
+import static java.util.Collections.newSetFromMap;
+
 /**
  * The Jackson 2 counterparts of Jackson 1's {@code jackson-jaxrs} and {@code jackson-xc} are built on {@code javax.ws.rs}
  * and {@code javax.xml.bind}, which a Jakarta EE 9+ or Spring Boot 3+ application doesn't have, so that, for example,
@@ -199,7 +201,7 @@ public class MigrateJackson1JaxRsToJakarta extends ScanningRecipe<MigrateJackson
             if (!gradleProject.isPresent()) {
                 return false;
             }
-            Set<ResolvedDependency> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+            Set<ResolvedDependency> seen = newSetFromMap(new IdentityHashMap<>());
             for (GradleDependencyConfiguration configuration : gradleProject.get().getConfigurations()) {
                 Deque<ResolvedDependency> queue = new ArrayDeque<>(configuration.getResolved());
                 while (!queue.isEmpty()) {

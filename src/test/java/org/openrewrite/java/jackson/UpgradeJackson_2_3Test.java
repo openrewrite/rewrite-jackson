@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.jackson;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -549,93 +550,6 @@ class UpgradeJackson_2_3Test implements RewriteTest {
     }
 
     @Test
-    void jsonFormatPatternIsKept() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonFormat;
-
-              import java.time.LocalDate;
-
-              class Event {
-                  @JsonFormat(pattern = "yyyy-MM-dd")
-                  LocalDate date;
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void migratedMapperStaysUnchanged() {
-        rewriteRun(
-          spec -> spec.parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(),
-              "jackson-core-3",
-              "jackson-databind-3")),
-          //language=java
-          java(
-            """
-              import tools.jackson.databind.ObjectMapper;
-              import tools.jackson.databind.json.JsonMapper;
-
-              class Test {
-                  private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder().build();
-                  private static final ObjectMapper PLAIN = new ObjectMapper();
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void codeAlreadyOnJackson3StaysUnchanged() {
-        rewriteRun(
-          mavenProject("project",
-            srcMainJava(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-
-                  @JsonIgnoreProperties(ignoreUnknown = true)
-                  class Model {
-                      String name;
-
-                      Model() {
-                      }
-
-                      private Model(String name) {
-                          this.name = name;
-                      }
-                  }
-                  """
-              )
-            ),
-            pomXml(
-              //language=xml
-              """
-                <project>
-                    <modelVersion>4.0.0</modelVersion>
-                    <groupId>org.example</groupId>
-                    <artifactId>example</artifactId>
-                    <version>1.0.0</version>
-                    <dependencies>
-                        <dependency>
-                            <groupId>tools.jackson.core</groupId>
-                            <artifactId>jackson-databind</artifactId>
-                            <version>3.0.0</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """
-            )
-          )
-        );
-    }
-
-    @Test
     void chainedConfigurationOnNewObjectMapper() {
         rewriteRun(
           //language=java
@@ -997,5 +911,96 @@ class UpgradeJackson_2_3Test implements RewriteTest {
             )
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void jsonFormatPatternIsKept() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.annotation.JsonFormat;
+
+                  import java.time.LocalDate;
+
+                  class Event {
+                      @JsonFormat(pattern = "yyyy-MM-dd")
+                      LocalDate date;
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void migratedMapperStaysUnchanged() {
+            rewriteRun(
+              spec -> spec.parser(JavaParser.fromJavaVersion()
+                .classpathFromResources(new InMemoryExecutionContext(),
+                  "jackson-core-3",
+                  "jackson-databind-3")),
+              //language=java
+              java(
+                """
+                  import tools.jackson.databind.ObjectMapper;
+                  import tools.jackson.databind.json.JsonMapper;
+
+                  class Test {
+                      private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder().build();
+                      private static final ObjectMapper PLAIN = new ObjectMapper();
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void codeAlreadyOnJackson3StaysUnchanged() {
+            rewriteRun(
+              mavenProject("project",
+                srcMainJava(
+                  //language=java
+                  java(
+                    """
+                      import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+                      @JsonIgnoreProperties(ignoreUnknown = true)
+                      class Model {
+                          String name;
+
+                          Model() {
+                          }
+
+                          private Model(String name) {
+                              this.name = name;
+                          }
+                      }
+                      """
+                  )
+                ),
+                pomXml(
+                  //language=xml
+                  """
+                    <project>
+                        <modelVersion>4.0.0</modelVersion>
+                        <groupId>org.example</groupId>
+                        <artifactId>example</artifactId>
+                        <version>1.0.0</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>tools.jackson.core</groupId>
+                                <artifactId>jackson-databind</artifactId>
+                                <version>3.0.0</version>
+                            </dependency>
+                        </dependencies>
+                    </project>
+                    """
+                )
+              )
+            );
+        }
     }
 }

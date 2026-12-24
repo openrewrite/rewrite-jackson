@@ -17,11 +17,7 @@ package org.openrewrite.java.jackson.codehaus;
 
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
-import org.openrewrite.ExecutionContext;
-import org.openrewrite.Preconditions;
-import org.openrewrite.Recipe;
-import org.openrewrite.Tree;
-import org.openrewrite.TreeVisitor;
+import org.openrewrite.*;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.java.JavaTemplate;
@@ -33,11 +29,7 @@ import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.TypeUtils;
 import org.openrewrite.marker.SearchResult;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Jackson 2 moved some per-direction features, such as {@code AUTO_DETECT_FIELDS}, to {@code MapperFeature}, so a
@@ -150,9 +142,9 @@ public class MigrateMapperFeatureSettings extends Recipe {
                         if (state == null) {
                             arguments.add(m.getArguments().get(1));
                         }
-                        maybeAddImport("org.codehaus.jackson.map.annotate.JsonSerialize");
                         maybeRemoveImport("org.codehaus.jackson.map.SerializationConfig");
                         maybeRemoveImport("org.codehaus.jackson.map.SerializationConfig.Feature");
+                        maybeAddImport("org.codehaus.jackson.map.annotate.JsonSerialize");
                         J.MethodInvocation set = template
                                 .imports("org.codehaus.jackson.map.annotate.JsonSerialize")
                                 .javaParser(jackson1(ctx))

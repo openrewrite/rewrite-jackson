@@ -21,11 +21,7 @@ import org.openrewrite.gradle.marker.GradleDependencyConfiguration;
 import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.java.tree.JavaSourceFile;
 import org.openrewrite.java.tree.JavaType;
-import org.openrewrite.maven.tree.Dependency;
-import org.openrewrite.maven.tree.GroupArtifact;
-import org.openrewrite.maven.tree.MavenResolutionResult;
-import org.openrewrite.maven.tree.ResolvedDependency;
-import org.openrewrite.maven.tree.Scope;
+import org.openrewrite.maven.tree.*;
 import org.openrewrite.xml.tree.Xml;
 
 import java.nio.file.Path;
@@ -53,15 +49,21 @@ class MigratedJackson2Versions {
 
     private static class Module {
         boolean gradle;
+
         @Nullable GroupArtifact id;
+
         @Nullable String managedDatabind;
+
         boolean springManaged;
         boolean declaresJackson1;
         boolean declaresOptionalJackson1;
         boolean declaresMapper;
         boolean reachesJackson1;
+
         @Nullable String declaredDatabind;
+
         @Nullable String reachedDatabind;
+
         final Set<GroupArtifact> mainDependencies = new HashSet<>();
     }
 

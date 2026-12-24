@@ -32,7 +32,10 @@ class FindJackson1TypesWithoutJackson2EquivalentTest implements RewriteTest {
         spec
           .recipe(new FindJackson1TypesWithoutJackson2Equivalent())
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-core-asl", "jackson-mapper-asl", "jackson-databind-2", "jackson-core-2"));
+            "jackson-core-asl",
+            "jackson-mapper-asl",
+            "jackson-databind-2",
+            "jackson-core-2"));
     }
 
     @DocumentExample
@@ -177,7 +180,11 @@ class FindJackson1TypesWithoutJackson2EquivalentTest implements RewriteTest {
         rewriteRun(
           // a Jackson 2 SimpleModule takes no Jackson 1 deserializer, which is the compile error the marker explains
           spec -> spec.typeValidationOptions(TypeValidation.none()).parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "jackson-core-asl", "jackson-mapper-asl", "jackson-databind-2", "jackson-core-2")
+            .classpathFromResources(new InMemoryExecutionContext(),
+              "jackson-core-asl",
+              "jackson-mapper-asl",
+              "jackson-databind-2",
+              "jackson-core-2")
             //language=java
             .dependsOn(
               """
