@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.jackson.codehaus;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -579,14 +580,12 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(actual -> {
+              spec -> spec.after(actual ->
                   // jackson-databind alone has 2.6.7.x patch releases, which jackson-datatype-joda can't take
                   assertThat(actual)
-                    .doesNotContain("2.6.7.")
-                    .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.6\\.7</version>")
-                    .containsPattern("<artifactId>jackson-datatype-joda</artifactId>\\s*<version>2\\.6\\.7</version>");
-                  return actual;
-              })
+                          .doesNotContain("2.6.7.")
+                          .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.6\\.7</version>")
+                          .containsPattern("<artifactId>jackson-datatype-joda</artifactId>\\s*<version>2\\.6\\.7</version>").actual())
             )
           )
         );
@@ -621,53 +620,12 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(actual -> {
+              spec -> spec.after(actual ->
                   // jackson-annotations reaches the module through the swapped jackson-databind, at its version
                   assertThat(actual)
-                    .doesNotContain("<dependencyManagement>")
-                    .doesNotContain("jackson-annotations")
-                    .doesNotContain("org.codehaus.jackson");
-                  return actual;
-              })
-            )
-          )
-        );
-    }
-
-    @Test
-    void transitiveJackson2IsNotHeldBackWhereJackson26OrNewerIsDeclared() {
-        rewriteRun(
-          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
-          mavenProject("my-app",
-            //language=java
-            srcMainJava(java(MAPPER_USER)),
-            //language=xml
-            pomXml(
-              """
-                <project>
-                    <modelVersion>4.0.0</modelVersion>
-                    <groupId>com.mycompany.app</groupId>
-                    <artifactId>my-app</artifactId>
-                    <version>1</version>
-                    <dependencies>
-                        <dependency>
-                            <groupId>com.fasterxml.jackson.core</groupId>
-                            <artifactId>jackson-databind</artifactId>
-                            <version>2.12.7</version>
-                        </dependency>
-                        <dependency>
-                            <groupId>org.apache.avro</groupId>
-                            <artifactId>avro</artifactId>
-                            <version>1.7.7</version>
-                        </dependency>
-                        <dependency>
-                            <groupId>org.glassfish.jersey.media</groupId>
-                            <artifactId>jersey-media-json-jackson</artifactId>
-                            <version>2.22.2</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """
+                          .doesNotContain("<dependencyManagement>")
+                          .doesNotContain("jackson-annotations")
+                          .doesNotContain("org.codehaus.jackson").actual())
             )
           )
         );
@@ -702,14 +660,12 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(actual -> {
+              spec -> spec.after(actual ->
                   // the swapped jackson-databind is the newest 2.x, which jersey's transitive Jackson 2 mustn't be pinned below
                   assertThat(actual)
-                    .doesNotContain("<dependencyManagement>")
-                    .doesNotContain("org.codehaus.jackson")
-                    .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.(?!6\\.)\\d+\\.\\d+</version>");
-                  return actual;
-              })
+                          .doesNotContain("<dependencyManagement>")
+                          .doesNotContain("org.codehaus.jackson")
+                          .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.(?!6\\.)\\d+\\.\\d+</version>").actual())
             )
           )
         );
@@ -807,15 +763,12 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(actual -> {
-                  assertThat(actual).doesNotContain("org.codehaus.jackson");
-                  return actual;
-              }).afterRecipe(doc -> {
+              spec -> spec.after(actual -> assertThat(actual).doesNotContain("org.codehaus.jackson").actual()).afterRecipe(doc -> {
                   // elasticsearch, declared first, brings jackson-core 2.8.1 as near as the swapped jackson-databind
                   // brings its own, so Maven would take the older one, against which jackson-databind doesn't compile
                   MavenResolutionResult mrr = doc.getMarkers().findFirst(MavenResolutionResult.class).orElseThrow();
                   String databind = mrr.findDependencies("com.fasterxml.jackson.core", "jackson-databind", Scope.Compile)
-                    .get(0).getVersion();
+                    .getFirst().getVersion();
                   assertThat(mrr.findDependencies("com.fasterxml.jackson.core", "jackson-core", Scope.Compile))
                     .isNotEmpty()
                     .allSatisfy(d -> assertThat(d.getVersion()).isEqualTo(databind));
@@ -884,65 +837,6 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                             <groupId>io.dropwizard.metrics</groupId>
                             <artifactId>metrics-json</artifactId>
                             <version>3.1.0</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """
-            )
-          )
-        );
-    }
-
-    @Test
-    void jackson2Below26IsKeptWithoutJackson1() {
-        rewriteRun(
-          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
-          //language=xml
-          pomXml(
-            """
-              <project>
-                  <modelVersion>4.0.0</modelVersion>
-                  <groupId>com.mycompany.app</groupId>
-                  <artifactId>my-app</artifactId>
-                  <version>1</version>
-                  <dependencies>
-                      <dependency>
-                          <groupId>com.fasterxml.jackson.core</groupId>
-                          <artifactId>jackson-databind</artifactId>
-                          <version>2.4.0</version>
-                      </dependency>
-                  </dependencies>
-              </project>
-              """
-          )
-        );
-    }
-
-    @Test
-    void declaredJackson2VersionIsKept() {
-        rewriteRun(
-          spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
-          mavenProject("my-app",
-            //language=java
-            srcMainJava(java(MAPPER_USER)),
-            //language=xml
-            pomXml(
-              """
-                <project>
-                    <modelVersion>4.0.0</modelVersion>
-                    <groupId>com.mycompany.app</groupId>
-                    <artifactId>my-app</artifactId>
-                    <version>1</version>
-                    <dependencies>
-                        <dependency>
-                            <groupId>com.fasterxml.jackson.core</groupId>
-                            <artifactId>jackson-databind</artifactId>
-                            <version>2.12.7</version>
-                        </dependency>
-                        <dependency>
-                            <groupId>org.apache.avro</groupId>
-                            <artifactId>avro</artifactId>
-                            <version>1.7.7</version>
                         </dependency>
                     </dependencies>
                 </project>
@@ -1088,7 +982,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
-    void testScopeWhenOnlyTestsUseJackson1() {
+    void scopeWhenOnlyTestsUseJackson1() {
         rewriteRun(
           spec -> spec.recipe(new CodehausDependencyToFasterXML("2.14.x")),
           mavenProject("my-app",
@@ -1213,11 +1107,9 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                 """,
               spec -> spec.after(actual -> {
                   assertThat(actual.indexOf("dependencies {"))
-                    .as(actual)
-                    .isGreaterThanOrEqualTo(0)
+                          .as(actual).isNotNegative()
                     .isLessThan(actual.indexOf("test {"));
-                  assertThat(actual).startsWith("dependencies {");
-                  return actual;
+                  return assertThat(actual).startsWith("dependencies {").actual();
               })
             )
           )
@@ -1258,14 +1150,11 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                 </project>
                 """,
               // jackson-jaxrs-json-provider brings jackson-module-jaxb-annotations, which needs javax.xml.bind
-              spec -> spec.after(actual -> {
-                  assertThat(actual)
-                    .contains("<groupId>com.fasterxml.jackson.jakarta.rs</groupId>")
-                    .contains("<artifactId>jackson-jakarta-rs-json-provider</artifactId>")
-                    .doesNotContain("jackson-jaxrs-json-provider")
-                    .doesNotContain("org.codehaus.jackson");
-                  return actual;
-              })
+              spec -> spec.after(actual -> assertThat(actual)
+                          .contains("<groupId>com.fasterxml.jackson.jakarta.rs</groupId>")
+                          .contains("<artifactId>jackson-jakarta-rs-json-provider</artifactId>")
+                          .doesNotContain("jackson-jaxrs-json-provider")
+                          .doesNotContain("org.codehaus.jackson").actual())
             )
           )
         );
@@ -1306,13 +1195,10 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                 </project>
                 """,
               // Jersey 2 brings the javax JAX-RS API, which the Jakarta provider doesn't implement
-              spec -> spec.after(actual -> {
-                  assertThat(actual)
-                    .contains("<artifactId>jackson-jaxrs-json-provider</artifactId>")
-                    .doesNotContain("jakarta.rs")
-                    .doesNotContain("org.codehaus.jackson");
-                  return actual;
-              })
+              spec -> spec.after(actual -> assertThat(actual)
+                          .contains("<artifactId>jackson-jaxrs-json-provider</artifactId>")
+                          .doesNotContain("jakarta.rs")
+                          .doesNotContain("org.codehaus.jackson").actual())
             )
           )
         );
@@ -1582,7 +1468,9 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         rewriteRun(
           spec -> spec.recipe(new CodehausDependencyToFasterXML("2.x"))
             .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-              "jackson-core-asl", "jackson-mapper-asl", "jackson-jaxrs-1")),
+              "jackson-core-asl",
+              "jackson-mapper-asl",
+              "jackson-jaxrs-1")),
           mavenProject("my-app",
             //language=java
             srcMainJava(java(
@@ -1625,21 +1513,16 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(pom -> {
-                  assertThat(pom).containsPattern("<artifactId>jackson-annotations</artifactId>\\s*<version>[^<]+</version>\\s*</dependency>");
-                  return pom;
-              })
+              spec -> spec.after(pom -> assertThat(pom).containsPattern("<artifactId>jackson-annotations</artifactId>\\s*<version>[^<]+</version>\\s*</dependency>").actual())
             )
           )
         );
     }
 
-    /**
-     * The parent manages {@code jackson-mapper-asl} and the module declares it without a version, as in gwt-test-utils,
-     * jetstream and openrtb2x. Both are swapped, and the swapped, versionless {@code jackson-databind} stays the module's
-     * only declaration of it: Maven {@code AddDependency} resolves the module against the parent's management as it was
-     * before the run, so it doesn't see the swapped declaration and isn't run where a declared Jackson 1 swaps to it.
-     */
+    /// The parent manages `jackson-mapper-asl` and the module declares it without a version, as in gwt-test-utils,
+    /// jetstream and openrtb2x. Both are swapped, and the swapped, versionless `jackson-databind` stays the module's
+    /// only declaration of it: Maven `AddDependency` resolves the module against the parent's management as it was
+    /// before the run, so it doesn't see the swapped declaration and isn't run where a declared Jackson 1 swaps to it.
     @Test
     void versionManagedByParentLeavesOneDeclaration() {
         rewriteRun(
@@ -1667,10 +1550,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                   </dependencyManagement>
               </project>
               """,
-            spec -> spec.after(pom -> {
-                assertThat(pom).containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>");
-                return pom;
-            })
+            spec -> spec.after(pom -> assertThat(pom).containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>").actual())
           ),
           mavenProject("my-app",
             srcMainJava(java(MAPPER_USER)),
@@ -1720,7 +1600,9 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
         rewriteRun(
           spec -> spec.recipe(new CodehausDependencyToFasterXML("2.x"))
             .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-              "jackson-core-asl", "jackson-mapper-asl", "jackson-jaxrs-1")),
+              "jackson-core-asl",
+              "jackson-mapper-asl",
+              "jackson-jaxrs-1")),
           //language=xml
           pomXml(
             """
@@ -1782,11 +1664,9 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(pom -> {
-                  assertThat(pom).containsPattern("<artifactId>jackson-annotations</artifactId>\\s*<version>2\\.\\d+</version>\\s*</dependency>");
-                  assertThat(pom).containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>\\s*<scope>test</scope>");
-                  return pom;
-              })
+              spec -> spec.after(pom -> assertThat(pom)
+                          .containsPattern("<artifactId>jackson-annotations</artifactId>\\s*<version>2\\.\\d+</version>\\s*</dependency>")
+                          .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>\\s*<scope>test</scope>").actual())
             )
           )
         );
@@ -1910,50 +1790,6 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     }
 
     @Test
-    void coreAndAnnotationsLeftAloneWhereJackson1OnlyArrivesTransitively() {
-        rewriteRun(
-          spec -> spec.recipe(new CodehausDependencyToFasterXML("2.x")),
-          mavenProject("my-app",
-            //language=java
-            srcMainJava(java(
-              """
-                class NoJackson1 {
-                }
-                """
-            )),
-            //language=xml
-            pomXml(
-              """
-                <project>
-                    <modelVersion>4.0.0</modelVersion>
-                    <groupId>com.mycompany.app</groupId>
-                    <artifactId>my-app</artifactId>
-                    <version>1</version>
-                    <dependencies>
-                        <dependency>
-                            <groupId>org.apache.avro</groupId>
-                            <artifactId>avro</artifactId>
-                            <version>1.7.7</version>
-                        </dependency>
-                        <dependency>
-                            <groupId>com.fasterxml.jackson.datatype</groupId>
-                            <artifactId>jackson-datatype-joda</artifactId>
-                            <version>2.8.11</version>
-                        </dependency>
-                        <dependency>
-                            <groupId>com.fasterxml.jackson.core</groupId>
-                            <artifactId>jackson-databind</artifactId>
-                            <version>2.9.9</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """
-            )
-          )
-        );
-    }
-
-    @Test
     void assemblyDependencySetFollowsTheSwap() {
         rewriteRun(
           spec -> spec.recipe(new CodehausDependencyToFasterXML("2.12.x")),
@@ -2042,79 +1878,6 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                 </assembly>
                 """,
               spec -> spec.path("src/main/assemblies/plugin.xml")
-            )
-          )
-        );
-    }
-
-    @Test
-    void packagingLeftAloneWhereJackson1OnlyArrivesTransitively() {
-        rewriteRun(
-          spec -> spec.recipe(new CodehausDependencyToFasterXML("2.12.x")),
-          mavenProject("my-job",
-            //language=java
-            srcMainJava(java(
-              """
-                class NoJackson1 {
-                }
-                """
-            )),
-            //language=xml
-            pomXml(
-              """
-                <project>
-                    <modelVersion>4.0.0</modelVersion>
-                    <groupId>com.mycompany.app</groupId>
-                    <artifactId>my-job</artifactId>
-                    <version>1</version>
-                    <dependencies>
-                        <dependency>
-                            <groupId>org.apache.avro</groupId>
-                            <artifactId>avro</artifactId>
-                            <version>1.7.7</version>
-                        </dependency>
-                    </dependencies>
-                    <build>
-                        <plugins>
-                            <plugin>
-                                <groupId>org.apache.maven.plugins</groupId>
-                                <artifactId>maven-shade-plugin</artifactId>
-                                <version>3.2.4</version>
-                                <configuration>
-                                    <artifactSet>
-                                        <includes>
-                                            <include>org.apache.avro:avro</include>
-                                            <include>org.codehaus.jackson:*</include>
-                                        </includes>
-                                    </artifactSet>
-                                    <relocations>
-                                        <relocation>
-                                            <pattern>org.codehaus.jackson</pattern>
-                                            <shadedPattern>com.mycompany.shaded.jackson</shadedPattern>
-                                        </relocation>
-                                    </relocations>
-                                </configuration>
-                            </plugin>
-                        </plugins>
-                    </build>
-                </project>
-                """
-            ),
-            //language=xml
-            xml(
-              """
-                <assembly>
-                    <id>dist</id>
-                    <dependencySets>
-                        <dependencySet>
-                            <includes>
-                                <include>org.codehaus.jackson:jackson-core-asl</include>
-                            </includes>
-                        </dependencySet>
-                    </dependencySets>
-                </assembly>
-                """,
-              spec -> spec.path("src/main/assembly/dist.xml")
             )
           )
         );
@@ -2447,10 +2210,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(pom -> {
-                  assertThat(pom).contains("<artifactId>jackson-databind</artifactId>").doesNotContain("org.codehaus.jackson");
-                  return pom;
-              })
+              spec -> spec.after(pom -> assertThat(pom).contains("<artifactId>jackson-databind</artifactId>").doesNotContain("org.codehaus.jackson").actual())
             )
           ),
           mavenProject("sink",
@@ -2502,13 +2262,10 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </build>
                 </project>
                 """,
-              spec -> spec.after(pom -> {
-                  assertThat(pom)
-                    .doesNotContain("org.codehaus.jackson")
-                    .contains("<include>com.fasterxml.jackson.core:jackson-databind</include>")
-                    .contains("<pattern>com.fasterxml.jackson</pattern>");
-                  return pom;
-              })
+              spec -> spec.after(pom -> assertThat(pom)
+                          .doesNotContain("org.codehaus.jackson")
+                          .contains("<include>com.fasterxml.jackson.core:jackson-databind</include>")
+                          .contains("<pattern>com.fasterxml.jackson</pattern>").actual())
             )
           )
         );
@@ -2562,16 +2319,13 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </build>
                 </project>
                 """,
-              spec -> spec.after(pom -> {
-                  assertThat(pom)
-                    .doesNotContain("org.codehaus.jackson")
-                    // Jackson 2 split jaxrs between the json, base and cfg packages, and the classes of the root
-                    // package between jackson-core and jackson-databind
-                    .contains("<pattern>com.fasterxml.jackson.jaxrs</pattern>")
-                    .contains("<include>com.fasterxml.jackson.core.*</include>")
-                    .contains("<include>com.fasterxml.jackson.databind.*</include>");
-                  return pom;
-              })
+              spec -> spec.after(pom -> assertThat(pom)
+                          .doesNotContain("org.codehaus.jackson")
+                          // Jackson 2 split jaxrs between the json, base and cfg packages, and the classes of the root
+                          // package between jackson-core and jackson-databind
+                          .contains("<pattern>com.fasterxml.jackson.jaxrs</pattern>")
+                          .contains("<include>com.fasterxml.jackson.core.*</include>")
+                          .contains("<include>com.fasterxml.jackson.databind.*</include>").actual())
             )
           )
         );
@@ -2722,13 +2476,10 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                   </dependencies>
               </project>
               """,
-            spec -> spec.after(pom -> {
-                assertThat(pom)
-                  .contains("<artifactId>jackson-module-jaxb-annotations</artifactId>")
-                  .doesNotContain("2.1.5</version>\n        </dependency>\n    </dependencies>\n</project>")
-                  .containsPattern("<artifactId>jackson-module-jaxb-annotations</artifactId>\\s*<version>2\\.(1\\d|[2-9]\\d)\\.\\d+</version>");
-                return pom;
-            })
+            spec -> spec.after(pom -> assertThat(pom)
+                        .contains("<artifactId>jackson-module-jaxb-annotations</artifactId>")
+                        .doesNotContain("2.1.5</version>\n        </dependency>\n    </dependencies>\n</project>")
+                        .containsPattern("<artifactId>jackson-module-jaxb-annotations</artifactId>\\s*<version>2\\.(1\\d|[2-9]\\d)\\.\\d+</version>").actual())
           )
         );
     }
@@ -2739,7 +2490,9 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
           spec -> spec
             .recipe(new CodehausDependencyToFasterXML("2.x"))
             .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-              "jackson-core-asl", "jackson-mapper-asl", "joda-time")),
+              "jackson-core-asl",
+              "jackson-mapper-asl",
+              "joda-time")),
           mavenProject("my-app",
             //language=java
             srcMainJava(java(
@@ -2771,11 +2524,8 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(pom -> {
-                  assertThat(pom).containsPattern(
-                    "<artifactId>jackson-datatype-joda</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>");
-                  return pom;
-              })
+              spec -> spec.after(pom -> assertThat(pom).containsPattern(
+                          "<artifactId>jackson-datatype-joda</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>").actual())
             )
           )
         );
@@ -2824,7 +2574,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
     private static void assertJackson2Aligned(Xml.Document pom) {
         MavenResolutionResult mrr = pom.getMarkers().findFirst(MavenResolutionResult.class).orElseThrow();
         String databind = mrr.findDependencies("com.fasterxml.jackson.core", "jackson-databind", Scope.Test)
-          .get(0).getVersion();
+          .getFirst().getVersion();
         assertThat(databind).doesNotStartWith("2.6.");
         for (String ga : List.of("com.fasterxml.jackson.core:jackson-core", "com.fasterxml.jackson.core:jackson-annotations",
           "com.fasterxml.jackson.datatype:jackson-datatype-joda")) {
@@ -2893,10 +2643,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                 </project>
                 """,
               // api's swapped jackson-jaxrs-json-provider is of the newest Jackson 2, which web aligns with
-              spec -> spec.after(actual -> {
-                  assertThat(actual).contains("<artifactId>jackson-databind</artifactId>");
-                  return actual;
-              })
+              spec -> spec.after(actual -> assertThat(actual).contains("<artifactId>jackson-databind</artifactId>").actual())
             )
           )
         );
@@ -3050,13 +2797,10 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                   </build>
               </project>
               """,
-            spec -> spec.after(actual -> {
-                assertThat(actual)
-                  .contains("<!--~~(Jackson 2 is Java 8 bytecode from 2.13 on, and this build's enforceBytecodeVersion " +
-                            "allows only Java 7: raise the build to Java 8, or exclude Jackson 2 from the rule)~~>--><dependency>")
-                  .contains("<artifactId>jackson-databind</artifactId>");
-                return actual;
-            })
+            spec -> spec.after(actual -> assertThat(actual)
+                        .contains("<!--~~(Jackson 2 is Java 8 bytecode from 2.13 on, and this build's enforceBytecodeVersion " +
+                                "allows only Java 7: raise the build to Java 8, or exclude Jackson 2 from the rule)~~>--><dependency>")
+                        .contains("<artifactId>jackson-databind</artifactId>").actual())
           )
         );
     }
@@ -3106,12 +2850,9 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                   </build>
               </project>
               """,
-            spec -> spec.after(actual -> {
-                assertThat(actual)
-                  .doesNotContain("~~(")
-                  .contains("<artifactId>jackson-databind</artifactId>");
-                return actual;
-            })
+            spec -> spec.after(actual -> assertThat(actual)
+                        .doesNotContain("~~(")
+                        .contains("<artifactId>jackson-databind</artifactId>").actual())
           )
         );
     }
@@ -3147,12 +2888,9 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                   </build>
               </project>
               """,
-            spec -> spec.after(actual -> {
-                assertThat(actual)
-                  .contains("<artifactId>jackson-databind</artifactId>")
-                  .contains("<!--~~(maven-plugin-plugin 3.3 can't read the Java 21 classes of the newest Jackson 2");
-                return actual;
-            })
+            spec -> spec.after(actual -> assertThat(actual)
+                        .contains("<artifactId>jackson-databind</artifactId>")
+                        .contains("<!--~~(maven-plugin-plugin 3.3 can't read the Java 21 classes of the newest Jackson 2").actual())
           )
         );
     }
@@ -3217,12 +2955,9 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     </build>
                 </project>
                 """,
-              spec -> spec.after(actual -> {
-                  assertThat(actual)
-                    .contains("<artifactId>jackson-databind</artifactId>")
-                    .contains("<!--~~(maven-plugin-plugin 3.4 can't read the Java 21 classes of the newest Jackson 2");
-                  return actual;
-              })
+              spec -> spec.after(actual -> assertThat(actual)
+                          .contains("<artifactId>jackson-databind</artifactId>")
+                          .contains("<!--~~(maven-plugin-plugin 3.4 can't read the Java 21 classes of the newest Jackson 2").actual())
             )
           )
         );
@@ -3285,11 +3020,10 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
             spec -> spec.after(actual -> {
                 Matcher property = Pattern.compile("<jackson.version>2\\.(\\d+)\\.\\d+</jackson.version>").matcher(actual);
                 assertThat(property.find()).as(actual).isTrue();
-                assertThat(actual).containsPattern("<artifactId>jackson-annotations</artifactId>\\s*<version>2\\." +
-                                                   property.group(1) + "</version>")
-                  .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>\\$\\{jackson.version}</version>")
-                  .doesNotContain("Unable to download");
-                return actual;
+                return assertThat(actual).containsPattern("<artifactId>jackson-annotations</artifactId>\\s*<version>2\\." +
+                        property.group(1) + "</version>")
+                        .containsPattern("<artifactId>jackson-databind</artifactId>\\s*<version>\\$\\{jackson.version}</version>")
+                        .doesNotContain("Unable to download").actual();
             })
           ))
         );
@@ -3326,12 +3060,9 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                   </build>
               </project>
               """,
-            spec -> spec.after(actual -> {
-                assertThat(actual)
-                  .contains("<artifactId>jackson-databind</artifactId>")
-                  .doesNotContain("<!--~~(");
-                return actual;
-            })
+            spec -> spec.after(actual -> assertThat(actual)
+                        .contains("<artifactId>jackson-databind</artifactId>")
+                        .doesNotContain("<!--~~(").actual())
           )
         );
     }
@@ -3361,10 +3092,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
           mavenProject("api",
             //language=java
             srcMainJava(java(MAPPER_USER)),
-            pomXml(API_WITH_TRANSITIVE_JACKSON_1, spec -> spec.after(actual -> {
-                assertThat(actual).contains("<artifactId>jackson-databind</artifactId>");
-                return actual;
-            }))
+            pomXml(API_WITH_TRANSITIVE_JACKSON_1, spec -> spec.after(actual -> assertThat(actual).contains("<artifactId>jackson-databind</artifactId>").actual()))
           ),
           mavenProject("web",
             //language=xml
@@ -3393,10 +3121,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                 </project>
                 """,
               // api gets the newest jackson-databind, which a 2.6.7 managed here would pull down
-              spec -> spec.after(actual -> {
-                  assertThat(actual).doesNotContain("<version>2.6.7</version>");
-                  return actual;
-              }).afterRecipe(CodehausDependencyToFasterXMLTest::assertJackson2Aligned)
+              spec -> spec.after(actual -> assertThat(actual).doesNotContain("<version>2.6.7</version>").actual()).afterRecipe(CodehausDependencyToFasterXMLTest::assertJackson2Aligned)
             )
           )
         );
@@ -3523,11 +3248,8 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                 </project>
                 """,
               // jackson-annotations is released as 2.N, the other Jackson 2 artifacts only as 2.N.P
-              spec -> spec.after(actual -> {
-                  assertThat(actual).containsPattern(
-                    "<artifactId>jackson-datatype-joda</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>");
-                  return actual;
-              })
+              spec -> spec.after(actual -> assertThat(actual).containsPattern(
+                          "<artifactId>jackson-datatype-joda</artifactId>\\s*<version>2\\.\\d+\\.\\d+</version>").actual())
             )
           )
         );
@@ -3578,13 +3300,229 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                 """,
               // jackson-datatype-joda at the 2.6.6 of metrics-json would bring jackson-core 2.6.6 nearer than the
               // newest jackson-databind that api brings, which doesn't compile against it
-              spec -> spec.after(actual -> {
-                  assertThat(actual).contains("<artifactId>jackson-datatype-joda</artifactId>")
-                    .doesNotContain("<version>2.6.6</version>");
-                  return actual;
-              }).afterRecipe(CodehausDependencyToFasterXMLTest::assertJackson2Aligned)
+              spec -> spec.after(actual -> assertThat(actual).contains("<artifactId>jackson-datatype-joda</artifactId>")
+                          .doesNotContain("<version>2.6.6</version>").actual()).afterRecipe(CodehausDependencyToFasterXMLTest::assertJackson2Aligned)
             )
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void transitiveJackson2IsNotHeldBackWhereJackson26OrNewerIsDeclared() {
+            rewriteRun(
+              spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+              mavenProject("my-app",
+                //language=java
+                srcMainJava(java(MAPPER_USER)),
+                //language=xml
+                pomXml(
+                  """
+                    <project>
+                        <modelVersion>4.0.0</modelVersion>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>my-app</artifactId>
+                        <version>1</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>com.fasterxml.jackson.core</groupId>
+                                <artifactId>jackson-databind</artifactId>
+                                <version>2.12.7</version>
+                            </dependency>
+                            <dependency>
+                                <groupId>org.apache.avro</groupId>
+                                <artifactId>avro</artifactId>
+                                <version>1.7.7</version>
+                            </dependency>
+                            <dependency>
+                                <groupId>org.glassfish.jersey.media</groupId>
+                                <artifactId>jersey-media-json-jackson</artifactId>
+                                <version>2.22.2</version>
+                            </dependency>
+                        </dependencies>
+                    </project>
+                    """
+                )
+              )
+            );
+        }
+
+        @Test
+        void jackson2Below26IsKeptWithoutJackson1() {
+            rewriteRun(
+              spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+              //language=xml
+              pomXml(
+                """
+                  <project>
+                      <modelVersion>4.0.0</modelVersion>
+                      <groupId>com.mycompany.app</groupId>
+                      <artifactId>my-app</artifactId>
+                      <version>1</version>
+                      <dependencies>
+                          <dependency>
+                              <groupId>com.fasterxml.jackson.core</groupId>
+                              <artifactId>jackson-databind</artifactId>
+                              <version>2.4.0</version>
+                          </dependency>
+                      </dependencies>
+                  </project>
+                  """
+              )
+            );
+        }
+
+        @Test
+        void declaredJackson2VersionIsKept() {
+            rewriteRun(
+              spec -> spec.recipe(new CodehausDependencyToFasterXML(null)),
+              mavenProject("my-app",
+                //language=java
+                srcMainJava(java(MAPPER_USER)),
+                //language=xml
+                pomXml(
+                  """
+                    <project>
+                        <modelVersion>4.0.0</modelVersion>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>my-app</artifactId>
+                        <version>1</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>com.fasterxml.jackson.core</groupId>
+                                <artifactId>jackson-databind</artifactId>
+                                <version>2.12.7</version>
+                            </dependency>
+                            <dependency>
+                                <groupId>org.apache.avro</groupId>
+                                <artifactId>avro</artifactId>
+                                <version>1.7.7</version>
+                            </dependency>
+                        </dependencies>
+                    </project>
+                    """
+                )
+              )
+            );
+        }
+
+        @Test
+        void coreAndAnnotationsLeftAloneWhereJackson1OnlyArrivesTransitively() {
+            rewriteRun(
+              spec -> spec.recipe(new CodehausDependencyToFasterXML("2.x")),
+              mavenProject("my-app",
+                //language=java
+                srcMainJava(java(
+                  """
+                    class NoJackson1 {
+                    }
+                    """
+                )),
+                //language=xml
+                pomXml(
+                  """
+                    <project>
+                        <modelVersion>4.0.0</modelVersion>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>my-app</artifactId>
+                        <version>1</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.apache.avro</groupId>
+                                <artifactId>avro</artifactId>
+                                <version>1.7.7</version>
+                            </dependency>
+                            <dependency>
+                                <groupId>com.fasterxml.jackson.datatype</groupId>
+                                <artifactId>jackson-datatype-joda</artifactId>
+                                <version>2.8.11</version>
+                            </dependency>
+                            <dependency>
+                                <groupId>com.fasterxml.jackson.core</groupId>
+                                <artifactId>jackson-databind</artifactId>
+                                <version>2.9.9</version>
+                            </dependency>
+                        </dependencies>
+                    </project>
+                    """
+                )
+              )
+            );
+        }
+
+        @Test
+        void packagingLeftAloneWhereJackson1OnlyArrivesTransitively() {
+            rewriteRun(
+              spec -> spec.recipe(new CodehausDependencyToFasterXML("2.12.x")),
+              mavenProject("my-job",
+                //language=java
+                srcMainJava(java(
+                  """
+                    class NoJackson1 {
+                    }
+                    """
+                )),
+                //language=xml
+                pomXml(
+                  """
+                    <project>
+                        <modelVersion>4.0.0</modelVersion>
+                        <groupId>com.mycompany.app</groupId>
+                        <artifactId>my-job</artifactId>
+                        <version>1</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.apache.avro</groupId>
+                                <artifactId>avro</artifactId>
+                                <version>1.7.7</version>
+                            </dependency>
+                        </dependencies>
+                        <build>
+                            <plugins>
+                                <plugin>
+                                    <groupId>org.apache.maven.plugins</groupId>
+                                    <artifactId>maven-shade-plugin</artifactId>
+                                    <version>3.2.4</version>
+                                    <configuration>
+                                        <artifactSet>
+                                            <includes>
+                                                <include>org.apache.avro:avro</include>
+                                                <include>org.codehaus.jackson:*</include>
+                                            </includes>
+                                        </artifactSet>
+                                        <relocations>
+                                            <relocation>
+                                                <pattern>org.codehaus.jackson</pattern>
+                                                <shadedPattern>com.mycompany.shaded.jackson</shadedPattern>
+                                            </relocation>
+                                        </relocations>
+                                    </configuration>
+                                </plugin>
+                            </plugins>
+                        </build>
+                    </project>
+                    """
+                ),
+                //language=xml
+                xml(
+                  """
+                    <assembly>
+                        <id>dist</id>
+                        <dependencySets>
+                            <dependencySet>
+                                <includes>
+                                    <include>org.codehaus.jackson:jackson-core-asl</include>
+                                </includes>
+                            </dependencySet>
+                        </dependencySets>
+                    </assembly>
+                    """,
+                  spec -> spec.path("src/main/assembly/dist.xml")
+                )
+              )
+            );
+        }
     }
 }

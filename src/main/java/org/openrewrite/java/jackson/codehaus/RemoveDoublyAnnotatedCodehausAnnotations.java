@@ -82,8 +82,7 @@ public class RemoveDoublyAnnotatedCodehausAnnotations extends Recipe {
                         maybeRemoveImport(ORG_CODEHAUS_JACKSON_MAP_ANNOTATE_JSON_SERIALIZE + ".Typing.*");
                         // Only Jackson 2 annotations qualified to tell them from Jackson 1's, not the other names
                         // the file qualifies on purpose
-                        List<J.Annotation> qualified = new ArrayList<>();
-                        new JavaIsoVisitor<List<J.Annotation>>() {
+                        List<J.Annotation> qualified = new JavaIsoVisitor<List<J.Annotation>>() {
                             @Override
                             public J.Annotation visitAnnotation(J.Annotation annotation, List<J.Annotation> found) {
                                 if (annotation.getAnnotationType() instanceof J.FieldAccess && isJackson2(annotation.getType())) {
@@ -91,7 +90,7 @@ public class RemoveDoublyAnnotatedCodehausAnnotations extends Recipe {
                                 }
                                 return annotation;
                             }
-                        }.visit(tree, qualified);
+                        }.reduce(tree, new ArrayList<>());
                         for (J.Annotation annotation : qualified) {
                             doAfterVisit(ShortenFullyQualifiedTypeReferences.modifyOnly(annotation));
                         }

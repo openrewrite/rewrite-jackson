@@ -17,13 +17,7 @@ package org.openrewrite.java.jackson.codehaus;
 
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
-import org.openrewrite.Cursor;
-import org.openrewrite.ExecutionContext;
-import org.openrewrite.Preconditions;
-import org.openrewrite.Recipe;
-import org.openrewrite.SourceFile;
-import org.openrewrite.Tree;
-import org.openrewrite.TreeVisitor;
+import org.openrewrite.*;
 import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
@@ -36,6 +30,8 @@ import org.openrewrite.marker.SearchResult;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+
+import static java.util.Collections.singleton;
 
 /**
  * Jackson 2's configs are immutable, so a Jackson 1 mutator called on a mapper's own config, such as
@@ -216,7 +212,7 @@ public class MigrateMapperConfigMutators extends Recipe {
                         return onMapper;
                     }
                 }
-                if (mutator.config.equals(SERIALIZATION_CONFIG) && "setSerializationInclusion".equals(m.getSimpleName())) {
+                if (SERIALIZATION_CONFIG.equals(mutator.config) && "setSerializationInclusion".equals(m.getSimpleName())) {
                     // MigrateSerializationInclusion rewrites or marks it
                     return m;
                 }
@@ -443,7 +439,7 @@ public class MigrateMapperConfigMutators extends Recipe {
             // Jackson 2's ObjectMapper takes the same parameters and returns the mapper; moving the types makes it Jackson 2's
             methodType = call.getMethodType()
                     .withName(mutator.mapperMethod)
-                    .withFlags(Collections.singleton(Flag.Public))
+                    .withFlags(singleton(Flag.Public))
                     .withDeclaringType(objectMapper)
                     .withReturnType(objectMapper);
         }

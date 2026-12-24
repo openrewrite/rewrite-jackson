@@ -25,7 +25,6 @@ import org.openrewrite.java.tree.J;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.scala.Assertions.scala;
@@ -186,9 +185,7 @@ class FindJackson1MethodsWithoutJackson2EquivalentTest implements RewriteTest {
         );
     }
 
-    /**
-     * The Scala parser leaves out the arguments of {@code new Point} and {@code points.size}, which have no parentheses.
-     */
+    /// The Scala parser leaves out the arguments of `new Point` and `points.size`, which have no parentheses.
     @Test
     void callsWithoutArgumentListAreLeftAlone() {
         ExecutionContext ctx = new InMemoryExecutionContext(t -> {
@@ -212,7 +209,7 @@ class FindJackson1MethodsWithoutJackson2EquivalentTest implements RewriteTest {
           .map(J.CompilationUnit.class::cast)
           .findFirst()
           .orElseThrow();
-        J.CompilationUnit withoutArguments = (J.CompilationUnit) new JavaIsoVisitor<Integer>() {
+        var withoutArguments = (J.CompilationUnit) new JavaIsoVisitor<Integer>() {
             @Override
             public J.NewClass visitNewClass(J.NewClass newClass, Integer p) {
                 return super.visitNewClass(newClass, p).getPadding().withArguments(null);
@@ -224,7 +221,7 @@ class FindJackson1MethodsWithoutJackson2EquivalentTest implements RewriteTest {
             }
         }.visitNonNull(cu, 0);
 
-        FindJackson1MethodsWithoutJackson2Equivalent recipe = new FindJackson1MethodsWithoutJackson2Equivalent();
+        var recipe = new FindJackson1MethodsWithoutJackson2Equivalent();
         FindJackson1MethodsWithoutJackson2Equivalent.Accumulator jackson1Sources = recipe.getInitialValue(ctx);
         recipe.getScanner(jackson1Sources).visit(cu, ctx);
         assertThat(jackson1Sources.jackson1Sources).containsExactly(cu.getSourcePath());
@@ -254,13 +251,10 @@ class FindJackson1MethodsWithoutJackson2EquivalentTest implements RewriteTest {
                   };
               }
               """,
-            spec -> spec.after(actual -> {
-                assertThat(actual)
-                  .contains("import com.fasterxml.jackson.core.JsonFactory;")
-                  .contains("/*~~(Jackson 2's JsonFactory has no _createUTF8JsonGenerator taking 2 arguments to " +
-                            "override: override the Jackson 2 method that took over this purpose)~~>*/@Override");
-                return actual;
-            })
+            spec -> spec.after(actual -> assertThat(actual)
+                        .contains("import com.fasterxml.jackson.core.JsonFactory;")
+                        .contains("/*~~(Jackson 2's JsonFactory has no _createUTF8JsonGenerator taking 2 arguments to " +
+                                "override: override the Jackson 2 method that took over this purpose)~~>*/@Override").actual())
           )
         );
     }

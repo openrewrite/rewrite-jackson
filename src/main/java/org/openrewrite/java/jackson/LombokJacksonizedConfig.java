@@ -90,7 +90,7 @@ public class LombokJacksonizedConfig extends ScanningRecipe<LombokJacksonizedCon
 
         return PlainTextParser.builder().build()
                 .parse("")
-                .map(s -> (SourceFile) s.withSourcePath(Paths.get("lombok.config")))
+                .map(s -> s.withSourcePath(Paths.get("lombok.config")))
                 .collect(toList());
     }
 

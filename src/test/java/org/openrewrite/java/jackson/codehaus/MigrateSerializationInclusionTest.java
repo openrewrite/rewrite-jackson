@@ -34,6 +34,36 @@ class MigrateSerializationInclusionTest implements RewriteTest {
             "jackson-core-asl", "jackson-mapper-asl"));
     }
 
+    @DocumentExample
+    @Test
+    void configSetBackOnTheSameMapperBecomesMapperSetting() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+
+              class Sink {
+                  void configure(ObjectMapper mapper) {
+                      mapper.setSerializationConfig(mapper.getSerializationConfig().withSerializationInclusion(JsonSerialize.Inclusion.NON_NULL));
+                  }
+              }
+              """,
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.annotate.JsonSerialize;
+
+              class Sink {
+                  void configure(ObjectMapper mapper) {
+                      mapper.setSerializationInclusion(JsonSerialize.Inclusion.NON_NULL);
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Test
     void discardedWithSerializationInclusionIsRemoved() {
         rewriteRun(
@@ -127,36 +157,6 @@ class MigrateSerializationInclusionTest implements RewriteTest {
 
                   void configure() {
                       mapper.setSerializationInclusion(Inclusion.NON_EMPTY);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @DocumentExample
-    @Test
-    void configSetBackOnTheSameMapperBecomesMapperSetting() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.ObjectMapper;
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-
-              class Sink {
-                  void configure(ObjectMapper mapper) {
-                      mapper.setSerializationConfig(mapper.getSerializationConfig().withSerializationInclusion(JsonSerialize.Inclusion.NON_NULL));
-                  }
-              }
-              """,
-            """
-              import org.codehaus.jackson.map.ObjectMapper;
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-
-              class Sink {
-                  void configure(ObjectMapper mapper) {
-                      mapper.setSerializationInclusion(JsonSerialize.Inclusion.NON_NULL);
                   }
               }
               """

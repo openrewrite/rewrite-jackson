@@ -31,7 +31,10 @@ class RemoveCatchesOfJackson1ExceptionsCaughtByJackson2Test implements RewriteTe
         spec
           .recipe(new RemoveCatchesOfJackson1ExceptionsCaughtByJackson2())
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-core-asl", "jackson-mapper-asl", "jackson-core-2", "jackson-databind-2"));
+            "jackson-core-asl",
+            "jackson-mapper-asl",
+            "jackson-core-2",
+            "jackson-databind-2"));
     }
 
     @DocumentExample

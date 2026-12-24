@@ -17,16 +17,8 @@ package org.openrewrite.java.jackson.codehaus;
 
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
-import org.openrewrite.Cursor;
-import org.openrewrite.ExecutionContext;
-import org.openrewrite.Preconditions;
-import org.openrewrite.Recipe;
-import org.openrewrite.TreeVisitor;
-import org.openrewrite.java.JavaIsoVisitor;
-import org.openrewrite.java.JavaParser;
-import org.openrewrite.java.JavaTemplate;
-import org.openrewrite.java.JavaVisitor;
-import org.openrewrite.java.MethodMatcher;
+import org.openrewrite.*;
+import org.openrewrite.java.*;
 import org.openrewrite.java.search.SemanticallyEqual;
 import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
@@ -116,8 +108,7 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
                 Cursor scope = getCursor().dropParentUntil(t -> t instanceof J.MethodDeclaration ||
                                                                 t instanceof J.Lambda ||
                                                                 t instanceof J.ClassDeclaration);
-                AtomicBoolean checked = new AtomicBoolean();
-                new JavaIsoVisitor<AtomicBoolean>() {
+                return new JavaIsoVisitor<AtomicBoolean>() {
                     @Override
                     public J.Binary visitBinary(J.Binary binary, AtomicBoolean found) {
                         Expression checkedNode = isNull(binary.getRight()) ? selectOfGetValueAsText(binary.getLeft()) :
@@ -136,16 +127,14 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
                         }
                         return super.visitMethodInvocation(method, found);
                     }
-                }.visit(scope.getValue(), checked, scope.getParentOrThrow());
-                return checked.get();
+                }.reduce(scope.getValue(), new AtomicBoolean(), scope.getParentOrThrow()).get();
             }
 
             private boolean checkedForNull(JavaType.Variable variable) {
                 Cursor scope = getCursor().dropParentUntil(t -> t instanceof J.MethodDeclaration ||
                                                                 t instanceof J.Lambda ||
                                                                 t instanceof J.ClassDeclaration);
-                AtomicBoolean checked = new AtomicBoolean();
-                new JavaIsoVisitor<AtomicBoolean>() {
+                return new JavaIsoVisitor<AtomicBoolean>() {
                     @Override
                     public J.Binary visitBinary(J.Binary binary, AtomicBoolean found) {
                         if ((binary.getOperator() == J.Binary.Type.Equal || binary.getOperator() == J.Binary.Type.NotEqual) &&
@@ -164,8 +153,7 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
                         }
                         return super.visitMethodInvocation(method, found);
                     }
-                }.visit(scope.getValue(), checked, scope.getParentOrThrow());
-                return checked.get();
+                }.reduce(scope.getValue(), new AtomicBoolean(), scope.getParentOrThrow()).get();
             }
         });
     }
@@ -230,7 +218,7 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
 
     private static boolean isNull(Expression e) {
         e = e.unwrap();
-        return e instanceof J.Literal && ((J.Literal) e).getValue() == null &&
+        return J.Literal.isLiteralValue(e, null) &&
                "null".equals(((J.Literal) e).getValueSource());
     }
 

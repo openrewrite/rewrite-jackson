@@ -26,9 +26,7 @@ import static org.openrewrite.java.Assertions.java;
 
 class MigrateJackson1ClassNamesInStringsTest implements RewriteTest {
 
-    /**
-     * Spring's check whether a library is present, as code that supports either Jackson uses it.
-     */
+    /// Spring's check whether a library is present, as code that supports either Jackson uses it.
     //language=java
     private static final String CLASS_UTILS = """
       package org.springframework.util;

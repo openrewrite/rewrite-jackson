@@ -26,6 +26,8 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.*;
 
+import static java.util.Collections.unmodifiableMap;
+
 /**
  * The Jackson 2 counterpart of each Jackson 1 type, as the {@code ChangeType} steps of the migration move them, read
  * from the recipes that hold those steps, so that what else names the types, such as shade relocations, follows the
@@ -49,7 +51,7 @@ final class Jackson2Counterparts {
             synchronized (Jackson2Counterparts.class) {
                 t = types;
                 if (t == null) {
-                    t = types = Collections.unmodifiableMap(load());
+                    t = types = unmodifiableMap(load());
                 }
             }
         }
