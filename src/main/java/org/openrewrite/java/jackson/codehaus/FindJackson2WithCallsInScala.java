@@ -30,7 +30,7 @@ import org.openrewrite.marker.SearchResult;
  * Jackson 2 names several Jackson 1 methods {@code with}, such as {@code MapperConfig#withDateFormat}, which Scala
  * reserves as a keyword, so a call to it there needs the name in backticks.
  */
-public class FindJackson2WithCallsInScala extends Recipe {
+class FindJackson2WithCallsInScala extends Recipe {
 
     @Getter
     final String displayName = "Find calls of Jackson 2 `with` methods in Scala";

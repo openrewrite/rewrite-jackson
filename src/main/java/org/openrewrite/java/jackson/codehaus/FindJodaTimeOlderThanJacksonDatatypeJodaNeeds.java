@@ -37,7 +37,7 @@ import static java.util.Collections.emptyList;
  * {@code jackson-datatype-joda} of the Jackson 2 line asks for a joda-time as old as such pins, so this marks it.
  * Builds without such a check resolve the pinned joda-time and are left alone.
  */
-public class FindJodaTimeOlderThanJacksonDatatypeJodaNeeds extends Recipe {
+class FindJodaTimeOlderThanJacksonDatatypeJodaNeeds extends Recipe {
 
     @Getter
     final String displayName = "Find joda-time older than `jackson-datatype-joda` needs";
