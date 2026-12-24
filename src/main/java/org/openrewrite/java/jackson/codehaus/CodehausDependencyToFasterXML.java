@@ -133,6 +133,10 @@ public class CodehausDependencyToFasterXML extends Recipe {
                     null, null, null));
         }
         recipes.add(new ChangeJackson1PackagingReferences());
+        // Before the adds raise a version property that jackson-annotations shares. From 2.20 on it has no release at
+        // the version of the others, so the property is only raised once jackson-annotations no longer uses it
+        recipes.add(new InModulesWith(new org.openrewrite.maven.UpgradeDependencyVersion("com.fasterxml.jackson.core",
+                "jackson-annotations", newVersion, null, null, null), declaresJackson1()));
         for (String[] usage : USAGES) {
             for (int i = 2; i < usage.length; i++) {
                 recipes.add(inModulesNotTakingFromManagementWhatSwapsTo(usage[0], usage[1], new AddDependency(usage[0], usage[1],
@@ -200,6 +204,10 @@ public class CodehausDependencyToFasterXML extends Recipe {
 
     private static ModuleHasDependency declaresNoJackson1() {
         return new ModuleHasDependency(CODEHAUS, "*", null, null, true, true);
+    }
+
+    private static ModuleHasDependency declaresJackson1() {
+        return new ModuleHasDependency(CODEHAUS, "*", null, null, true, null);
     }
 
     private static ModuleHasDependency databindBelowMinimum() {
