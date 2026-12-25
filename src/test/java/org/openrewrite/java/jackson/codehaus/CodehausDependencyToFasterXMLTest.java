@@ -1059,7 +1059,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     mavenCentral()
                 }
                 dependencies {
-                    implementation "com.fasterxml.jackson.core:jackson-databind:2.14.3"
+                    implementation 'com.fasterxml.jackson.core:jackson-databind:2.14.3'
                     implementation 'org.apache.avro:avro:1.7.7'
                 }
                 """
@@ -1258,7 +1258,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     }
                 }
                 dependencies {
-                    implementation "com.fasterxml.jackson.core:jackson-core"
+                    implementation 'com.fasterxml.jackson.core:jackson-core'
                     implementation 'org.springframework.boot:spring-boot-starter-json'
                     implementation 'com.fasterxml.jackson.core:jackson-databind'
                 }
@@ -1320,7 +1320,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     mavenCentral()
                 }
                 dependencies {
-                    implementation "com.fasterxml.jackson.core:jackson-core"
+                    implementation 'com.fasterxml.jackson.core:jackson-core'
                     implementation 'org.springframework.boot:spring-boot-starter-json'
                     implementation 'com.fasterxml.jackson.core:jackson-databind'
                 }
@@ -1390,7 +1390,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     mavenCentral()
                 }
                 dependencies {
-                    implementation "com.fasterxml.jackson.core:jackson-core"
+                    implementation 'com.fasterxml.jackson.core:jackson-core'
                     implementation 'com.fasterxml.jackson.core:jackson-databind'
                 }
                 """
@@ -1452,7 +1452,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                     }
                 }
                 dependencies {
-                    implementation "com.fasterxml.jackson.core:jackson-core"
+                    implementation 'com.fasterxml.jackson.core:jackson-core'
                     implementation 'org.springframework.boot:spring-boot-starter-json'
                     implementation 'com.fasterxml.jackson.core:jackson-databind'
                     implementation 'com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.11.2'
