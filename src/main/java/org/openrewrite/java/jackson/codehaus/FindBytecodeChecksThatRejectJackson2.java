@@ -45,7 +45,7 @@ class FindBytecodeChecksThatRejectJackson2 extends Recipe {
 
     @Getter
     final String description = "Marks the Jackson 2 dependencies of a Maven module that are Java 8 bytecode, where the " +
-                               "enforcer's `enforceBytecodeVersion` rule allows only older bytecode.";
+            "enforcer's `enforceBytecodeVersion` rule allows only older bytecode.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -63,8 +63,8 @@ class FindBytecodeChecksThatRejectJackson2 extends Recipe {
             public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext ctx) {
                 Xml.Tag t = super.visitTag(tag, ctx);
                 if (check == null || !"dependency".equals(t.getName()) || !inDependencies() ||
-                    !t.getChildValue("groupId").map(g -> g.startsWith("com.fasterxml.jackson")).orElse(false) ||
-                    check.ignoredScopes.contains(t.getChildValue("scope").orElse("compile"))) {
+                        !t.getChildValue("groupId").map(g -> g.startsWith("com.fasterxml.jackson")).orElse(false) ||
+                        check.ignoredScopes.contains(t.getChildValue("scope").orElse("compile"))) {
                     return t;
                 }
                 ResolvedDependency dependency = findDependency(t);
@@ -81,12 +81,12 @@ class FindBytecodeChecksThatRejectJackson2 extends Recipe {
             private boolean inDependencies() {
                 Cursor dependencies = getCursor().getParentTreeCursor();
                 if (!(dependencies.getValue() instanceof Xml.Tag) ||
-                    !"dependencies".equals(((Xml.Tag) dependencies.getValue()).getName())) {
+                        !"dependencies".equals(((Xml.Tag) dependencies.getValue()).getName())) {
                     return false;
                 }
                 Object owner = dependencies.getParentTreeCursor().getValue();
                 return owner instanceof Xml.Tag &&
-                       ("project".equals(((Xml.Tag) owner).getName()) || "profile".equals(((Xml.Tag) owner).getName()));
+                        ("project".equals(((Xml.Tag) owner).getName()) || "profile".equals(((Xml.Tag) owner).getName()));
             }
         };
     }
@@ -107,7 +107,7 @@ class FindBytecodeChecksThatRejectJackson2 extends Recipe {
 
         String message() {
             return "Jackson 2 is Java 8 bytecode from 2.13 on, and this build's enforceBytecodeVersion allows only " +
-                   allowed + ": raise the build to Java 8, or exclude Jackson 2 from the rule";
+                    allowed + ": raise the build to Java 8, or exclude Jackson 2 from the rule";
         }
 
         /**
@@ -137,7 +137,7 @@ class FindBytecodeChecksThatRejectJackson2 extends Recipe {
 
         private static boolean skips(ResolvedPom pom, @Nullable JsonNode configuration) {
             return configuration != null && configuration.has("skip") &&
-                   "true".equals(pom.getValue(configuration.get("skip").asText()));
+                    "true".equals(pom.getValue(configuration.get("skip").asText()));
         }
 
         private static @Nullable Check of(ResolvedPom pom, @Nullable JsonNode configuration) {

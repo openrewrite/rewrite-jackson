@@ -107,7 +107,7 @@ class Jackson1Modules {
                         }
                         companionGroups.put(directory, groups);
                         if (declares && !keepingJackson1.contains(directory) && packages(maven) &&
-                            keepsJackson1WithoutItsDeclarations(maven, ctx)) {
+                                keepsJackson1WithoutItsDeclarations(maven, ctx)) {
                             keepingJackson1.add(directory);
                         }
                         tree.getMarkers().findFirst(JavaProject.class).ifPresent(p -> projects.put(directory, p));
@@ -115,7 +115,7 @@ class Jackson1Modules {
                 } else if (tree instanceof JavaSourceFile) {
                     tree.getMarkers().findFirst(JavaProject.class).ifPresent(project -> {
                         if (!usingJackson1.contains(project) &&
-                            new UsesType<>(CODEHAUS + "..*", true).visit(tree, ctx) != tree) {
+                                new UsesType<>(CODEHAUS + "..*", true).visit(tree, ctx) != tree) {
                             usingJackson1.add(project);
                         }
                     });
@@ -150,7 +150,7 @@ class Jackson1Modules {
             Set<ResolvedDependency> visited = Collections.newSetFromMap(new IdentityHashMap<>());
             for (ResolvedDependency d : without.resolveDependencies(Scope.Runtime, downloader, ctx)) {
                 if (d.getDepth() == 0 && !CODEHAUS.equals(d.getGroupId()) &&
-                    bringsJackson1(d, swappedInBuild(maven), visited)) {
+                        bringsJackson1(d, swappedInBuild(maven), visited)) {
                     return true;
                 }
             }
@@ -192,7 +192,7 @@ class Jackson1Modules {
      * build declares, which the migration swaps.
      */
     private static boolean bringsJackson1(ResolvedDependency dependency, Map<String, Set<String>> swappedInBuild,
-                                          Set<ResolvedDependency> visited) {
+            Set<ResolvedDependency> visited) {
         Set<String> swapped = swappedInBuild.getOrDefault(dependency.getGroupId() + ":" + dependency.getArtifactId(), emptySet());
         for (ResolvedDependency d : dependency.getDependencies()) {
             if (CODEHAUS.equals(d.getGroupId())) {
@@ -210,7 +210,8 @@ class Jackson1Modules {
      * The directory of the module that holds the file, the one whose POM is in the nearest directory above it,
      * or null where no POM is above it.
      */
-    @Nullable Path moduleOf(Path file) {
+    @Nullable
+    Path moduleOf(Path file) {
         for (Path directory = directoryOf(file); ; directory = directoryOf(directory)) {
             if (declaringJackson1.containsKey(directory)) {
                 return directory;

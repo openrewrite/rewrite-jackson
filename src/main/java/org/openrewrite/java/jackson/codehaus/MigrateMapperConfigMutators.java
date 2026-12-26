@@ -137,18 +137,18 @@ public class MigrateMapperConfigMutators extends Recipe {
             // serialization and deserialization alike, and has no mix-ins of one config, so these are only marked
             new Mutator(MAPPER_CONFIG, "addMixInAnnotations", "addMixIn", null, false, false,
                     "Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, " +
-                    "call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper"),
+                            "call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper"),
             new Mutator(MAPPER_CONFIG, "setMixInAnnotations", "setMixIns", null, false, false,
                     "Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, " +
-                    "call ObjectMapper.setMixIns(Map<Class<?>, Class<?>>) on the mapper"),
+                            "call ObjectMapper.setMixIns(Map<Class<?>, Class<?>>) on the mapper"),
             new Mutator(MAPPER_CONFIG, "fromAnnotations", "setVisibility", null, false, false,
                     "configure what the mapper detects with ObjectMapper.setVisibility, or annotate a mix-in with @JsonAutoDetect"),
             new Mutator(MAPPER_CONFIG, "insertAnnotationIntrospector", "setAnnotationIntrospector", null, false, false,
                     "call ObjectMapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(introspector, " +
-                    "mapper.getSerializationConfig().getAnnotationIntrospector())) on the mapper, or setAnnotationIntrospectors to keep the configs apart"),
+                            "mapper.getSerializationConfig().getAnnotationIntrospector())) on the mapper, or setAnnotationIntrospectors to keep the configs apart"),
             new Mutator(MAPPER_CONFIG, "appendAnnotationIntrospector", "setAnnotationIntrospector", null, false, false,
                     "call ObjectMapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(" +
-                    "mapper.getSerializationConfig().getAnnotationIntrospector(), introspector)) on the mapper, or setAnnotationIntrospectors to keep the configs apart"),
+                            "mapper.getSerializationConfig().getAnnotationIntrospector(), introspector)) on the mapper, or setAnnotationIntrospectors to keep the configs apart"),
             new Mutator(SERIALIZATION_CONFIG, "setSerializationView", "setConfig", null, false, false,
                     "call ObjectMapper.setConfig(mapper.getSerializationConfig().withView(view)) on the mapper, or write with mapper.writerWithView(view)")
     );
@@ -158,17 +158,17 @@ public class MigrateMapperConfigMutators extends Recipe {
 
     @Getter
     final String description = "Jackson 2's `SerializationConfig` and `DeserializationConfig` are immutable and have no " +
-                               "`enable`, `disable`, `set` or `setDateFormat`. Rewrites " +
-                               "`mapper.getSerializationConfig().enable(f);` to `mapper.enable(f)`, `disable(f)` to " +
-                               "`mapper.disable(f)` and `set(f, b)` to `mapper.configure(f, b)`, and the same on " +
-                               "`getDeserializationConfig()`. `setDateFormat(df)` and `setAnnotationIntrospector(ai)`, " +
-                               "which on the mapper would change both configs, become " +
-                               "`mapper.setSerializationConfig(mapper.getSerializationConfig().withDateFormat(df))` and the " +
-                               "like, which keep the change to the one config. The mix-in mutators are marked, since " +
-                               "Jackson 2 applies a mapper's mix-ins to serialization and deserialization alike. Also rewrites " +
-                               "them where the config is first held in a local variable, which is then only mutated and " +
-                               "set back on the same mapper; the variable and the `setSerializationConfig` call go. " +
-                               "Marks every other call with the `ObjectMapper` method that takes its place.";
+            "`enable`, `disable`, `set` or `setDateFormat`. Rewrites " +
+            "`mapper.getSerializationConfig().enable(f);` to `mapper.enable(f)`, `disable(f)` to " +
+            "`mapper.disable(f)` and `set(f, b)` to `mapper.configure(f, b)`, and the same on " +
+            "`getDeserializationConfig()`. `setDateFormat(df)` and `setAnnotationIntrospector(ai)`, " +
+            "which on the mapper would change both configs, become " +
+            "`mapper.setSerializationConfig(mapper.getSerializationConfig().withDateFormat(df))` and the " +
+            "like, which keep the change to the one config. The mix-in mutators are marked, since " +
+            "Jackson 2 applies a mapper's mix-ins to serialization and deserialization alike. Also rewrites " +
+            "them where the config is first held in a local variable, which is then only mutated and " +
+            "set back on the same mapper; the variable and the `setSerializationConfig` call go. " +
+            "Marks every other call with the `ObjectMapper` method that takes its place.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -224,10 +224,10 @@ public class MigrateMapperConfigMutators extends Recipe {
                 String instead = mutator.instead != null ? mutator.instead :
                         mutator.withMethod != null ?
                                 "call ObjectMapper.setConfig(mapper.get" + configName + "().with(" + mapperArguments(mutator) +
-                                ")) on the mapper, which changes the " + configName + " alone" :
+                                        ")) on the mapper, which changes the " + configName + " alone" :
                                 "call ObjectMapper." + mutator.mapperMethod + "(" + mapperArguments(mutator) + ") on the mapper";
                 return SearchResult.found(m, "Jackson 2's " + configName + " is immutable and has no " +
-                                             m.getSimpleName() + ": " + instead);
+                        m.getSimpleName() + ": " + instead);
             }
 
             private boolean isJava() {
@@ -241,14 +241,14 @@ public class MigrateMapperConfigMutators extends Recipe {
              */
             private boolean isInRewritableLocalConfig(J.MethodInvocation m, ExecutionContext ctx) {
                 if (!isJava() || !(m.getSelect() instanceof J.Identifier) ||
-                    !(getCursor().getParentTreeCursor().getValue() instanceof J.Block)) {
+                        !(getCursor().getParentTreeCursor().getValue() instanceof J.Block)) {
                     return false;
                 }
                 J.Block block = getCursor().getParentTreeCursor().getValue();
                 for (Statement statement : block.getStatements()) {
                     if (statement instanceof J.VariableDeclarations && localConfig((J.VariableDeclarations) statement) != null &&
-                        ((J.VariableDeclarations) statement).getVariables().get(0).getName().getSimpleName()
-                                .equals(((J.Identifier) m.getSelect()).getSimpleName())) {
+                            ((J.VariableDeclarations) statement).getVariables().get(0).getName().getSimpleName()
+                                    .equals(((J.Identifier) m.getSelect()).getSimpleName())) {
                         return rewriteLocalConfig(block, statement, getCursor().getParentTreeCursor(), ctx) != block;
                     }
                 }
@@ -303,8 +303,8 @@ public class MigrateMapperConfigMutators extends Recipe {
                         replacements.put(statement, onMapper);
                         mutations++;
                     } else if (statement instanceof J.MethodInvocation && setConfig.matches((J.MethodInvocation) statement) &&
-                               isVariable(((J.MethodInvocation) statement).getArguments().get(0), variable) &&
-                               sameMapper(((J.MethodInvocation) statement).getSelect(), mapper)) {
+                            isVariable(((J.MethodInvocation) statement).getArguments().get(0), variable) &&
+                            sameMapper(((J.MethodInvocation) statement).getSelect(), mapper)) {
                         replacements.put(statement, null);
                     } else if (usesVariable(statement, variable)) {
                         return block;
@@ -327,8 +327,8 @@ public class MigrateMapperConfigMutators extends Recipe {
                 }
                 Expression initializer = declarations.getVariables().get(0).getInitializer();
                 if (initializer instanceof J.MethodInvocation &&
-                    (GET_SERIALIZATION_CONFIG.matches((J.MethodInvocation) initializer) ||
-                     GET_DESERIALIZATION_CONFIG.matches((J.MethodInvocation) initializer))) {
+                        (GET_SERIALIZATION_CONFIG.matches((J.MethodInvocation) initializer) ||
+                                GET_DESERIALIZATION_CONFIG.matches((J.MethodInvocation) initializer))) {
                     return (J.MethodInvocation) initializer;
                 }
                 return null;
@@ -336,9 +336,9 @@ public class MigrateMapperConfigMutators extends Recipe {
 
             private boolean isVariable(@Nullable Expression expression, J.VariableDeclarations.NamedVariable variable) {
                 return expression instanceof J.Identifier &&
-                       ((J.Identifier) expression).getSimpleName().equals(variable.getSimpleName()) &&
-                       (((J.Identifier) expression).getFieldType() == null || variable.getVariableType() == null ||
-                        ((J.Identifier) expression).getFieldType().equals(variable.getVariableType()));
+                        ((J.Identifier) expression).getSimpleName().equals(variable.getSimpleName()) &&
+                        (((J.Identifier) expression).getFieldType() == null || variable.getVariableType() == null ||
+                                ((J.Identifier) expression).getFieldType().equals(variable.getVariableType()));
             }
 
             private boolean usesVariable(Object tree, J.VariableDeclarations.NamedVariable variable) {
@@ -388,7 +388,7 @@ public class MigrateMapperConfigMutators extends Recipe {
         if (select instanceof J.MethodInvocation) {
             J.MethodInvocation call = (J.MethodInvocation) select;
             if ((mutator.isOf(SERIALIZATION_CONFIG) && GET_SERIALIZATION_CONFIG.matches(call)) ||
-                (mutator.isOf(DESERIALIZATION_CONFIG) && GET_DESERIALIZATION_CONFIG.matches(call))) {
+                    (mutator.isOf(DESERIALIZATION_CONFIG) && GET_DESERIALIZATION_CONFIG.matches(call))) {
                 return call;
             }
         }
@@ -413,10 +413,10 @@ public class MigrateMapperConfigMutators extends Recipe {
      * no such method for these arguments.
      */
     private static J.@Nullable MethodInvocation onMapper(J.MethodInvocation call, Mutator mutator, @Nullable Expression mapper,
-                                                         JavaType.@Nullable Method configMethod, boolean serialization,
-                                                         Cursor cursor, ExecutionContext ctx) {
+            JavaType.@Nullable Method configMethod, boolean serialization,
+            Cursor cursor, ExecutionContext ctx) {
         if (!mutator.rewritable || mutator.firstArgument == null || call.getArguments().isEmpty() ||
-            !TypeUtils.isAssignableTo(mutator.firstArgument, call.getArguments().get(0).getType())) {
+                !TypeUtils.isAssignableTo(mutator.firstArgument, call.getArguments().get(0).getType())) {
             return null;
         }
         JavaType.FullyQualified objectMapper = objectMapperType(configMethod);
@@ -429,8 +429,8 @@ public class MigrateMapperConfigMutators extends Recipe {
         JavaType.Method methodType = null;
         for (JavaType.Method candidate : objectMapper.getMethods()) {
             if (candidate.getName().equals(mutator.mapperMethod) &&
-                candidate.getParameterTypes().size() == call.getArguments().size() &&
-                acceptsFirst(candidate.getParameterTypes().get(0), mutator.firstArgument)) {
+                    candidate.getParameterTypes().size() == call.getArguments().size() &&
+                    acceptsFirst(candidate.getParameterTypes().get(0), mutator.firstArgument)) {
                 methodType = candidate;
                 break;
             }
@@ -460,8 +460,8 @@ public class MigrateMapperConfigMutators extends Recipe {
      * expression that may not give the same mapper when evaluated twice.
      */
     private static J.@Nullable MethodInvocation onOneConfig(J.MethodInvocation call, String withMethod, String argumentType,
-                                                            @Nullable Expression mapper, boolean serialization,
-                                                            Cursor cursor, ExecutionContext ctx) {
+            @Nullable Expression mapper, boolean serialization,
+            Cursor cursor, ExecutionContext ctx) {
         String config = serialization ? "SerializationConfig" : "DeserializationConfig";
         String change = "get" + config + "()." + withMethod + "(#{any(" + argumentType + ")})";
         JavaParser.Builder<?, ?> parser = JavaParser.fromJavaVersion()

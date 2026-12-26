@@ -33,91 +33,91 @@ class AddMissingJacksonDependenciesTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipeFromResources("org.openrewrite.java.jackson.AddMissingJacksonDependencies")
-          .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(),
-              "jackson-core-2",
-              "jackson-databind-2",
-              "jackson-dataformat-xml-2"));
+                .parser(JavaParser.fromJavaVersion()
+                        .classpathFromResources(new InMemoryExecutionContext(),
+                                "jackson-core-2",
+                                "jackson-databind-2",
+                                "jackson-dataformat-xml-2"));
     }
 
     @DocumentExample
     @Test
     void addXmlDependencyWhenXmlMapperUsed() {
         rewriteRun(
-          mavenProject("project",
-            srcMainJava(
-              java(
-                """
-                  import com.fasterxml.jackson.dataformat.xml.XmlMapper;
+                mavenProject("project",
+                        srcMainJava(
+                                java(
+                                        """
+                                                import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 
-                  class A {
-                      XmlMapper mapper = new XmlMapper();
-                  }
-                  """
-              )
-            ),
-            pomXml(
-              //language=xml
-              """
-                <project>
-                    <modelVersion>4.0.0</modelVersion>
-                    <groupId>org.example</groupId>
-                    <artifactId>example</artifactId>
-                    <version>1.0.0</version>
-                    <dependencies>
-                        <dependency>
-                            <groupId>com.fasterxml.jackson.core</groupId>
-                            <artifactId>jackson-databind</artifactId>
-                            <version>2.17.3</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """,
-              spec -> spec.after(pom ->
-                assertThat(pom)
-                  .contains(">jackson-dataformat-xml<")
-                  .contains(">com.fasterxml.jackson.dataformat<")
-                  .containsPattern("2\\.\\d+\\.?\\d*")
-                  .actual())
-            )
-          )
+                                                class A {
+                                                    XmlMapper mapper = new XmlMapper();
+                                                }
+                                                """
+                                )
+                        ),
+                        pomXml(
+                                //language=xml
+                                """
+                                        <project>
+                                            <modelVersion>4.0.0</modelVersion>
+                                            <groupId>org.example</groupId>
+                                            <artifactId>example</artifactId>
+                                            <version>1.0.0</version>
+                                            <dependencies>
+                                                <dependency>
+                                                    <groupId>com.fasterxml.jackson.core</groupId>
+                                                    <artifactId>jackson-databind</artifactId>
+                                                    <version>2.17.3</version>
+                                                </dependency>
+                                            </dependencies>
+                                        </project>
+                                        """,
+                                spec -> spec.after(pom ->
+                                        assertThat(pom)
+                                                .contains(">jackson-dataformat-xml<")
+                                                .contains(">com.fasterxml.jackson.dataformat<")
+                                                .containsPattern("2\\.\\d+\\.?\\d*")
+                                                .actual())
+                        )
+                )
         );
     }
 
     @Test
     void noChangeWhenNoDataformatTypesUsed() {
         rewriteRun(
-          mavenProject("project",
-            srcMainJava(
-              java(
-                """
-                  import com.fasterxml.jackson.databind.ObjectMapper;
+                mavenProject("project",
+                        srcMainJava(
+                                java(
+                                        """
+                                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-                  class A {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-                  """
-              )
-            ),
-            pomXml(
-              //language=xml
-              """
-                <project>
-                    <modelVersion>4.0.0</modelVersion>
-                    <groupId>org.example</groupId>
-                    <artifactId>example</artifactId>
-                    <version>1.0.0</version>
-                    <dependencies>
-                        <dependency>
-                            <groupId>com.fasterxml.jackson.core</groupId>
-                            <artifactId>jackson-databind</artifactId>
-                            <version>2.17.3</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """
-            )
-          )
+                                                class A {
+                                                    ObjectMapper mapper = new ObjectMapper();
+                                                }
+                                                """
+                                )
+                        ),
+                        pomXml(
+                                //language=xml
+                                """
+                                        <project>
+                                            <modelVersion>4.0.0</modelVersion>
+                                            <groupId>org.example</groupId>
+                                            <artifactId>example</artifactId>
+                                            <version>1.0.0</version>
+                                            <dependencies>
+                                                <dependency>
+                                                    <groupId>com.fasterxml.jackson.core</groupId>
+                                                    <artifactId>jackson-databind</artifactId>
+                                                    <version>2.17.3</version>
+                                                </dependency>
+                                            </dependencies>
+                                        </project>
+                                        """
+                        )
+                )
         );
     }
 }

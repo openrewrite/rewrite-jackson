@@ -63,13 +63,13 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
 
     @Getter
     final String description = "Marks code that the migration to Jackson 2 moves without a compile error but whose " +
-                               "behaviour changes: overrides of `JsonParserDelegate` methods, which Jackson 2's " +
-                               "deserializers may no longer call; mocks of `SerializationConfig` and " +
-                               "`DeserializationConfig`, which Jackson 2 makes final, other than with Mockito's inline mock " +
-                               "maker, the default from Mockito 5; and expectations of a " +
-                               "`JsonParseException`, which Jackson 2 throws for less malformed input, such as truncated " +
-                               "JSON, that it reports with a `JsonMappingException`. Leaves alone copies of Jackson 1's own " +
-                               "source, in its `org.codehaus.jackson` packages.";
+            "behaviour changes: overrides of `JsonParserDelegate` methods, which Jackson 2's " +
+            "deserializers may no longer call; mocks of `SerializationConfig` and " +
+            "`DeserializationConfig`, which Jackson 2 makes final, other than with Mockito's inline mock " +
+            "maker, the default from Mockito 5; and expectations of a " +
+            "`JsonParseException`, which Jackson 2 throws for less malformed input, such as truncated " +
+            "JSON, that it reports with a `JsonMappingException`. Leaves alone copies of Jackson 1's own " +
+            "source, in its `org.codehaus.jackson` packages.";
 
     /**
      * The projects that mock with Mockito's inline mock maker, which mocks final classes: Mockito 5 and later, where it
@@ -162,8 +162,8 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
                 });
                 for (ResolvedDependency dependency : dependencies) {
                     if ("org.mockito".equals(dependency.getGroupId()) &&
-                        ("mockito-inline".equals(dependency.getArtifactId()) ||
-                         "mockito-core".equals(dependency.getArtifactId()) && majorAtLeast(dependency.getVersion(), 5))) {
+                            ("mockito-inline".equals(dependency.getArtifactId()) ||
+                                    "mockito-core".equals(dependency.getArtifactId()) && majorAtLeast(dependency.getVersion(), 5))) {
                         acc.inlineMockMaker.add(project);
                         break;
                     }
@@ -192,13 +192,14 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
                     JavaSourceFile cu = (JavaSourceFile) tree;
                     // A copy of Jackson 1's own source is left alone, as it is what the migration moves away from
                     if (cu.getPackageDeclaration() != null &&
-                        (cu.getPackageDeclaration().getPackageName() + ".").startsWith(CODEHAUS_PACKAGE + ".")) {
+                            (cu.getPackageDeclaration().getPackageName() + ".").startsWith(CODEHAUS_PACKAGE + ".")) {
                         return cu;
                     }
                     mockitoMocksFinalClasses = acc.mocksFinalClasses(cu);
                 }
                 return super.visit(tree, ctx);
             }
+
             @Override
             public J.MethodDeclaration visitMethodDeclaration(J.MethodDeclaration method, ExecutionContext ctx) {
                 J.MethodDeclaration m = super.visitMethodDeclaration(method, ctx);
@@ -207,8 +208,8 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
                 JavaType ownerType = owner instanceof J.ClassDeclaration ? ((J.ClassDeclaration) owner).getType() :
                         owner instanceof J.NewClass ? ((J.NewClass) owner).getType() : null;
                 if (ownerType != null && m.getMethodType() != null && !m.isConstructor() &&
-                    TypeUtils.isAssignableTo(PARSER_DELEGATE, ownerType) &&
-                    TypeUtils.findOverriddenMethod(m.getMethodType()).isPresent()) {
+                        TypeUtils.isAssignableTo(PARSER_DELEGATE, ownerType) &&
+                        TypeUtils.findOverriddenMethod(m.getMethodType()).isPresent()) {
                     return m.withName(SearchResult.found(m.getName(), "Jackson 2's deserializers read values " +
                             "through other parser methods than Jackson 1's, such as getValueAsString() and " +
                             "getIntValue(), so this override may no longer see every value it checks or changes"));
@@ -237,8 +238,8 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
                 if (finalType != null) {
                     for (J.Annotation annotation : v.getLeadingAnnotations()) {
                         if (!mockitoMocksFinalClasses && (TypeUtils.isOfClassType(annotation.getType(), "org.mockito.Mock") ||
-                                                          TypeUtils.isOfClassType(annotation.getType(), "org.mockito.Spy")) ||
-                            TypeUtils.isOfClassType(annotation.getType(), "org.easymock.Mock")) {
+                                TypeUtils.isOfClassType(annotation.getType(), "org.mockito.Spy")) ||
+                                TypeUtils.isOfClassType(annotation.getType(), "org.easymock.Mock")) {
                             return SearchResult.found(v, mockMessage(finalType));
                         }
                     }
@@ -250,8 +251,8 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
             public J.FieldAccess visitFieldAccess(J.FieldAccess fieldAccess, ExecutionContext ctx) {
                 J.FieldAccess f = super.visitFieldAccess(fieldAccess, ctx);
                 if ("class".equals(f.getSimpleName()) && TypeUtils.isOfClassType(f.getTarget().getType(), PARSE_EXCEPTION) &&
-                    !(getCursor().getParentTreeCursor().getValue() instanceof J.MethodInvocation &&
-                      isMock(getCursor().getParentTreeCursor().getValue()))) {
+                        !(getCursor().getParentTreeCursor().getValue() instanceof J.MethodInvocation &&
+                                isMock(getCursor().getParentTreeCursor().getValue()))) {
                     return SearchResult.found(f, "Jackson 2 reports some input that Jackson 1 rejected with a " +
                             "JsonParseException, such as truncated JSON, with a JsonMappingException such as " +
                             "MismatchedInputException instead");
@@ -284,6 +285,6 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
 
     private static String mockMessage(String type) {
         return "Jackson 2's " + type + " is final, which EasyMock and Mockito before 5 can't mock: use a real " +
-               "instance, or Mockito's inline mock maker, the default from Mockito 5";
+                "instance, or Mockito's inline mock maker, the default from Mockito 5";
     }
 }

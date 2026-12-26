@@ -36,320 +36,320 @@ class ObjectCodecToReadWriteContextTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .recipe(new ObjectCodecToReadWriteContext())
-          .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(),
-              "jackson-annotations-2",
-              "jackson-core-2",
-              "jackson-databind-2"));
+                .recipe(new ObjectCodecToReadWriteContext())
+                .parser(JavaParser.fromJavaVersion()
+                        .classpathFromResources(new InMemoryExecutionContext(),
+                                "jackson-annotations-2",
+                                "jackson-core-2",
+                                "jackson-databind-2"));
     }
 
     @DocumentExample
     @Test
     void parserCodecVariableBecomesObjectReadContext() {
         rewriteRun(
-          spec -> spec.recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3"),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.core.ObjectCodec;
-              import com.fasterxml.jackson.databind.DeserializationContext;
-              import com.fasterxml.jackson.databind.JsonDeserializer;
-              import com.fasterxml.jackson.databind.JsonNode;
+                spec -> spec.recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3"),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.core.ObjectCodec;
+                                import com.fasterxml.jackson.databind.DeserializationContext;
+                                import com.fasterxml.jackson.databind.JsonDeserializer;
+                                import com.fasterxml.jackson.databind.JsonNode;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class MoneyDeserializer extends JsonDeserializer<String> {
-                  @Override
-                  public String deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
-                      ObjectCodec codec = p.getCodec();
-                      JsonNode node = codec.readTree(p);
-                      return node.get("amount").asText();
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonParser;
-              import tools.jackson.databind.DeserializationContext;
-              import tools.jackson.databind.JsonNode;
-              import tools.jackson.core.ObjectReadContext;
-              import tools.jackson.databind.ValueDeserializer;
+                                class MoneyDeserializer extends JsonDeserializer<String> {
+                                    @Override
+                                    public String deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+                                        ObjectCodec codec = p.getCodec();
+                                        JsonNode node = codec.readTree(p);
+                                        return node.get("amount").asText();
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonParser;
+                                import tools.jackson.databind.DeserializationContext;
+                                import tools.jackson.databind.JsonNode;
+                                import tools.jackson.core.ObjectReadContext;
+                                import tools.jackson.databind.ValueDeserializer;
 
-              class MoneyDeserializer extends ValueDeserializer<String> {
-                  @Override
-                  public String deserialize(JsonParser p, DeserializationContext ctxt) {
-                      ObjectReadContext codec = p.objectReadContext();
-                      JsonNode node = codec.readTree(p);
-                      return node.get("amount").asString();
-                  }
-              }
-              """
-          )
+                                class MoneyDeserializer extends ValueDeserializer<String> {
+                                    @Override
+                                    public String deserialize(JsonParser p, DeserializationContext ctxt) {
+                                        ObjectReadContext codec = p.objectReadContext();
+                                        JsonNode node = codec.readTree(p);
+                                        return node.get("amount").asString();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void generatorCodecVariableBecomesObjectWriteContext() {
         rewriteRun(
-          spec -> spec.recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3"),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonGenerator;
-              import com.fasterxml.jackson.core.ObjectCodec;
-              import com.fasterxml.jackson.databind.JsonSerializer;
-              import com.fasterxml.jackson.databind.SerializerProvider;
+                spec -> spec.recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3"),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerator;
+                                import com.fasterxml.jackson.core.ObjectCodec;
+                                import com.fasterxml.jackson.databind.JsonSerializer;
+                                import com.fasterxml.jackson.databind.SerializerProvider;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class WrappingSerializer extends JsonSerializer<Object> {
-                  @Override
-                  public void serialize(Object value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
-                      ObjectCodec codec = gen.getCodec();
-                      codec.writeValue(gen, value);
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonGenerator;
-              import tools.jackson.core.ObjectWriteContext;
-              import tools.jackson.databind.SerializationContext;
-              import tools.jackson.databind.ValueSerializer;
+                                class WrappingSerializer extends JsonSerializer<Object> {
+                                    @Override
+                                    public void serialize(Object value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
+                                        ObjectCodec codec = gen.getCodec();
+                                        codec.writeValue(gen, value);
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonGenerator;
+                                import tools.jackson.core.ObjectWriteContext;
+                                import tools.jackson.databind.SerializationContext;
+                                import tools.jackson.databind.ValueSerializer;
 
-              class WrappingSerializer extends ValueSerializer<Object> {
-                  @Override
-                  public void serialize(Object value, JsonGenerator gen, SerializationContext serializers) {
-                      ObjectWriteContext codec = gen.objectWriteContext();
-                      codec.writeValue(gen, value);
-                  }
-              }
-              """
-          )
+                                class WrappingSerializer extends ValueSerializer<Object> {
+                                    @Override
+                                    public void serialize(Object value, JsonGenerator gen, SerializationContext serializers) {
+                                        ObjectWriteContext codec = gen.objectWriteContext();
+                                        codec.writeValue(gen, value);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void sameNameInSiblingBlockKeepsObjectCodecType() {
         rewriteRun(
-          // the recipe types `getCodec()` as `ObjectReadContext`, where the method returns `ObjectCodec`
-          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.core.ObjectCodec;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                // the recipe types `getCodec()` as `ObjectReadContext`, where the method returns `ObjectCodec`
+                spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.core.ObjectCodec;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void test(JsonParser p, ObjectMapper mapper) throws Exception {
-                      {
-                          ObjectCodec codec = p.getCodec();
-                          codec.readTree(p);
-                      }
-                      {
-                          ObjectCodec codec = mapper;
-                          codec.readTree(p);
-                      }
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.core.ObjectCodec;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import tools.jackson.core.ObjectReadContext;
+                                class Test {
+                                    void test(JsonParser p, ObjectMapper mapper) throws Exception {
+                                        {
+                                            ObjectCodec codec = p.getCodec();
+                                            codec.readTree(p);
+                                        }
+                                        {
+                                            ObjectCodec codec = mapper;
+                                            codec.readTree(p);
+                                        }
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.core.ObjectCodec;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import tools.jackson.core.ObjectReadContext;
 
-              class Test {
-                  void test(JsonParser p, ObjectMapper mapper) throws Exception {
-                      {
-                          ObjectReadContext codec = p.getCodec();
-                          codec.readTree(p);
-                      }
-                      {
-                          ObjectCodec codec = mapper;
-                          codec.readTree(p);
-                      }
-                  }
-              }
-              """,
-            spec -> spec.afterRecipe(cu -> assertThat(readTreeDeclaringTypes(cu)).containsExactly("tools.jackson.core.ObjectReadContext", "com.fasterxml.jackson.core.ObjectCodec"))
-          )
+                                class Test {
+                                    void test(JsonParser p, ObjectMapper mapper) throws Exception {
+                                        {
+                                            ObjectReadContext codec = p.getCodec();
+                                            codec.readTree(p);
+                                        }
+                                        {
+                                            ObjectCodec codec = mapper;
+                                            codec.readTree(p);
+                                        }
+                                    }
+                                }
+                                """,
+                        spec -> spec.afterRecipe(cu -> assertThat(readTreeDeclaringTypes(cu)).containsExactly("tools.jackson.core.ObjectReadContext", "com.fasterxml.jackson.core.ObjectCodec"))
+                )
         );
     }
 
     @Test
     void sameNameInSiblingForLoopKeepsObjectCodecType() {
         rewriteRun(
-          // the recipe types `getCodec()` as `ObjectReadContext`, where the method returns `ObjectCodec`
-          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.core.ObjectCodec;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                // the recipe types `getCodec()` as `ObjectReadContext`, where the method returns `ObjectCodec`
+                spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.core.ObjectCodec;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void test(JsonParser p, ObjectMapper mapper) throws Exception {
-                      for (ObjectCodec codec = p.getCodec(); codec != null; codec = null) {
-                          codec.readTree(p);
-                      }
-                      for (ObjectCodec codec = mapper; codec != null; codec = null) {
-                          codec.readTree(p);
-                      }
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.core.ObjectCodec;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import tools.jackson.core.ObjectReadContext;
+                                class Test {
+                                    void test(JsonParser p, ObjectMapper mapper) throws Exception {
+                                        for (ObjectCodec codec = p.getCodec(); codec != null; codec = null) {
+                                            codec.readTree(p);
+                                        }
+                                        for (ObjectCodec codec = mapper; codec != null; codec = null) {
+                                            codec.readTree(p);
+                                        }
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.core.ObjectCodec;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import tools.jackson.core.ObjectReadContext;
 
-              class Test {
-                  void test(JsonParser p, ObjectMapper mapper) throws Exception {
-                      for (ObjectReadContext codec = p.getCodec(); codec != null; codec = null) {
-                          codec.readTree(p);
-                      }
-                      for (ObjectCodec codec = mapper; codec != null; codec = null) {
-                          codec.readTree(p);
-                      }
-                  }
-              }
-              """,
-            spec -> spec.afterRecipe(cu -> assertThat(readTreeDeclaringTypes(cu)).containsExactly("tools.jackson.core.ObjectReadContext", "com.fasterxml.jackson.core.ObjectCodec"))
-          )
+                                class Test {
+                                    void test(JsonParser p, ObjectMapper mapper) throws Exception {
+                                        for (ObjectReadContext codec = p.getCodec(); codec != null; codec = null) {
+                                            codec.readTree(p);
+                                        }
+                                        for (ObjectCodec codec = mapper; codec != null; codec = null) {
+                                            codec.readTree(p);
+                                        }
+                                    }
+                                }
+                                """,
+                        spec -> spec.afterRecipe(cu -> assertThat(readTreeDeclaringTypes(cu)).containsExactly("tools.jackson.core.ObjectReadContext", "com.fasterxml.jackson.core.ObjectCodec"))
+                )
         );
     }
 
     @Test
     void fieldReferencedBeforeDeclarationAndThroughThis() {
         rewriteRun(
-          // the recipe types `getCodec()` as `ObjectReadContext`, where the method returns `ObjectCodec`
-          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.core.ObjectCodec;
+                // the recipe types `getCodec()` as `ObjectReadContext`, where the method returns `ObjectCodec`
+                spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.core.ObjectCodec;
 
-              class Test {
-                  static JsonParser parser;
+                                class Test {
+                                    static JsonParser parser;
 
-                  void test(JsonParser p) throws Exception {
-                      codec.readTree(p);
-                      this.codec.readTree(p);
-                  }
+                                    void test(JsonParser p) throws Exception {
+                                        codec.readTree(p);
+                                        this.codec.readTree(p);
+                                    }
 
-                  ObjectCodec codec = parser.getCodec();
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import tools.jackson.core.ObjectReadContext;
+                                    ObjectCodec codec = parser.getCodec();
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import tools.jackson.core.ObjectReadContext;
 
-              class Test {
-                  static JsonParser parser;
+                                class Test {
+                                    static JsonParser parser;
 
-                  void test(JsonParser p) throws Exception {
-                      codec.readTree(p);
-                      this.codec.readTree(p);
-                  }
+                                    void test(JsonParser p) throws Exception {
+                                        codec.readTree(p);
+                                        this.codec.readTree(p);
+                                    }
 
-                  ObjectReadContext codec = parser.getCodec();
-              }
-              """,
-            spec -> spec.afterRecipe(cu -> assertThat(readTreeDeclaringTypes(cu)).containsExactly("tools.jackson.core.ObjectReadContext", "tools.jackson.core.ObjectReadContext"))
-          )
+                                    ObjectReadContext codec = parser.getCodec();
+                                }
+                                """,
+                        spec -> spec.afterRecipe(cu -> assertThat(readTreeDeclaringTypes(cu)).containsExactly("tools.jackson.core.ObjectReadContext", "tools.jackson.core.ObjectReadContext"))
+                )
         );
     }
 
     @Test
     void parenthesizedInitializer() {
         rewriteRun(
-          // the recipe types `getCodec()` as `ObjectReadContext`, where the method returns `ObjectCodec`
-          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.core.ObjectCodec;
+                // the recipe types `getCodec()` as `ObjectReadContext`, where the method returns `ObjectCodec`
+                spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.core.ObjectCodec;
 
-              class Test {
-                  void test(JsonParser p) throws Exception {
-                      ObjectCodec codec = (p.getCodec());
-                      codec.readTree(p);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import tools.jackson.core.ObjectReadContext;
+                                class Test {
+                                    void test(JsonParser p) throws Exception {
+                                        ObjectCodec codec = (p.getCodec());
+                                        codec.readTree(p);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import tools.jackson.core.ObjectReadContext;
 
-              class Test {
-                  void test(JsonParser p) throws Exception {
-                      ObjectReadContext codec = (p.getCodec());
-                      codec.readTree(p);
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void test(JsonParser p) throws Exception {
+                                        ObjectReadContext codec = (p.getCodec());
+                                        codec.readTree(p);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void redundantCastIsRemoved() {
         rewriteRun(
-          // the recipe types `getCodec()` as `ObjectWriteContext`, where the method returns `ObjectCodec`
-          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonGenerator;
-              import com.fasterxml.jackson.core.ObjectCodec;
+                // the recipe types `getCodec()` as `ObjectWriteContext`, where the method returns `ObjectCodec`
+                spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerator;
+                                import com.fasterxml.jackson.core.ObjectCodec;
 
-              class Test {
-                  void test(JsonGenerator g) throws Exception {
-                      ObjectCodec codec = (ObjectCodec) g.getCodec();
-                      codec.writeValue(g, "x");
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonGenerator;
-              import tools.jackson.core.ObjectWriteContext;
+                                class Test {
+                                    void test(JsonGenerator g) throws Exception {
+                                        ObjectCodec codec = (ObjectCodec) g.getCodec();
+                                        codec.writeValue(g, "x");
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerator;
+                                import tools.jackson.core.ObjectWriteContext;
 
-              class Test {
-                  void test(JsonGenerator g) throws Exception {
-                      ObjectWriteContext codec = g.getCodec();
-                      codec.writeValue(g, "x");
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void test(JsonGenerator g) throws Exception {
+                                        ObjectWriteContext codec = g.getCodec();
+                                        codec.writeValue(g, "x");
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void codecNotFromParserOrGeneratorIsLeftAlone() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.core.ObjectCodec;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.core.ObjectCodec;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void test(JsonParser p, ObjectCodec param) {
-                      ObjectCodec fromMapper = new ObjectMapper();
-                      ObjectCodec mixed = p.getCodec(), other = param;
-                      var inferred = p.getCodec();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void test(JsonParser p, ObjectCodec param) {
+                                        ObjectCodec fromMapper = new ObjectMapper();
+                                        ObjectCodec mixed = p.getCodec(), other = param;
+                                        var inferred = p.getCodec();
+                                    }
+                                }
+                                """
+                )
         );
     }
 

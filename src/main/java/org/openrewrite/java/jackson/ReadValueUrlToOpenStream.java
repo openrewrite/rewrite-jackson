@@ -65,7 +65,7 @@ public class ReadValueUrlToOpenStream extends Recipe {
                             return mi;
                         }
                         return JavaTemplate.builder("#{any(com.fasterxml.jackson.databind.ObjectMapper)}" +
-                                        ".readValue(#{any(java.net.URL)}.openStream(), #{any()})")
+                                ".readValue(#{any(java.net.URL)}.openStream(), #{any()})")
                                 .contextSensitive()
                                 .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx,
                                         "jackson-databind-2",

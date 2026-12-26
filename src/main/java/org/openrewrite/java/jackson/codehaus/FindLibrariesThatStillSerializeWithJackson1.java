@@ -40,39 +40,39 @@ import static java.util.Collections.emptySet;
 public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
 
     private static final String SERIALIZES = "Serializes with Jackson 1, so it ignores the Jackson 2 annotations the " +
-                                             "migration moves the code to: ";
+            "migration moves the code to: ";
 
     @Getter
     final String displayName = "Find libraries that still serialize with Jackson Codehaus (legacy)";
 
     @Getter
     final String description = "Marks the dependencies on libraries that serialize the application's objects with " +
-                               "Jackson 1, such as RESTEasy's `resteasy-jackson-provider`, Jersey 1's `jersey-json`, " +
-                               "Spring HATEOAS before 0.4 and Dubbo's REST protocol. They ignore the Jackson 2 " +
-                               "annotations that the migration moves the code to, so, for example, a " +
-                               "`@JsonIgnoreProperties` or `@JsonTypeInfo` no longer applies, until they are replaced " +
-                               "with their Jackson 2 counterparts.";
+            "Jackson 1, such as RESTEasy's `resteasy-jackson-provider`, Jersey 1's `jersey-json`, " +
+            "Spring HATEOAS before 0.4 and Dubbo's REST protocol. They ignore the Jackson 2 " +
+            "annotations that the migration moves the code to, so, for example, a " +
+            "`@JsonIgnoreProperties` or `@JsonTypeInfo` no longer applies, until they are replaced " +
+            "with their Jackson 2 counterparts.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         TreeVisitor<?, ExecutionContext> maven = new MavenIsoVisitor<ExecutionContext>() {
-                    @Override
-                    public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext ctx) {
-                        Xml.Tag t = super.visitTag(tag, ctx);
-                        if (isDependencyTag()) {
-                            ResolvedDependency dependency = findDependency(t);
-                            Set<String> modules = new HashSet<>();
-                            for (Pom pom : getResolutionResult().getProjectPoms().values()) {
-                                modules.add(pom.getGroupId() + ":" + pom.getArtifactId());
-                            }
-                            String message = dependency == null ? null : message(dependency, modules);
-                            if (message != null) {
-                                return SearchResult.found(t, message);
-                            }
-                        }
-                        return t;
+            @Override
+            public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext ctx) {
+                Xml.Tag t = super.visitTag(tag, ctx);
+                if (isDependencyTag()) {
+                    ResolvedDependency dependency = findDependency(t);
+                    Set<String> modules = new HashSet<>();
+                    for (Pom pom : getResolutionResult().getProjectPoms().values()) {
+                        modules.add(pom.getGroupId() + ":" + pom.getArtifactId());
                     }
-                };
+                    String message = dependency == null ? null : message(dependency, modules);
+                    if (message != null) {
+                        return SearchResult.found(t, message);
+                    }
+                }
+                return t;
+            }
+        };
         TreeVisitor<?, ExecutionContext> gradle = new GradleDependency.Matcher().asVisitor((dependency, ctx) -> {
             String message = message(dependency.getResolvedDependency(), emptySet());
             return message == null ? dependency.getTree() : SearchResult.found(dependency.getTree(), message);
@@ -122,7 +122,7 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
             }
             if (message != null) {
                 return "Brings in " + library.getGroupId() + ":" + library.getArtifactId() + ":" + library.getVersion() +
-                       ", which s" + message.substring(1);
+                        ", which s" + message.substring(1);
             }
         }
         return null;
@@ -130,10 +130,10 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
 
     private static @Nullable String dubboRestMessage(ResolvedDependency dependency, Set<String> modules) {
         if ("dubbo-rpc-rest".equals(dependency.getArtifactId()) &&
-            !modules.contains(dependency.getGroupId() + ":" + dependency.getArtifactId()) &&
-            dependency.findDependency("org.jboss.resteasy", "resteasy-jackson-provider") != null) {
+                !modules.contains(dependency.getGroupId() + ":" + dependency.getArtifactId()) &&
+                dependency.findDependency("org.jboss.resteasy", "resteasy-jackson-provider") != null) {
             return SERIALIZES + "Dubbo's REST protocol, through RESTEasy's Jackson provider; replace that with " +
-                   "resteasy-jackson2-provider";
+                    "resteasy-jackson2-provider";
         }
         return null;
     }
@@ -145,7 +145,7 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
         } else if ("com.sun.jersey".equals(groupId) && "jersey-json".equals(artifactId)) {
             library = "Jersey 1's JSON support; register Jackson 2's JacksonJsonProvider from jackson-jaxrs-json-provider instead";
         } else if ("org.springframework.hateoas".equals(groupId) && "spring-hateoas".equals(artifactId) &&
-                   version != null && version.startsWith("0.") && minor(version) < 4) {
+                version != null && version.startsWith("0.") && minor(version) < 4) {
             library = "Spring HATEOAS before 0.4; upgrade it to a version built on Jackson 2";
         } else {
             return null;

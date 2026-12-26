@@ -32,606 +32,606 @@ class RemoveRedundantFeatureFlagsTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3_RemoveRedundantFeatureFlags")
-          .parser(JavaParser.fromJavaVersion().classpath(
-            "jackson-annotations", "jackson-core", "jackson-databind"));
+                .parser(JavaParser.fromJavaVersion().classpath(
+                        "jackson-annotations", "jackson-core", "jackson-databind"));
     }
 
     @DocumentExample
     @Test
     void removeEnableSortPropertiesAlphabetically() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.MapperFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.MapperFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeDisableFailOnUnknownProperties() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.DeserializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.DeserializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeEnableReadEnumsUsingToString() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.DeserializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.DeserializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.enable(DeserializationFeature.READ_ENUMS_USING_TO_STRING);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.enable(DeserializationFeature.READ_ENUMS_USING_TO_STRING);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeDisableFailOnEmptyBeans() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.SerializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.SerializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void keepNonDefaultConfiguration() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.MapperFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.MapperFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      // This disables a feature that is enabled by default in v3, so keep it
-                      mapper.disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY);
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        // This disables a feature that is enabled by default in v3, so keep it
+                                        mapper.disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeConfigureWithTrueForEnabledByDefault() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.MapperFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.MapperFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeConfigureWithFalseForDisabledByDefault() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.DeserializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.DeserializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void keepConfigureWithNonDefaultValue() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.MapperFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.MapperFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      // This disables a feature that is enabled by default in v3, so keep it
-                      mapper.configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, false);
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        // This disables a feature that is enabled by default in v3, so keep it
+                                        mapper.configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, false);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeConfigureReadEnumsUsingToString() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.DeserializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.DeserializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.configure(DeserializationFeature.READ_ENUMS_USING_TO_STRING, true);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.configure(DeserializationFeature.READ_ENUMS_USING_TO_STRING, true);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeDisableWriteDatesAsTimestamps() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.SerializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.SerializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeDisableWriteDatesAsTimestampsFullyQualified() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeConfigureWriteDatesAsTimestamps() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.SerializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.SerializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeEnableWithStaticImport() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              import static com.fasterxml.jackson.databind.MapperFeature.SORT_PROPERTIES_ALPHABETICALLY;
+                                import static com.fasterxml.jackson.databind.MapperFeature.SORT_PROPERTIES_ALPHABETICALLY;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.enable(SORT_PROPERTIES_ALPHABETICALLY);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.enable(SORT_PROPERTIES_ALPHABETICALLY);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeDisableWithStaticImport() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              import static com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES;
+                                import static com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.disable(FAIL_ON_UNKNOWN_PROPERTIES);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.disable(FAIL_ON_UNKNOWN_PROPERTIES);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeConfigureWithStaticImport() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              import static com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS;
+                                import static com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.configure(WRITE_DATES_AS_TIMESTAMPS, false);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.configure(WRITE_DATES_AS_TIMESTAMPS, false);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void configure() {
-                      ObjectMapper mapper = new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeConfigureChainedOnNewObjectMapper() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import static com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import static com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS;
 
-              class Test {
-                  ObjectMapper configure() {
-                      return new ObjectMapper()
-                          .configure(WRITE_DATES_AS_TIMESTAMPS, false);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    ObjectMapper configure() {
+                                        return new ObjectMapper()
+                                            .configure(WRITE_DATES_AS_TIMESTAMPS, false);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  ObjectMapper configure() {
-                      return new ObjectMapper();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    ObjectMapper configure() {
+                                        return new ObjectMapper();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void keepDisableOnMapperReceivedAsMethodParameter() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.databind.SerializationFeature;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.databind.SerializationFeature;
 
-              class Test {
-                  void customize(ObjectMapper mapper) {
-                      mapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void customize(ObjectMapper mapper) {
+                                        mapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void keepDisableOnMapperReceivedAsLambdaParameter() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.databind.SerializationFeature;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.databind.SerializationFeature;
 
-              import java.util.function.Consumer;
+                                import java.util.function.Consumer;
 
-              class Test {
-                  Consumer<ObjectMapper> customizer() {
-                      return mapper -> mapper.disable(SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    Consumer<ObjectMapper> customizer() {
+                                        return mapper -> mapper.disable(SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void keepChainedFlagsOnBuilderReceivedAsParameter() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.DeserializationFeature;
-              import com.fasterxml.jackson.databind.MapperFeature;
-              import com.fasterxml.jackson.databind.json.JsonMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.DeserializationFeature;
+                                import com.fasterxml.jackson.databind.MapperFeature;
+                                import com.fasterxml.jackson.databind.json.JsonMapper;
 
-              class Test {
-                  void customize(JsonMapper.Builder builder) {
-                      builder.enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
-                          .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void customize(JsonMapper.Builder builder) {
+                                        builder.enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+                                            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void keepFlagsOnCopyOfMapperReceivedAsParameter() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.DeserializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.databind.SerializationFeature;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.DeserializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.databind.SerializationFeature;
 
-              class Test {
-                  ObjectMapper pretty(ObjectMapper mapper) {
-                      return mapper.copy()
-                              .enable(SerializationFeature.INDENT_OUTPUT)
-                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    ObjectMapper pretty(ObjectMapper mapper) {
+                                        return mapper.copy()
+                                                .enable(SerializationFeature.INDENT_OUTPUT)
+                                                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void keepFlagOnRebuildOfMapperReceivedAsParameter() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.DeserializationFeature;
-              import com.fasterxml.jackson.databind.json.JsonMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.DeserializationFeature;
+                                import com.fasterxml.jackson.databind.json.JsonMapper;
 
-              class Test {
-                  JsonMapper lenient(JsonMapper mapper) {
-                      return mapper.rebuild()
-                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                              .build();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    JsonMapper lenient(JsonMapper mapper) {
+                                        return mapper.rebuild()
+                                                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                                                .build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeFlagOnCopyOfLocalMapper() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.DeserializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.DeserializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  ObjectMapper lenient() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      return mapper.copy()
-                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    ObjectMapper lenient() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        return mapper.copy()
+                                                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  ObjectMapper lenient() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      return mapper.copy();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    ObjectMapper lenient() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        return mapper.copy();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void instanceNameNamesTheFeature() {
         assertThat(new RemoveRedundantFeatureFlags("MapperFeature.SORT_PROPERTIES_ALPHABETICALLY", true).getInstanceName())
-          .isEqualTo("Remove redundant Jackson 3 feature flag configurations for `MapperFeature.SORT_PROPERTIES_ALPHABETICALLY`");
+                .isEqualTo("Remove redundant Jackson 3 feature flag configurations for `MapperFeature.SORT_PROPERTIES_ALPHABETICALLY`");
     }
 
     @Test
     void instanceNameWithoutOptions() {
         assertThat(new RemoveRedundantFeatureFlags(null, null).getInstanceName())
-          .isEqualTo("Remove redundant Jackson 3 feature flag configurations");
+                .isEqualTo("Remove redundant Jackson 3 feature flag configurations");
     }
 
     @Nested
@@ -640,155 +640,156 @@ class RemoveRedundantFeatureFlagsTest implements RewriteTest {
         @Test
         void removeEnableSortPropertiesAlphabetically() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.databind.MapperFeature;
-                  import com.fasterxml.jackson.databind.json.JsonMapper;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.databind.MapperFeature;
+                                    import com.fasterxml.jackson.databind.json.JsonMapper;
 
-                  class Test {
-                      void configure() {
-                          JsonMapper.builder().enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY).build();
-                      }
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.databind.json.JsonMapper;
+                                    class Test {
+                                        void configure() {
+                                            JsonMapper.builder().enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY).build();
+                                        }
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.databind.json.JsonMapper;
 
-                  class Test {
-                      void configure() {
-                          JsonMapper.builder().build();
-                      }
-                  }
-                  """
-              )
+                                    class Test {
+                                        void configure() {
+                                            JsonMapper.builder().build();
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void removeDisableFailOnUnknownProperties() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.databind.DeserializationFeature;
-                  import com.fasterxml.jackson.databind.json.JsonMapper;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.databind.DeserializationFeature;
+                                    import com.fasterxml.jackson.databind.json.JsonMapper;
 
-                  class Test {
-                      void configure() {
-                          JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
-                      }
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.databind.json.JsonMapper;
+                                    class Test {
+                                        void configure() {
+                                            JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+                                        }
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.databind.json.JsonMapper;
 
-                  class Test {
-                      void configure() {
-                          JsonMapper.builder().build();
-                      }
-                  }
-                  """
-              )
+                                    class Test {
+                                        void configure() {
+                                            JsonMapper.builder().build();
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void removeConfigureWithTrueForEnabledByDefault() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.databind.MapperFeature;
-                  import com.fasterxml.jackson.databind.json.JsonMapper;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.databind.MapperFeature;
+                                    import com.fasterxml.jackson.databind.json.JsonMapper;
 
-                  class Test {
-                      void configure() {
-                          JsonMapper.builder().configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true).build();
-                      }
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.databind.json.JsonMapper;
+                                    class Test {
+                                        void configure() {
+                                            JsonMapper.builder().configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true).build();
+                                        }
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.databind.json.JsonMapper;
 
-                  class Test {
-                      void configure() {
-                          JsonMapper.builder().build();
-                      }
-                  }
-                  """
-              )
+                                    class Test {
+                                        void configure() {
+                                            JsonMapper.builder().build();
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
+
         @Test
         void removeConfigureInParenthesizedChain() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.databind.DeserializationFeature;
-                  import com.fasterxml.jackson.databind.MapperFeature;
-                  import com.fasterxml.jackson.databind.ObjectMapper;
-                  import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-                  import com.fasterxml.jackson.databind.json.JsonMapper;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.databind.DeserializationFeature;
+                                    import com.fasterxml.jackson.databind.MapperFeature;
+                                    import com.fasterxml.jackson.databind.ObjectMapper;
+                                    import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+                                    import com.fasterxml.jackson.databind.json.JsonMapper;
 
-                  class Test {
-                      private static ObjectMapper createJsonObjectMapper() {
-                          return ((((JsonMapper.builder()
-                                  .findAndAddModules()).configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false))
-                                  .configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true))
-                                  .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)).build();
-                      }
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.databind.MapperFeature;
-                  import com.fasterxml.jackson.databind.ObjectMapper;
-                  import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-                  import com.fasterxml.jackson.databind.json.JsonMapper;
+                                    class Test {
+                                        private static ObjectMapper createJsonObjectMapper() {
+                                            return ((((JsonMapper.builder()
+                                                    .findAndAddModules()).configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false))
+                                                    .configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true))
+                                                    .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)).build();
+                                        }
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.databind.MapperFeature;
+                                    import com.fasterxml.jackson.databind.ObjectMapper;
+                                    import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+                                    import com.fasterxml.jackson.databind.json.JsonMapper;
 
-                  class Test {
-                      private static ObjectMapper createJsonObjectMapper() {
-                          return (((JsonMapper.builder()
-                                  .findAndAddModules())
-                                  .configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true))
-                                  .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)).build();
-                      }
-                  }
-                  """
-              )
+                                    class Test {
+                                        private static ObjectMapper createJsonObjectMapper() {
+                                            return (((JsonMapper.builder()
+                                                    .findAndAddModules())
+                                                    .configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true))
+                                                    .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)).build();
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void removeMultipleChainedRedundantFlags() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.databind.MapperFeature;
-                  import com.fasterxml.jackson.databind.json.JsonMapper;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.databind.MapperFeature;
+                                    import com.fasterxml.jackson.databind.json.JsonMapper;
 
-                  class Test {
-                      void configure() {
-                          JsonMapper.builder()
-                              .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
-                              .configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true)
-                              .build();
-                      }
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.databind.json.JsonMapper;
+                                    class Test {
+                                        void configure() {
+                                            JsonMapper.builder()
+                                                .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+                                                .configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true)
+                                                .build();
+                                        }
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.databind.json.JsonMapper;
 
-                  class Test {
-                      void configure() {
-                          JsonMapper.builder()
-                              .build();
-                      }
-                  }
-                  """
-              )
+                                    class Test {
+                                        void configure() {
+                                            JsonMapper.builder()
+                                                .build();
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
     }
@@ -798,35 +799,36 @@ class RemoveRedundantFeatureFlagsTest implements RewriteTest {
         @Test
         void removeFromProperties() {
             rewriteRun(
-              properties(
-                """
-                  spring.jackson.mapper.FAIL_ON_UNKNOWN_PROPERTIES=true
-                  spring.jackson.mapper.WRITE_DATES_AS_TIMESTAMPS=false
-                  """,
-                """
-                  spring.jackson.mapper.FAIL_ON_UNKNOWN_PROPERTIES=true
-                  """
-              )
+                    properties(
+                            """
+                                    spring.jackson.mapper.FAIL_ON_UNKNOWN_PROPERTIES=true
+                                    spring.jackson.mapper.WRITE_DATES_AS_TIMESTAMPS=false
+                                    """,
+                            """
+                                    spring.jackson.mapper.FAIL_ON_UNKNOWN_PROPERTIES=true
+                                    """
+                    )
             );
         }
+
         @Test
         void removeFromYaml() {
             rewriteRun(
-              yaml(
-                """
-                  spring:
-                    jackson:
-                        mapper:
-                            FAIL_ON_UNKNOWN_PROPERTIES: true
-                            WRITE_DATES_AS_TIMESTAMPS: false
-                  """,
-                """
-                  spring:
-                    jackson:
-                        mapper:
-                            FAIL_ON_UNKNOWN_PROPERTIES: true
-                  """
-              )
+                    yaml(
+                            """
+                                    spring:
+                                      jackson:
+                                          mapper:
+                                              FAIL_ON_UNKNOWN_PROPERTIES: true
+                                              WRITE_DATES_AS_TIMESTAMPS: false
+                                    """,
+                            """
+                                    spring:
+                                      jackson:
+                                          mapper:
+                                              FAIL_ON_UNKNOWN_PROPERTIES: true
+                                    """
+                    )
             );
         }
     }

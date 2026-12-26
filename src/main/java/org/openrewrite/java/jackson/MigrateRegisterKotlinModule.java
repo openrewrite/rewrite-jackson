@@ -91,7 +91,7 @@ public class MigrateRegisterKotlinModule extends Recipe {
                         .withName(mi.getName().withSimpleName("registerModule").withType(registerModuleType))
                         .withMethodType(registerModuleType)
                         .getPadding().withArguments(JContainer.build(Space.EMPTY,
-                                singletonList(JRightPadded.build((Expression) kotlinModule)), Markers.EMPTY));
+                        singletonList(JRightPadded.build((Expression) kotlinModule)), Markers.EMPTY));
             }
         });
     }

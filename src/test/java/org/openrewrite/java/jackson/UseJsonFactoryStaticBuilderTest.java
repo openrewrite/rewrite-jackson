@@ -29,64 +29,64 @@ class UseJsonFactoryStaticBuilderTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new UseJsonFactoryStaticBuilder())
-          .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-core-3"));
+                .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+                        "jackson-core-3"));
     }
 
     @DocumentExample
     @Test
     void bareBuilderCtorReplacedWithStaticBuilder() {
         rewriteRun(
-          java(
-            """
-              import tools.jackson.core.json.JsonFactory;
-              import tools.jackson.core.json.JsonFactoryBuilder;
+                java(
+                        """
+                                import tools.jackson.core.json.JsonFactory;
+                                import tools.jackson.core.json.JsonFactoryBuilder;
 
-              class A {
-                  JsonFactory factory = new JsonFactoryBuilder().build();
-              }
-              """,
-            """
-              import tools.jackson.core.json.JsonFactory;
+                                class A {
+                                    JsonFactory factory = new JsonFactoryBuilder().build();
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.json.JsonFactory;
 
-              class A {
-                  JsonFactory factory = JsonFactory.builder().build();
-              }
-              """
-          )
+                                class A {
+                                    JsonFactory factory = JsonFactory.builder().build();
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void preservesFluentChain() {
         rewriteRun(
-          java(
-            """
-              import tools.jackson.core.StreamReadConstraints;
-              import tools.jackson.core.json.JsonFactory;
-              import tools.jackson.core.json.JsonFactoryBuilder;
+                java(
+                        """
+                                import tools.jackson.core.StreamReadConstraints;
+                                import tools.jackson.core.json.JsonFactory;
+                                import tools.jackson.core.json.JsonFactoryBuilder;
 
-              class A {
-                  JsonFactory create(StreamReadConstraints c) {
-                      return new JsonFactoryBuilder()
-                              .streamReadConstraints(c)
-                              .build();
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.StreamReadConstraints;
-              import tools.jackson.core.json.JsonFactory;
+                                class A {
+                                    JsonFactory create(StreamReadConstraints c) {
+                                        return new JsonFactoryBuilder()
+                                                .streamReadConstraints(c)
+                                                .build();
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.StreamReadConstraints;
+                                import tools.jackson.core.json.JsonFactory;
 
-              class A {
-                  JsonFactory create(StreamReadConstraints c) {
-                      return JsonFactory.builder()
-                              .streamReadConstraints(c)
-                              .build();
-                  }
-              }
-              """
-          )
+                                class A {
+                                    JsonFactory create(StreamReadConstraints c) {
+                                        return JsonFactory.builder()
+                                                .streamReadConstraints(c)
+                                                .build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
@@ -96,18 +96,18 @@ class UseJsonFactoryStaticBuilderTest implements RewriteTest {
         // `existingFactory.rebuild()`; rewriting it would change which factory's baseline is
         // carried into the new chain, so we deliberately leave it to a separate recipe.
         rewriteRun(
-          java(
-            """
-              import tools.jackson.core.json.JsonFactory;
-              import tools.jackson.core.json.JsonFactoryBuilder;
+                java(
+                        """
+                                import tools.jackson.core.json.JsonFactory;
+                                import tools.jackson.core.json.JsonFactoryBuilder;
 
-              class A {
-                  JsonFactory recustomize(JsonFactory base) {
-                      return new JsonFactoryBuilder(base).build();
-                  }
-              }
-              """
-          )
+                                class A {
+                                    JsonFactory recustomize(JsonFactory base) {
+                                        return new JsonFactoryBuilder(base).build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 }

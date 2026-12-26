@@ -36,396 +36,396 @@ class RemoveThrowsIOExceptionFromJacksonOverridesTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .parser(JavaParser.fromJavaVersion()
-            .classpath("jackson-annotations", "jackson-core", "jackson-databind"))
-          .recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3");
+                .parser(JavaParser.fromJavaVersion()
+                        .classpath("jackson-annotations", "jackson-core", "jackson-databind"))
+                .recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3");
     }
 
     @DocumentExample
     @Test
     void removeThrowsIOExceptionFromSerializer() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonGenerator;
-              import com.fasterxml.jackson.databind.JsonSerializer;
-              import com.fasterxml.jackson.databind.SerializerProvider;
-              import java.io.IOException;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerator;
+                                import com.fasterxml.jackson.databind.JsonSerializer;
+                                import com.fasterxml.jackson.databind.SerializerProvider;
+                                import java.io.IOException;
 
-              class MySerializer extends JsonSerializer<String> {
-                  @Override
-                  public void serialize(String value, JsonGenerator gen, SerializerProvider provider) throws IOException {
-                      gen.writeString(value.toUpperCase());
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonGenerator;
-              import tools.jackson.databind.SerializationContext;
-              import tools.jackson.databind.ValueSerializer;
+                                class MySerializer extends JsonSerializer<String> {
+                                    @Override
+                                    public void serialize(String value, JsonGenerator gen, SerializerProvider provider) throws IOException {
+                                        gen.writeString(value.toUpperCase());
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonGenerator;
+                                import tools.jackson.databind.SerializationContext;
+                                import tools.jackson.databind.ValueSerializer;
 
-              class MySerializer extends ValueSerializer<String> {
-                  @Override
-                  public void serialize(String value, JsonGenerator gen, SerializationContext provider) {
-                      gen.writeString(value.toUpperCase());
-                  }
-              }
-              """
-          )
+                                class MySerializer extends ValueSerializer<String> {
+                                    @Override
+                                    public void serialize(String value, JsonGenerator gen, SerializationContext provider) {
+                                        gen.writeString(value.toUpperCase());
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeThrowsIOExceptionFromDeserializer() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.databind.DeserializationContext;
-              import com.fasterxml.jackson.databind.JsonDeserializer;
-              import java.io.IOException;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.databind.DeserializationContext;
+                                import com.fasterxml.jackson.databind.JsonDeserializer;
+                                import java.io.IOException;
 
-              class MyDeserializer extends JsonDeserializer<String> {
-                  @Override
-                  public String deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
-                      return p.getValueAsString();
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonParser;
-              import tools.jackson.databind.DeserializationContext;
-              import tools.jackson.databind.ValueDeserializer;
+                                class MyDeserializer extends JsonDeserializer<String> {
+                                    @Override
+                                    public String deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+                                        return p.getValueAsString();
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonParser;
+                                import tools.jackson.databind.DeserializationContext;
+                                import tools.jackson.databind.ValueDeserializer;
 
-              class MyDeserializer extends ValueDeserializer<String> {
-                  @Override
-                  public String deserialize(JsonParser p, DeserializationContext ctxt) {
-                      return p.getValueAsString();
-                  }
-              }
-              """
-          )
+                                class MyDeserializer extends ValueDeserializer<String> {
+                                    @Override
+                                    public String deserialize(JsonParser p, DeserializationContext ctxt) {
+                                        return p.getValueAsString();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeThrowsIOExceptionFromStdSerializer() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonGenerator;
-              import com.fasterxml.jackson.databind.SerializerProvider;
-              import com.fasterxml.jackson.databind.ser.std.StdSerializer;
-              import java.io.IOException;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerator;
+                                import com.fasterxml.jackson.databind.SerializerProvider;
+                                import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+                                import java.io.IOException;
 
-              class DateSerializer extends StdSerializer<java.util.Date> {
-                  public DateSerializer() {
-                      super(java.util.Date.class);
-                  }
+                                class DateSerializer extends StdSerializer<java.util.Date> {
+                                    public DateSerializer() {
+                                        super(java.util.Date.class);
+                                    }
 
-                  @Override
-                  public void serialize(java.util.Date value, JsonGenerator gen, SerializerProvider provider) throws IOException {
-                      gen.writeString(value.toString());
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonGenerator;
-              import tools.jackson.databind.ser.std.StdSerializer;
-              import tools.jackson.databind.SerializationContext;
+                                    @Override
+                                    public void serialize(java.util.Date value, JsonGenerator gen, SerializerProvider provider) throws IOException {
+                                        gen.writeString(value.toString());
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonGenerator;
+                                import tools.jackson.databind.ser.std.StdSerializer;
+                                import tools.jackson.databind.SerializationContext;
 
-              class DateSerializer extends StdSerializer<java.util.Date> {
-                  public DateSerializer() {
-                      super(java.util.Date.class);
-                  }
+                                class DateSerializer extends StdSerializer<java.util.Date> {
+                                    public DateSerializer() {
+                                        super(java.util.Date.class);
+                                    }
 
-                  @Override
-                  public void serialize(java.util.Date value, JsonGenerator gen, SerializationContext provider) {
-                      gen.writeString(value.toString());
-                  }
-              }
-              """
-          )
+                                    @Override
+                                    public void serialize(java.util.Date value, JsonGenerator gen, SerializationContext provider) {
+                                        gen.writeString(value.toString());
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void keepOtherException() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonGenerator;
-              import com.fasterxml.jackson.databind.SerializerProvider;
-              import com.fasterxml.jackson.databind.ser.std.StdSerializer;
-              import java.io.IOException;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerator;
+                                import com.fasterxml.jackson.databind.SerializerProvider;
+                                import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+                                import java.io.IOException;
 
-              class DateSerializer extends StdSerializer<java.util.Date> {
-                  public DateSerializer() {
-                      super(java.util.Date.class);
-                  }
+                                class DateSerializer extends StdSerializer<java.util.Date> {
+                                    public DateSerializer() {
+                                        super(java.util.Date.class);
+                                    }
 
-                  @Override
-                  public void serialize(java.util.Date value, JsonGenerator gen, SerializerProvider provider) throws IOException, IllegalArgumentException {
-                      gen.writeString(value.toString());
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonGenerator;
-              import tools.jackson.databind.ser.std.StdSerializer;
-              import tools.jackson.databind.SerializationContext;
+                                    @Override
+                                    public void serialize(java.util.Date value, JsonGenerator gen, SerializerProvider provider) throws IOException, IllegalArgumentException {
+                                        gen.writeString(value.toString());
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonGenerator;
+                                import tools.jackson.databind.ser.std.StdSerializer;
+                                import tools.jackson.databind.SerializationContext;
 
-              class DateSerializer extends StdSerializer<java.util.Date> {
-                  public DateSerializer() {
-                      super(java.util.Date.class);
-                  }
+                                class DateSerializer extends StdSerializer<java.util.Date> {
+                                    public DateSerializer() {
+                                        super(java.util.Date.class);
+                                    }
 
-                  @Override
-                  public void serialize(java.util.Date value, JsonGenerator gen, SerializationContext provider) throws IllegalArgumentException {
-                      gen.writeString(value.toString());
-                  }
-              }
-              """
-          )
+                                    @Override
+                                    public void serialize(java.util.Date value, JsonGenerator gen, SerializationContext provider) throws IllegalArgumentException {
+                                        gen.writeString(value.toString());
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeThrowsIOExceptionFromSerializeWithType() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonGenerator;
-              import com.fasterxml.jackson.databind.SerializerProvider;
-              import com.fasterxml.jackson.databind.jsontype.TypeSerializer;
-              import com.fasterxml.jackson.databind.ser.std.StdSerializer;
-              import java.io.IOException;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerator;
+                                import com.fasterxml.jackson.databind.SerializerProvider;
+                                import com.fasterxml.jackson.databind.jsontype.TypeSerializer;
+                                import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+                                import java.io.IOException;
 
-              class DateSerializer extends StdSerializer<java.util.Date> {
-                  public DateSerializer() {
-                      super(java.util.Date.class);
-                  }
+                                class DateSerializer extends StdSerializer<java.util.Date> {
+                                    public DateSerializer() {
+                                        super(java.util.Date.class);
+                                    }
 
-                  @Override
-                  public void serialize(java.util.Date value, JsonGenerator gen, SerializerProvider provider) throws IOException {
-                      gen.writeString(value.toString());
-                  }
+                                    @Override
+                                    public void serialize(java.util.Date value, JsonGenerator gen, SerializerProvider provider) throws IOException {
+                                        gen.writeString(value.toString());
+                                    }
 
-                  @Override
-                  public void serializeWithType(java.util.Date value, JsonGenerator gen, SerializerProvider provider, TypeSerializer typeSer) throws IOException {
-                      serialize(value, gen, provider);
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonGenerator;
-              import tools.jackson.databind.jsontype.TypeSerializer;
-              import tools.jackson.databind.ser.std.StdSerializer;
-              import tools.jackson.databind.SerializationContext;
+                                    @Override
+                                    public void serializeWithType(java.util.Date value, JsonGenerator gen, SerializerProvider provider, TypeSerializer typeSer) throws IOException {
+                                        serialize(value, gen, provider);
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonGenerator;
+                                import tools.jackson.databind.jsontype.TypeSerializer;
+                                import tools.jackson.databind.ser.std.StdSerializer;
+                                import tools.jackson.databind.SerializationContext;
 
-              class DateSerializer extends StdSerializer<java.util.Date> {
-                  public DateSerializer() {
-                      super(java.util.Date.class);
-                  }
+                                class DateSerializer extends StdSerializer<java.util.Date> {
+                                    public DateSerializer() {
+                                        super(java.util.Date.class);
+                                    }
 
-                  @Override
-                  public void serialize(java.util.Date value, JsonGenerator gen, SerializationContext provider) {
-                      gen.writeString(value.toString());
-                  }
+                                    @Override
+                                    public void serialize(java.util.Date value, JsonGenerator gen, SerializationContext provider) {
+                                        gen.writeString(value.toString());
+                                    }
 
-                  @Override
-                  public void serializeWithType(java.util.Date value, JsonGenerator gen, SerializationContext provider, TypeSerializer typeSer) {
-                      serialize(value, gen, provider);
-                  }
-              }
-              """
-          )
+                                    @Override
+                                    public void serializeWithType(java.util.Date value, JsonGenerator gen, SerializationContext provider, TypeSerializer typeSer) {
+                                        serialize(value, gen, provider);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeThrowsIOExceptionFromDeserializeWithType() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.databind.DeserializationContext;
-              import com.fasterxml.jackson.databind.JsonDeserializer;
-              import com.fasterxml.jackson.databind.jsontype.TypeDeserializer;
-              import java.io.IOException;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.databind.DeserializationContext;
+                                import com.fasterxml.jackson.databind.JsonDeserializer;
+                                import com.fasterxml.jackson.databind.jsontype.TypeDeserializer;
+                                import java.io.IOException;
 
-              class MyDeserializer extends JsonDeserializer<String> {
-                  @Override
-                  public String deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
-                      return p.getValueAsString();
-                  }
+                                class MyDeserializer extends JsonDeserializer<String> {
+                                    @Override
+                                    public String deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+                                        return p.getValueAsString();
+                                    }
 
-                  @Override
-                  public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException {
-                      return typeDeserializer.deserializeTypedFromAny(p, ctxt);
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonParser;
-              import tools.jackson.databind.DeserializationContext;
-              import tools.jackson.databind.jsontype.TypeDeserializer;
-              import tools.jackson.databind.ValueDeserializer;
+                                    @Override
+                                    public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException {
+                                        return typeDeserializer.deserializeTypedFromAny(p, ctxt);
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonParser;
+                                import tools.jackson.databind.DeserializationContext;
+                                import tools.jackson.databind.jsontype.TypeDeserializer;
+                                import tools.jackson.databind.ValueDeserializer;
 
-              class MyDeserializer extends ValueDeserializer<String> {
-                  @Override
-                  public String deserialize(JsonParser p, DeserializationContext ctxt) {
-                      return p.getValueAsString();
-                  }
+                                class MyDeserializer extends ValueDeserializer<String> {
+                                    @Override
+                                    public String deserialize(JsonParser p, DeserializationContext ctxt) {
+                                        return p.getValueAsString();
+                                    }
 
-                  @Override
-                  public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) {
-                      return typeDeserializer.deserializeTypedFromAny(p, ctxt);
-                  }
-              }
-              """
-          )
+                                    @Override
+                                    public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) {
+                                        return typeDeserializer.deserializeTypedFromAny(p, ctxt);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void replaceThrowNewIOExceptionInSerializer() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonGenerator;
-              import com.fasterxml.jackson.databind.SerializerProvider;
-              import com.fasterxml.jackson.databind.ser.std.StdSerializer;
-              import java.io.IOException;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerator;
+                                import com.fasterxml.jackson.databind.SerializerProvider;
+                                import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+                                import java.io.IOException;
 
-              class MySerializer extends StdSerializer<String> {
-                  public MySerializer() {
-                      super(String.class);
-                  }
+                                class MySerializer extends StdSerializer<String> {
+                                    public MySerializer() {
+                                        super(String.class);
+                                    }
 
-                  @Override
-                  public void serialize(String value, JsonGenerator gen, SerializerProvider provider) throws IOException {
-                      if (value == null) {
-                          throw new IOException("value must not be null");
-                      }
-                      gen.writeString(value);
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonGenerator;
-              import tools.jackson.databind.ser.std.StdSerializer;
-              import tools.jackson.databind.DatabindException;
-              import tools.jackson.databind.SerializationContext;
+                                    @Override
+                                    public void serialize(String value, JsonGenerator gen, SerializerProvider provider) throws IOException {
+                                        if (value == null) {
+                                            throw new IOException("value must not be null");
+                                        }
+                                        gen.writeString(value);
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonGenerator;
+                                import tools.jackson.databind.ser.std.StdSerializer;
+                                import tools.jackson.databind.DatabindException;
+                                import tools.jackson.databind.SerializationContext;
 
-              class MySerializer extends StdSerializer<String> {
-                  public MySerializer() {
-                      super(String.class);
-                  }
+                                class MySerializer extends StdSerializer<String> {
+                                    public MySerializer() {
+                                        super(String.class);
+                                    }
 
-                  @Override
-                  public void serialize(String value, JsonGenerator gen, SerializationContext provider) {
-                      if (value == null) {
-                          throw DatabindException.from(gen, "value must not be null");
-                      }
-                      gen.writeString(value);
-                  }
-              }
-              """
-          )
+                                    @Override
+                                    public void serialize(String value, JsonGenerator gen, SerializationContext provider) {
+                                        if (value == null) {
+                                            throw DatabindException.from(gen, "value must not be null");
+                                        }
+                                        gen.writeString(value);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void replaceThrowNewIOExceptionWithCauseInDeserializer() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.databind.DeserializationContext;
-              import com.fasterxml.jackson.databind.JsonDeserializer;
-              import java.io.IOException;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.databind.DeserializationContext;
+                                import com.fasterxml.jackson.databind.JsonDeserializer;
+                                import java.io.IOException;
 
-              class MyDeserializer extends JsonDeserializer<Integer> {
-                  @Override
-                  public Integer deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
-                      try {
-                          return Integer.parseInt(p.getValueAsString());
-                      } catch (NumberFormatException e) {
-                          throw new IOException("bad number", e);
-                      }
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonParser;
-              import tools.jackson.databind.DeserializationContext;
-              import tools.jackson.databind.DatabindException;
-              import tools.jackson.databind.ValueDeserializer;
+                                class MyDeserializer extends JsonDeserializer<Integer> {
+                                    @Override
+                                    public Integer deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+                                        try {
+                                            return Integer.parseInt(p.getValueAsString());
+                                        } catch (NumberFormatException e) {
+                                            throw new IOException("bad number", e);
+                                        }
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonParser;
+                                import tools.jackson.databind.DeserializationContext;
+                                import tools.jackson.databind.DatabindException;
+                                import tools.jackson.databind.ValueDeserializer;
 
-              class MyDeserializer extends ValueDeserializer<Integer> {
-                  @Override
-                  public Integer deserialize(JsonParser p, DeserializationContext ctxt) {
-                      try {
-                          return Integer.parseInt(p.getValueAsString());
-                      } catch (NumberFormatException e) {
-                          throw DatabindException.from(p, "bad number", e);
-                      }
-                  }
-              }
-              """
-          )
+                                class MyDeserializer extends ValueDeserializer<Integer> {
+                                    @Override
+                                    public Integer deserialize(JsonParser p, DeserializationContext ctxt) {
+                                        try {
+                                            return Integer.parseInt(p.getValueAsString());
+                                        } catch (NumberFormatException e) {
+                                            throw DatabindException.from(p, "bad number", e);
+                                        }
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void keepOnOtherMethods() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonGenerator;
-              import com.fasterxml.jackson.databind.SerializerProvider;
-              import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerator;
+                                import com.fasterxml.jackson.databind.SerializerProvider;
+                                import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class DateSerializer extends StdSerializer<java.util.Date> {
-                  public DateSerializer() {
-                      super(java.util.Date.class);
-                  }
+                                class DateSerializer extends StdSerializer<java.util.Date> {
+                                    public DateSerializer() {
+                                        super(java.util.Date.class);
+                                    }
 
-                  public void otherSerialize(java.util.Date value, JsonGenerator gen, SerializerProvider provider) throws IOException {
-                      gen.writeString(value.toString());
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonGenerator;
-              import tools.jackson.databind.ser.std.StdSerializer;
-              import tools.jackson.databind.SerializationContext;
+                                    public void otherSerialize(java.util.Date value, JsonGenerator gen, SerializerProvider provider) throws IOException {
+                                        gen.writeString(value.toString());
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonGenerator;
+                                import tools.jackson.databind.ser.std.StdSerializer;
+                                import tools.jackson.databind.SerializationContext;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class DateSerializer extends StdSerializer<java.util.Date> {
-                  public DateSerializer() {
-                      super(java.util.Date.class);
-                  }
+                                class DateSerializer extends StdSerializer<java.util.Date> {
+                                    public DateSerializer() {
+                                        super(java.util.Date.class);
+                                    }
 
-                  public void otherSerialize(java.util.Date value, JsonGenerator gen, SerializationContext provider) throws IOException {
-                      gen.writeString(value.toString());
-                  }
-              }
-              """
-          )
+                                    public void otherSerialize(java.util.Date value, JsonGenerator gen, SerializationContext provider) throws IOException {
+                                        gen.writeString(value.toString());
+                                    }
+                                }
+                                """
+                )
         );
     }
 }

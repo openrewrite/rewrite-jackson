@@ -47,10 +47,10 @@ class LeaveJackson2VersionsToSpringDependencyManagement extends ScanningRecipe<L
 
     @Getter
     final String description = "In a Gradle project that applies the " +
-                               "`io.spring.dependency-management` plugin and declared Jackson 1, removes the version " +
-                               "the migration to Jackson 2 gave each Jackson 2 artifact that the plugin manages, so that it stays at " +
-                               "the managed version of the other Jackson 2 artifacts, such as Spring Boot's. The Jackson " +
-                               "2 artifacts the project declared itself keep their versions.";
+            "`io.spring.dependency-management` plugin and declared Jackson 1, removes the version " +
+            "the migration to Jackson 2 gave each Jackson 2 artifact that the plugin manages, so that it stays at " +
+            "the managed version of the other Jackson 2 artifacts, such as Spring Boot's. The Jackson " +
+            "2 artifacts the project declared itself keep their versions.";
 
     static class Accumulator {
         /**

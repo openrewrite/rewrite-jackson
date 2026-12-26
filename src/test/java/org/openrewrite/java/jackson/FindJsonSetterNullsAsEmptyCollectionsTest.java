@@ -29,326 +29,326 @@ class FindJsonSetterNullsAsEmptyCollectionsTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new FindJsonSetterNullsAsEmptyCollections(null))
-          .parser(JavaParser.fromJavaVersion().classpath("jackson-annotations"));
+                .parser(JavaParser.fromJavaVersion().classpath("jackson-annotations"));
     }
 
     @DocumentExample
     @Test
     void findMapFieldExposedThroughGetter() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import com.fasterxml.jackson.annotation.Nulls;
-              import java.util.LinkedHashMap;
-              import java.util.Map;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import com.fasterxml.jackson.annotation.Nulls;
+                                import java.util.LinkedHashMap;
+                                import java.util.Map;
 
-              class Model {
-                  @JsonSetter(nulls = Nulls.AS_EMPTY)
-                  private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                class Model {
+                                    @JsonSetter(nulls = Nulls.AS_EMPTY)
+                                    private Map<String, Object> additionalProperties = new LinkedHashMap<>();
 
-                  public Map<String, Object> getAdditionalProperties() {
-                      return additionalProperties;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import com.fasterxml.jackson.annotation.Nulls;
-              import java.util.LinkedHashMap;
-              import java.util.Map;
+                                    public Map<String, Object> getAdditionalProperties() {
+                                        return additionalProperties;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import com.fasterxml.jackson.annotation.Nulls;
+                                import java.util.LinkedHashMap;
+                                import java.util.Map;
 
-              class Model {
-                  /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
-                  private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                class Model {
+                                    /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
+                                    private Map<String, Object> additionalProperties = new LinkedHashMap<>();
 
-                  public Map<String, Object> getAdditionalProperties() {
-                      return additionalProperties;
-                  }
-              }
-              """
-          )
+                                    public Map<String, Object> getAdditionalProperties() {
+                                        return additionalProperties;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void findCollectionField() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import com.fasterxml.jackson.annotation.Nulls;
-              import java.util.HashSet;
-              import java.util.Set;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import com.fasterxml.jackson.annotation.Nulls;
+                                import java.util.HashSet;
+                                import java.util.Set;
 
-              class Rule {}
+                                class Rule {}
 
-              class Model {
-                  @JsonSetter(nulls = Nulls.AS_EMPTY)
-                  private Set<Rule> rules = new HashSet<>();
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import com.fasterxml.jackson.annotation.Nulls;
-              import java.util.HashSet;
-              import java.util.Set;
+                                class Model {
+                                    @JsonSetter(nulls = Nulls.AS_EMPTY)
+                                    private Set<Rule> rules = new HashSet<>();
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import com.fasterxml.jackson.annotation.Nulls;
+                                import java.util.HashSet;
+                                import java.util.Set;
 
-              class Rule {}
+                                class Rule {}
 
-              class Model {
-                  /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
-                  private Set<Rule> rules = new HashSet<>();
-              }
-              """
-          )
+                                class Model {
+                                    /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
+                                    private Set<Rule> rules = new HashSet<>();
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void findFieldWithNullsAlongsideOtherJsonSetterArguments() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import com.fasterxml.jackson.annotation.Nulls;
-              import java.util.LinkedHashMap;
-              import java.util.Map;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import com.fasterxml.jackson.annotation.Nulls;
+                                import java.util.LinkedHashMap;
+                                import java.util.Map;
 
-              class Model {
-                  @JsonSetter(value = "extras", nulls = Nulls.AS_EMPTY)
-                  private Map<String, Object> additionalProperties = new LinkedHashMap<>();
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import com.fasterxml.jackson.annotation.Nulls;
-              import java.util.LinkedHashMap;
-              import java.util.Map;
+                                class Model {
+                                    @JsonSetter(value = "extras", nulls = Nulls.AS_EMPTY)
+                                    private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import com.fasterxml.jackson.annotation.Nulls;
+                                import java.util.LinkedHashMap;
+                                import java.util.Map;
 
-              class Model {
-                  /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(value = "extras", nulls = Nulls.AS_EMPTY)
-                  private Map<String, Object> additionalProperties = new LinkedHashMap<>();
-              }
-              """
-          )
+                                class Model {
+                                    /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(value = "extras", nulls = Nulls.AS_EMPTY)
+                                    private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void findFieldWithStaticImportOfNullsAsEmpty() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import java.util.LinkedHashMap;
-              import java.util.Map;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import java.util.LinkedHashMap;
+                                import java.util.Map;
 
-              import static com.fasterxml.jackson.annotation.Nulls.AS_EMPTY;
+                                import static com.fasterxml.jackson.annotation.Nulls.AS_EMPTY;
 
-              class Model {
-                  @JsonSetter(nulls = AS_EMPTY)
-                  private Map<String, Object> additionalProperties = new LinkedHashMap<>();
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import java.util.LinkedHashMap;
-              import java.util.Map;
+                                class Model {
+                                    @JsonSetter(nulls = AS_EMPTY)
+                                    private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import java.util.LinkedHashMap;
+                                import java.util.Map;
 
-              import static com.fasterxml.jackson.annotation.Nulls.AS_EMPTY;
+                                import static com.fasterxml.jackson.annotation.Nulls.AS_EMPTY;
 
-              class Model {
-                  /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = AS_EMPTY)
-                  private Map<String, Object> additionalProperties = new LinkedHashMap<>();
-              }
-              """
-          )
+                                class Model {
+                                    /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = AS_EMPTY)
+                                    private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void findMultiVariableDeclarationWhenAnyHasEmptyInitializer() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import com.fasterxml.jackson.annotation.Nulls;
-              import java.util.HashMap;
-              import java.util.Map;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import com.fasterxml.jackson.annotation.Nulls;
+                                import java.util.HashMap;
+                                import java.util.Map;
 
-              class Model {
-                  @JsonSetter(nulls = Nulls.AS_EMPTY)
-                  private Map<String, Object> a = new HashMap<>(16), b = new HashMap<>();
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import com.fasterxml.jackson.annotation.Nulls;
-              import java.util.HashMap;
-              import java.util.Map;
+                                class Model {
+                                    @JsonSetter(nulls = Nulls.AS_EMPTY)
+                                    private Map<String, Object> a = new HashMap<>(16), b = new HashMap<>();
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import com.fasterxml.jackson.annotation.Nulls;
+                                import java.util.HashMap;
+                                import java.util.Map;
 
-              class Model {
-                  /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
-                  private Map<String, Object> a = new HashMap<>(16), b = new HashMap<>();
-              }
-              """
-          )
+                                class Model {
+                                    /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
+                                    private Map<String, Object> a = new HashMap<>(16), b = new HashMap<>();
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void findWhenGetterCarriesJsonIgnoreFalse() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonIgnore;
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import com.fasterxml.jackson.annotation.Nulls;
-              import java.util.LinkedHashMap;
-              import java.util.Map;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonIgnore;
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import com.fasterxml.jackson.annotation.Nulls;
+                                import java.util.LinkedHashMap;
+                                import java.util.Map;
 
-              class Model {
-                  @JsonSetter(nulls = Nulls.AS_EMPTY)
-                  private Map<String, Object> extras = new LinkedHashMap<>();
+                                class Model {
+                                    @JsonSetter(nulls = Nulls.AS_EMPTY)
+                                    private Map<String, Object> extras = new LinkedHashMap<>();
 
-                  @JsonIgnore(false)
-                  public Map<String, Object> getExtras() {
-                      return extras;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonIgnore;
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import com.fasterxml.jackson.annotation.Nulls;
-              import java.util.LinkedHashMap;
-              import java.util.Map;
+                                    @JsonIgnore(false)
+                                    public Map<String, Object> getExtras() {
+                                        return extras;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonIgnore;
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import com.fasterxml.jackson.annotation.Nulls;
+                                import java.util.LinkedHashMap;
+                                import java.util.Map;
 
-              class Model {
-                  /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
-                  private Map<String, Object> extras = new LinkedHashMap<>();
+                                class Model {
+                                    /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
+                                    private Map<String, Object> extras = new LinkedHashMap<>();
 
-                  @JsonIgnore(false)
-                  public Map<String, Object> getExtras() {
-                      return extras;
-                  }
-              }
-              """
-          )
+                                    @JsonIgnore(false)
+                                    public Map<String, Object> getExtras() {
+                                        return extras;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void addJsonIgnoreReplacesJsonSetter() {
         rewriteRun(
-          spec -> spec.recipe(new FindJsonSetterNullsAsEmptyCollections(true)),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import com.fasterxml.jackson.annotation.Nulls;
-              import java.util.LinkedHashMap;
-              import java.util.Map;
+                spec -> spec.recipe(new FindJsonSetterNullsAsEmptyCollections(true)),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import com.fasterxml.jackson.annotation.Nulls;
+                                import java.util.LinkedHashMap;
+                                import java.util.Map;
 
-              class Model {
-                  @JsonSetter(nulls = Nulls.AS_EMPTY)
-                  private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                class Model {
+                                    @JsonSetter(nulls = Nulls.AS_EMPTY)
+                                    private Map<String, Object> additionalProperties = new LinkedHashMap<>();
 
-                  public Map<String, Object> getAdditionalProperties() {
-                      return additionalProperties;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonIgnore;
+                                    public Map<String, Object> getAdditionalProperties() {
+                                        return additionalProperties;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonIgnore;
 
-              import java.util.LinkedHashMap;
-              import java.util.Map;
+                                import java.util.LinkedHashMap;
+                                import java.util.Map;
 
-              class Model {
-                  @JsonIgnore
-                  private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                class Model {
+                                    @JsonIgnore
+                                    private Map<String, Object> additionalProperties = new LinkedHashMap<>();
 
-                  public Map<String, Object> getAdditionalProperties() {
-                      return additionalProperties;
-                  }
-              }
-              """
-          )
+                                    public Map<String, Object> getAdditionalProperties() {
+                                        return additionalProperties;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void addJsonIgnoreKeepsJsonSetterWithOtherArguments() {
         rewriteRun(
-          spec -> spec.recipe(new FindJsonSetterNullsAsEmptyCollections(true)),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import com.fasterxml.jackson.annotation.Nulls;
-              import java.util.LinkedHashMap;
-              import java.util.Map;
+                spec -> spec.recipe(new FindJsonSetterNullsAsEmptyCollections(true)),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import com.fasterxml.jackson.annotation.Nulls;
+                                import java.util.LinkedHashMap;
+                                import java.util.Map;
 
-              class Model {
-                  @JsonSetter(value = "extras", nulls = Nulls.AS_EMPTY)
-                  private Map<String, Object> additionalProperties = new LinkedHashMap<>();
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonIgnore;
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import com.fasterxml.jackson.annotation.Nulls;
-              import java.util.LinkedHashMap;
-              import java.util.Map;
+                                class Model {
+                                    @JsonSetter(value = "extras", nulls = Nulls.AS_EMPTY)
+                                    private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonIgnore;
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import com.fasterxml.jackson.annotation.Nulls;
+                                import java.util.LinkedHashMap;
+                                import java.util.Map;
 
-              class Model {
-                  @JsonIgnore
-                  @JsonSetter(value = "extras", nulls = Nulls.AS_EMPTY)
-                  private Map<String, Object> additionalProperties = new LinkedHashMap<>();
-              }
-              """
-          )
+                                class Model {
+                                    @JsonIgnore
+                                    @JsonSetter(value = "extras", nulls = Nulls.AS_EMPTY)
+                                    private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void addJsonIgnoreWithStaticImportOfNullsAsEmpty() {
         rewriteRun(
-          spec -> spec.recipe(new FindJsonSetterNullsAsEmptyCollections(true)),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonSetter;
-              import java.util.HashSet;
-              import java.util.Set;
+                spec -> spec.recipe(new FindJsonSetterNullsAsEmptyCollections(true)),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonSetter;
+                                import java.util.HashSet;
+                                import java.util.Set;
 
-              import static com.fasterxml.jackson.annotation.Nulls.AS_EMPTY;
+                                import static com.fasterxml.jackson.annotation.Nulls.AS_EMPTY;
 
-              class Model {
-                  @JsonSetter(nulls = AS_EMPTY)
-                  private Set<String> rules = new HashSet<>();
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonIgnore;
+                                class Model {
+                                    @JsonSetter(nulls = AS_EMPTY)
+                                    private Set<String> rules = new HashSet<>();
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonIgnore;
 
-              import java.util.HashSet;
-              import java.util.Set;
+                                import java.util.HashSet;
+                                import java.util.Set;
 
-              class Model {
-                  @JsonIgnore
-                  private Set<String> rules = new HashSet<>();
-              }
-              """
-          )
+                                class Model {
+                                    @JsonIgnore
+                                    private Set<String> rules = new HashSet<>();
+                                }
+                                """
+                )
         );
     }
 
@@ -358,180 +358,180 @@ class FindJsonSetterNullsAsEmptyCollectionsTest implements RewriteTest {
         @Test
         void doNotFindFieldStillCarryingJsonIgnore() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonIgnore;
-                  import com.fasterxml.jackson.annotation.JsonSetter;
-                  import com.fasterxml.jackson.annotation.Nulls;
-                  import java.util.LinkedHashMap;
-                  import java.util.Map;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonIgnore;
+                                    import com.fasterxml.jackson.annotation.JsonSetter;
+                                    import com.fasterxml.jackson.annotation.Nulls;
+                                    import java.util.LinkedHashMap;
+                                    import java.util.Map;
 
-                  class Model {
-                      @JsonIgnore
-                      @JsonSetter(nulls = Nulls.AS_EMPTY)
-                      private Map<String, Object> additionalProperties = new LinkedHashMap<>();
-                  }
-                  """
-              )
+                                    class Model {
+                                        @JsonIgnore
+                                        @JsonSetter(nulls = Nulls.AS_EMPTY)
+                                        private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void doNotFindOtherNullsHandling() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonSetter;
-                  import com.fasterxml.jackson.annotation.Nulls;
-                  import java.util.LinkedHashMap;
-                  import java.util.Map;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonSetter;
+                                    import com.fasterxml.jackson.annotation.Nulls;
+                                    import java.util.LinkedHashMap;
+                                    import java.util.Map;
 
-                  class Model {
-                      @JsonSetter(nulls = Nulls.SKIP)
-                      private Map<String, Object> additionalProperties = new LinkedHashMap<>();
-                  }
-                  """
-              )
+                                    class Model {
+                                        @JsonSetter(nulls = Nulls.SKIP)
+                                        private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void doNotFindFieldWithoutEmptyCollectionInitializer() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonSetter;
-                  import com.fasterxml.jackson.annotation.Nulls;
-                  import java.util.HashMap;
-                  import java.util.Map;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonSetter;
+                                    import com.fasterxml.jackson.annotation.Nulls;
+                                    import java.util.HashMap;
+                                    import java.util.Map;
 
-                  class Model {
-                      @JsonSetter(nulls = Nulls.AS_EMPTY)
-                      private Map<String, Object> withCapacity = new HashMap<>(16);
+                                    class Model {
+                                        @JsonSetter(nulls = Nulls.AS_EMPTY)
+                                        private Map<String, Object> withCapacity = new HashMap<>(16);
 
-                      @JsonSetter(nulls = Nulls.AS_EMPTY)
-                      private Map<String, Object> withoutInitializer;
-                  }
-                  """
-              )
+                                        @JsonSetter(nulls = Nulls.AS_EMPTY)
+                                        private Map<String, Object> withoutInitializer;
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void doNotFindFieldListedInClassLevelJsonIgnoreProperties() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-                  import com.fasterxml.jackson.annotation.JsonSetter;
-                  import com.fasterxml.jackson.annotation.Nulls;
-                  import java.util.LinkedHashMap;
-                  import java.util.Map;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+                                    import com.fasterxml.jackson.annotation.JsonSetter;
+                                    import com.fasterxml.jackson.annotation.Nulls;
+                                    import java.util.LinkedHashMap;
+                                    import java.util.Map;
 
-                  @JsonIgnoreProperties({"additionalProperties", "other"})
-                  class Model {
-                      @JsonSetter(nulls = Nulls.AS_EMPTY)
-                      private Map<String, Object> additionalProperties = new LinkedHashMap<>();
-                  }
-                  """
-              )
+                                    @JsonIgnoreProperties({"additionalProperties", "other"})
+                                    class Model {
+                                        @JsonSetter(nulls = Nulls.AS_EMPTY)
+                                        private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void doNotFindFieldListedInClassLevelJsonIgnorePropertiesWithKeywordValue() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-                  import com.fasterxml.jackson.annotation.JsonSetter;
-                  import com.fasterxml.jackson.annotation.Nulls;
-                  import java.util.LinkedHashMap;
-                  import java.util.Map;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+                                    import com.fasterxml.jackson.annotation.JsonSetter;
+                                    import com.fasterxml.jackson.annotation.Nulls;
+                                    import java.util.LinkedHashMap;
+                                    import java.util.Map;
 
-                  @JsonIgnoreProperties(value = "additionalProperties", ignoreUnknown = true)
-                  class Model {
-                      @JsonSetter(nulls = Nulls.AS_EMPTY)
-                      private Map<String, Object> additionalProperties = new LinkedHashMap<>();
-                  }
-                  """
-              )
+                                    @JsonIgnoreProperties(value = "additionalProperties", ignoreUnknown = true)
+                                    class Model {
+                                        @JsonSetter(nulls = Nulls.AS_EMPTY)
+                                        private Map<String, Object> additionalProperties = new LinkedHashMap<>();
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void doNotFindFieldWhenGetterCarriesJsonIgnore() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonIgnore;
-                  import com.fasterxml.jackson.annotation.JsonSetter;
-                  import com.fasterxml.jackson.annotation.Nulls;
-                  import java.util.LinkedHashMap;
-                  import java.util.Map;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonIgnore;
+                                    import com.fasterxml.jackson.annotation.JsonSetter;
+                                    import com.fasterxml.jackson.annotation.Nulls;
+                                    import java.util.LinkedHashMap;
+                                    import java.util.Map;
 
-                  class Model {
-                      @JsonSetter(nulls = Nulls.AS_EMPTY)
-                      private Map<String, Object> extras = new LinkedHashMap<>();
+                                    class Model {
+                                        @JsonSetter(nulls = Nulls.AS_EMPTY)
+                                        private Map<String, Object> extras = new LinkedHashMap<>();
 
-                      @JsonIgnore
-                      public Map<String, Object> getExtras() {
-                          return extras;
-                      }
-                  }
-                  """
-              )
+                                        @JsonIgnore
+                                        public Map<String, Object> getExtras() {
+                                            return extras;
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void addJsonIgnoreSkipsFieldsThatAreAlreadyHidden() {
             rewriteRun(
-              spec -> spec.recipe(new FindJsonSetterNullsAsEmptyCollections(true)),
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonIgnore;
-                  import com.fasterxml.jackson.annotation.JsonSetter;
-                  import com.fasterxml.jackson.annotation.Nulls;
-                  import java.util.LinkedHashMap;
-                  import java.util.Map;
+                    spec -> spec.recipe(new FindJsonSetterNullsAsEmptyCollections(true)),
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonIgnore;
+                                    import com.fasterxml.jackson.annotation.JsonSetter;
+                                    import com.fasterxml.jackson.annotation.Nulls;
+                                    import java.util.LinkedHashMap;
+                                    import java.util.Map;
 
-                  class Model {
-                      @JsonSetter(nulls = Nulls.AS_EMPTY)
-                      private Map<String, Object> extras = new LinkedHashMap<>();
+                                    class Model {
+                                        @JsonSetter(nulls = Nulls.AS_EMPTY)
+                                        private Map<String, Object> extras = new LinkedHashMap<>();
 
-                      @JsonIgnore
-                      public Map<String, Object> getExtras() {
-                          return extras;
-                      }
-                  }
-                  """
-              )
+                                        @JsonIgnore
+                                        public Map<String, Object> getExtras() {
+                                            return extras;
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void doNotFindNonCollectionField() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonSetter;
-                  import com.fasterxml.jackson.annotation.Nulls;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonSetter;
+                                    import com.fasterxml.jackson.annotation.Nulls;
 
-                  class Model {
-                      @JsonSetter(nulls = Nulls.AS_EMPTY)
-                      private String name = new String();
-                  }
-                  """
-              )
+                                    class Model {
+                                        @JsonSetter(nulls = Nulls.AS_EMPTY)
+                                        private String name = new String();
+                                    }
+                                    """
+                    )
             );
         }
     }

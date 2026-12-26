@@ -45,15 +45,15 @@ public class RemoveCatchesOfJackson1ExceptionsCaughtByJackson2 extends Recipe {
 
     @Getter
     final String description = "Removes a `catch` of a Jackson 1 exception, or that alternative of a multi-catch, where " +
-                               "an earlier `catch` of the same `try`, or another alternative of the same multi-catch, " +
-                               "names a Jackson 2 exception whose Jackson 1 counterpart is that exception or one of its " +
-                               "supertypes. Once the migration moves the Jackson 1 exception, the compiler rejects such a " +
-                               "catch as already caught. A catch whose handling differs from the earlier catch's is " +
-                               "marked rather than removed, so no handling is lost.";
+            "an earlier `catch` of the same `try`, or another alternative of the same multi-catch, " +
+            "names a Jackson 2 exception whose Jackson 1 counterpart is that exception or one of its " +
+            "supertypes. Once the migration moves the Jackson 1 exception, the compiler rejects such a " +
+            "catch as already caught. A catch whose handling differs from the earlier catch's is " +
+            "marked rather than removed, so no handling is lost.";
 
     private static final String DIFFERENT_HANDLER = "An earlier catch of a Jackson 2 exception covers this once the " +
-                                                    "Jackson 1 exception moves to Jackson 2, but handles it differently; " +
-                                                    "merge this handling into that catch by hand";
+            "Jackson 1 exception moves to Jackson 2, but handles it differently; " +
+            "merge this handling into that catch by hand";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -120,8 +120,8 @@ public class RemoveCatchesOfJackson1ExceptionsCaughtByJackson2 extends Recipe {
              */
             private boolean sameHandler(J.Try.Catch earlierCatch, J.Try.Catch later) {
                 return earlierCatch.getParameter().getTree().getVariables().get(0).getSimpleName()
-                               .equals(later.getParameter().getTree().getVariables().get(0).getSimpleName()) &&
-                       normalized(earlierCatch.getBody()).equals(normalized(later.getBody()));
+                        .equals(later.getParameter().getTree().getVariables().get(0).getSimpleName()) &&
+                        normalized(earlierCatch.getBody()).equals(normalized(later.getBody()));
             }
 
             private String normalized(J.Block body) {
@@ -199,7 +199,7 @@ public class RemoveCatchesOfJackson1ExceptionsCaughtByJackson2 extends Recipe {
             }
             for (Map.Entry<String, String> counterpart : Jackson2Counterparts.types().entrySet()) {
                 if (counterpart.getValue().replace('$', '.').equals(jackson2.getFullyQualifiedName().replace('$', '.')) &&
-                    TypeUtils.isAssignableTo(counterpart.getKey().replace('$', '.'), jackson1)) {
+                        TypeUtils.isAssignableTo(counterpart.getKey().replace('$', '.'), jackson1)) {
                     return c;
                 }
             }

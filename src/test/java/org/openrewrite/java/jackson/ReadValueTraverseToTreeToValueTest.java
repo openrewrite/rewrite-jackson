@@ -29,99 +29,99 @@ class ReadValueTraverseToTreeToValueTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .recipe(new ReadValueTraverseToTreeToValue())
-          .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-annotations-2",
-            "jackson-databind-2",
-            "jackson-core-2"));
+                .recipe(new ReadValueTraverseToTreeToValue())
+                .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+                        "jackson-annotations-2",
+                        "jackson-databind-2",
+                        "jackson-core-2"));
     }
 
     @DocumentExample
     @Test
     void readValueOfTraverse() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.JavaType;
-              import com.fasterxml.jackson.databind.JsonNode;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import java.io.IOException;
-              import java.util.Map;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.JavaType;
+                                import com.fasterxml.jackson.databind.JsonNode;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import java.io.IOException;
+                                import java.util.Map;
 
-              class Test {
-                  String load(ObjectMapper mapper, JsonNode node) throws IOException {
-                      return mapper.readValue(node.traverse(), String.class);
-                  }
+                                class Test {
+                                    String load(ObjectMapper mapper, JsonNode node) throws IOException {
+                                        return mapper.readValue(node.traverse(), String.class);
+                                    }
 
-                  Object load(ObjectMapper mapper, Map.Entry<String, JsonNode> entry) throws Exception {
-                      return mapper.readValue(
-                              entry.getValue().traverse(),
-                              Class.forName(entry.getKey())
-                      );
-                  }
+                                    Object load(ObjectMapper mapper, Map.Entry<String, JsonNode> entry) throws Exception {
+                                        return mapper.readValue(
+                                                entry.getValue().traverse(),
+                                                Class.forName(entry.getKey())
+                                        );
+                                    }
 
-                  Object load(ObjectMapper mapper, JsonNode node, JavaType type) throws IOException {
-                      return mapper.readValue(node.traverse(), type);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.JavaType;
-              import com.fasterxml.jackson.databind.JsonNode;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import java.io.IOException;
-              import java.util.Map;
+                                    Object load(ObjectMapper mapper, JsonNode node, JavaType type) throws IOException {
+                                        return mapper.readValue(node.traverse(), type);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.JavaType;
+                                import com.fasterxml.jackson.databind.JsonNode;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import java.io.IOException;
+                                import java.util.Map;
 
-              class Test {
-                  String load(ObjectMapper mapper, JsonNode node) throws IOException {
-                      return mapper.treeToValue(node, String.class);
-                  }
+                                class Test {
+                                    String load(ObjectMapper mapper, JsonNode node) throws IOException {
+                                        return mapper.treeToValue(node, String.class);
+                                    }
 
-                  Object load(ObjectMapper mapper, Map.Entry<String, JsonNode> entry) throws Exception {
-                      return mapper.treeToValue(
-                              entry.getValue(),
-                              Class.forName(entry.getKey())
-                      );
-                  }
+                                    Object load(ObjectMapper mapper, Map.Entry<String, JsonNode> entry) throws Exception {
+                                        return mapper.treeToValue(
+                                                entry.getValue(),
+                                                Class.forName(entry.getKey())
+                                        );
+                                    }
 
-                  Object load(ObjectMapper mapper, JsonNode node, JavaType type) throws IOException {
-                      return mapper.treeToValue(node, type);
-                  }
-              }
-              """
-          )
+                                    Object load(ObjectMapper mapper, JsonNode node, JavaType type) throws IOException {
+                                        return mapper.treeToValue(node, type);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void noChangeForOtherParsers() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.core.type.TypeReference;
-              import com.fasterxml.jackson.databind.JsonNode;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import java.io.IOException;
-              import java.util.List;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.core.type.TypeReference;
+                                import com.fasterxml.jackson.databind.JsonNode;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import java.io.IOException;
+                                import java.util.List;
 
-              class Test {
-                  String load(ObjectMapper mapper, JsonParser parser) throws IOException {
-                      return mapper.readValue(parser, String.class);
-                  }
+                                class Test {
+                                    String load(ObjectMapper mapper, JsonParser parser) throws IOException {
+                                        return mapper.readValue(parser, String.class);
+                                    }
 
-                  String loadWithCodec(ObjectMapper mapper, JsonNode node) throws IOException {
-                      return mapper.readValue(node.traverse(mapper), String.class);
-                  }
+                                    String loadWithCodec(ObjectMapper mapper, JsonNode node) throws IOException {
+                                        return mapper.readValue(node.traverse(mapper), String.class);
+                                    }
 
-                  List<String> loadList(ObjectMapper mapper, JsonNode node) throws IOException {
-                      return mapper.readValue(node.traverse(), new TypeReference<List<String>>() {});
-                  }
-              }
-              """
-          )
+                                    List<String> loadList(ObjectMapper mapper, JsonNode node) throws IOException {
+                                        return mapper.readValue(node.traverse(), new TypeReference<List<String>>() {});
+                                    }
+                                }
+                                """
+                )
         );
     }
 }

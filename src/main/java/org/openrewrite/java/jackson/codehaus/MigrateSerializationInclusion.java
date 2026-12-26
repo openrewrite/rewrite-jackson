@@ -52,14 +52,14 @@ public class MigrateSerializationInclusion extends Recipe {
 
     @Getter
     final String description = "Jackson 2's `SerializationConfig` has no `withSerializationInclusion` or " +
-                               "`setSerializationInclusion`. Rewrites `mapper.getSerializationConfig().setSerializationInclusion(x);` " +
-                               "as a statement, and " +
-                               "`mapper.setSerializationConfig(mapper.getSerializationConfig().withSerializationInclusion(x))`, " +
-                               "to `mapper.setSerializationInclusion(x)`. Removes a `withSerializationInclusion(x);` statement " +
-                               "whose result is discarded: it returned a new config that was thrown away, so it did nothing, " +
-                               "and the mapper keeps behaving as before. " +
-                               "Marks every other call, where `ObjectMapper.setSerializationInclusion` or " +
-                               "`ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value)` takes its place.";
+            "`setSerializationInclusion`. Rewrites `mapper.getSerializationConfig().setSerializationInclusion(x);` " +
+            "as a statement, and " +
+            "`mapper.setSerializationConfig(mapper.getSerializationConfig().withSerializationInclusion(x))`, " +
+            "to `mapper.setSerializationInclusion(x)`. Removes a `withSerializationInclusion(x);` statement " +
+            "whose result is discarded: it returned a new config that was thrown away, so it did nothing, " +
+            "and the mapper keeps behaving as before. " +
+            "Marks every other call, where `ObjectMapper.setSerializationInclusion` or " +
+            "`ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value)` takes its place.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -85,8 +85,8 @@ public class MigrateSerializationInclusion extends Recipe {
                             mapper = mapperOf(m.getSelect());
                             inclusion = m.getArguments().get(0);
                         } else if (SET_CONFIG.matches(m) && m.getSelect() != null &&
-                                   m.getArguments().get(0) instanceof J.MethodInvocation &&
-                                   WITH_INCLUSION.matches((J.MethodInvocation) m.getArguments().get(0))) {
+                                m.getArguments().get(0) instanceof J.MethodInvocation &&
+                                WITH_INCLUSION.matches((J.MethodInvocation) m.getArguments().get(0))) {
                             J.MethodInvocation with = (J.MethodInvocation) m.getArguments().get(0);
                             Expression configOf = mapperOf(with.getSelect());
                             if (configOf != null && SemanticallyEqual.areEqual(configOf, m.getSelect())) {
@@ -102,8 +102,8 @@ public class MigrateSerializationInclusion extends Recipe {
                         }
                         if ((WITH_INCLUSION.matches(m) || SET_INCLUSION.matches(m)) && !isArgumentOfRewrittenSetConfig()) {
                             return SearchResult.found(m, "Jackson 2's SerializationConfig has no " + m.getSimpleName() +
-                                                         ": call ObjectMapper.setSerializationInclusion(JsonInclude.Include) " +
-                                                         "on the mapper, or ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value)");
+                                    ": call ObjectMapper.setSerializationInclusion(JsonInclude.Include) " +
+                                    "on the mapper, or ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value)");
                         }
                         return m;
                     }
@@ -121,7 +121,7 @@ public class MigrateSerializationInclusion extends Recipe {
                         J.MethodInvocation with = getCursor().getValue();
                         Expression configOf = mapperOf(with.getSelect());
                         return setConfig.getSelect() != null && configOf != null &&
-                               SemanticallyEqual.areEqual(configOf, setConfig.getSelect());
+                                SemanticallyEqual.areEqual(configOf, setConfig.getSelect());
                     }
 
                     /**

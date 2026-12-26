@@ -159,8 +159,8 @@ public class JsonIncludeAnnotation extends Recipe {
          */
         private boolean isFieldWithoutPublicAccessor(J.VariableDeclarations vd) {
             if (vd.hasModifier(J.Modifier.Type.Public) || vd.hasModifier(J.Modifier.Type.Static) ||
-                !(getCursor().getParentTreeCursor().getValue() instanceof J.Block) ||
-                !(getCursor().getParentTreeCursor().getParentTreeCursor().getValue() instanceof J.ClassDeclaration)) {
+                    !(getCursor().getParentTreeCursor().getValue() instanceof J.Block) ||
+                    !(getCursor().getParentTreeCursor().getParentTreeCursor().getValue() instanceof J.ClassDeclaration)) {
                 return false;
             }
             J.ClassDeclaration cd = getCursor().getParentTreeCursor().getParentTreeCursor().getValue();
@@ -172,8 +172,8 @@ public class JsonIncludeAnnotation extends Recipe {
                     if (statement instanceof J.MethodDeclaration) {
                         J.MethodDeclaration m = (J.MethodDeclaration) statement;
                         if (m.hasModifier(J.Modifier.Type.Public) &&
-                            (m.getSimpleName().equals("get" + capitalized) || m.getSimpleName().equals("is" + capitalized)) &&
-                            m.getParameters().stream().allMatch(p -> p instanceof J.Empty)) {
+                                (m.getSimpleName().equals("get" + capitalized) || m.getSimpleName().equals("is" + capitalized)) &&
+                                m.getParameters().stream().allMatch(p -> p instanceof J.Empty)) {
                             hasGetter = true;
                         }
                     }

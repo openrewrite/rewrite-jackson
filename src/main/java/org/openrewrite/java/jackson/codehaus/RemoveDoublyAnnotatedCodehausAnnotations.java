@@ -47,7 +47,7 @@ public class RemoveDoublyAnnotatedCodehausAnnotations extends Recipe {
 
     @Getter
     final String description = "Remove Codehaus Jackson annotations if they are doubly annotated with Jackson annotations from the `com.fasterxml.jackson` package, " +
-                               "such as a Jackson 1 `@JsonTypeInfo` beside the Jackson 2 `@JsonTypeInfo` of the same element, which would otherwise become a repeated annotation.";
+            "such as a Jackson 1 `@JsonTypeInfo` beside the Jackson 2 `@JsonTypeInfo` of the same element, which would otherwise become a repeated annotation.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -117,8 +117,8 @@ public class RemoveDoublyAnnotatedCodehausAnnotations extends Recipe {
                 JavaType.FullyQualified type = TypeUtils.asFullyQualified(annotation.getType());
                 Object annotated = getCursor().getParentTreeCursor().getValue();
                 if (type != null && type.getFullyQualifiedName().startsWith("org.codehaus.jackson.") &&
-                    (annotated instanceof J.ClassDeclaration || annotated instanceof J.MethodDeclaration ||
-                     annotated instanceof J.VariableDeclarations)) {
+                        (annotated instanceof J.ClassDeclaration || annotated instanceof J.MethodDeclaration ||
+                                annotated instanceof J.VariableDeclarations)) {
                     service(AnnotationService.class)
                             .getAllAnnotations(getCursor().getParentOrThrow())
                             .stream()
@@ -138,7 +138,7 @@ public class RemoveDoublyAnnotatedCodehausAnnotations extends Recipe {
         JavaType.FullyQualified type = TypeUtils.asFullyQualified(annotation.getType());
         String counterpart = Jackson2Counterparts.type(jackson1.getFullyQualifiedName());
         return type != null && counterpart != null &&
-               TypeUtils.fullyQualifiedNamesAreEqual(counterpart, type.getFullyQualifiedName());
+                TypeUtils.fullyQualifiedNamesAreEqual(counterpart, type.getFullyQualifiedName());
     }
 
     private static boolean isJackson2(@Nullable JavaType type) {

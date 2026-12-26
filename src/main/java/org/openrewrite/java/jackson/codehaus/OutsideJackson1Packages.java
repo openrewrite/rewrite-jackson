@@ -38,7 +38,7 @@ class OutsideJackson1Packages extends ScanningRecipe<Set<String>> {
 
     @Getter
     final String description = "Finds every source file except the Java sources in an `org.codehaus.jackson` package " +
-                               "and those that use a type such a source declares.";
+            "and those that use a type such a source declares.";
 
     /**
      * Public, though the class is not, so that the YAML recipes that list it construct it as they do a public recipe.
@@ -74,7 +74,7 @@ class OutsideJackson1Packages extends ScanningRecipe<Set<String>> {
                     return tree;
                 }
                 if (tree instanceof JavaSourceFile && (inJackson1Package((JavaSourceFile) tree) ||
-                    FindJackson1TypesWithoutJackson2Equivalent.usesCopyOfJackson1((JavaSourceFile) tree, copied))) {
+                        FindJackson1TypesWithoutJackson2Equivalent.usesCopyOfJackson1((JavaSourceFile) tree, copied))) {
                     return tree;
                 }
                 return SearchResult.found(tree);
@@ -84,6 +84,6 @@ class OutsideJackson1Packages extends ScanningRecipe<Set<String>> {
 
     private static boolean inJackson1Package(JavaSourceFile cu) {
         return cu.getPackageDeclaration() != null &&
-               (cu.getPackageDeclaration().getPackageName() + ".").startsWith(CodehausDependencyToFasterXML.CODEHAUS + ".");
+                (cu.getPackageDeclaration().getPackageName() + ".").startsWith(CodehausDependencyToFasterXML.CODEHAUS + ".");
     }
 }

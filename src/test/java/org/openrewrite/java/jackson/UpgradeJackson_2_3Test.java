@@ -37,195 +37,195 @@ class UpgradeJackson_2_3Test implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .parser(JavaParser.fromJavaVersion().classpath(
-            "jackson-annotations",
-            "jackson-core",
-            "jackson-databind",
-            "jackson-datatype-jsr310"))
-          .recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3");
+                .parser(JavaParser.fromJavaVersion().classpath(
+                        "jackson-annotations",
+                        "jackson-core",
+                        "jackson-databind",
+                        "jackson-datatype-jsr310"))
+                .recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3");
     }
 
     @DocumentExample
     @Test
     void jacksonUpgradeToVersion3() {
         rewriteRun(
-          pomXml(
-            //language=xml
-            """
-              <project>
-                  <modelVersion>4.0.0</modelVersion>
-                  <groupId>org.example</groupId>
-                  <artifactId>example</artifactId>
-                  <version>1.0.0</version>
-                  <dependencies>
-                      <dependency>
-                          <groupId>com.fasterxml.jackson.core</groupId>
-                          <artifactId>jackson-annotations</artifactId>
-                          <version>2.19.0</version>
-                      </dependency>
-                      <dependency>
-                          <groupId>com.fasterxml.jackson.core</groupId>
-                          <artifactId>jackson-core</artifactId>
-                          <version>2.19.0</version>
-                      </dependency>
-                      <dependency>
-                          <groupId>com.fasterxml.jackson.core</groupId>
-                          <artifactId>jackson-databind</artifactId>
-                          <version>2.19.0</version>
-                      </dependency>
-                      <dependency>
-                          <groupId>com.fasterxml.jackson.module</groupId>
-                          <artifactId>jackson-module-parameter-names</artifactId>
-                          <version>2.19.0</version>
-                      </dependency>
-                      <dependency>
-                          <groupId>com.fasterxml.jackson.datatype</groupId>
-                          <artifactId>jackson-datatype-jdk8</artifactId>
-                          <version>2.19.0</version>
-                      </dependency>
-                      <dependency>
-                          <groupId>com.fasterxml.jackson.datatype</groupId>
-                          <artifactId>jackson-datatype-jsr310</artifactId>
-                          <version>2.19.0</version>
-                      </dependency>
-                  </dependencies>
-              </project>
-              """,
-            spec -> spec.after(pom -> {
-                Matcher versionMatcher = Pattern.compile("3\\.\\d+\\.\\d+").matcher(pom);
-                assertThat(versionMatcher.find()).describedAs("Expected 3.1.x in %s", pom).isTrue();
-                String jacksonVersion = versionMatcher.group(0);
+                pomXml(
+                        //language=xml
+                        """
+                                <project>
+                                    <modelVersion>4.0.0</modelVersion>
+                                    <groupId>org.example</groupId>
+                                    <artifactId>example</artifactId>
+                                    <version>1.0.0</version>
+                                    <dependencies>
+                                        <dependency>
+                                            <groupId>com.fasterxml.jackson.core</groupId>
+                                            <artifactId>jackson-annotations</artifactId>
+                                            <version>2.19.0</version>
+                                        </dependency>
+                                        <dependency>
+                                            <groupId>com.fasterxml.jackson.core</groupId>
+                                            <artifactId>jackson-core</artifactId>
+                                            <version>2.19.0</version>
+                                        </dependency>
+                                        <dependency>
+                                            <groupId>com.fasterxml.jackson.core</groupId>
+                                            <artifactId>jackson-databind</artifactId>
+                                            <version>2.19.0</version>
+                                        </dependency>
+                                        <dependency>
+                                            <groupId>com.fasterxml.jackson.module</groupId>
+                                            <artifactId>jackson-module-parameter-names</artifactId>
+                                            <version>2.19.0</version>
+                                        </dependency>
+                                        <dependency>
+                                            <groupId>com.fasterxml.jackson.datatype</groupId>
+                                            <artifactId>jackson-datatype-jdk8</artifactId>
+                                            <version>2.19.0</version>
+                                        </dependency>
+                                        <dependency>
+                                            <groupId>com.fasterxml.jackson.datatype</groupId>
+                                            <artifactId>jackson-datatype-jsr310</artifactId>
+                                            <version>2.19.0</version>
+                                        </dependency>
+                                    </dependencies>
+                                </project>
+                                """,
+                        spec -> spec.after(pom -> {
+                            Matcher versionMatcher = Pattern.compile("3\\.\\d+\\.\\d+").matcher(pom);
+                            assertThat(versionMatcher.find()).describedAs("Expected 3.1.x in %s", pom).isTrue();
+                            String jacksonVersion = versionMatcher.group(0);
 
-                //language=xml
-                return """
-                  <project>
-                      <modelVersion>4.0.0</modelVersion>
-                      <groupId>org.example</groupId>
-                      <artifactId>example</artifactId>
-                      <version>1.0.0</version>
-                      <dependencies>
-                          <dependency>
-                              <groupId>com.fasterxml.jackson.core</groupId>
-                              <artifactId>jackson-annotations</artifactId>
-                              <version>2.22</version>
-                          </dependency>
-                          <dependency>
-                              <groupId>tools.jackson.core</groupId>
-                              <artifactId>jackson-core</artifactId>
-                              <version>%s</version>
-                          </dependency>
-                          <dependency>
-                              <groupId>tools.jackson.core</groupId>
-                              <artifactId>jackson-databind</artifactId>
-                              <version>%s</version>
-                          </dependency>
-                      </dependencies>
-                  </project>
-                  """.formatted(jacksonVersion, jacksonVersion);
-            })),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
-              import com.fasterxml.jackson.core.JsonFactory;
-              import com.fasterxml.jackson.core.JsonFactoryBuilder;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                            //language=xml
+                            return """
+                                    <project>
+                                        <modelVersion>4.0.0</modelVersion>
+                                        <groupId>org.example</groupId>
+                                        <artifactId>example</artifactId>
+                                        <version>1.0.0</version>
+                                        <dependencies>
+                                            <dependency>
+                                                <groupId>com.fasterxml.jackson.core</groupId>
+                                                <artifactId>jackson-annotations</artifactId>
+                                                <version>2.22</version>
+                                            </dependency>
+                                            <dependency>
+                                                <groupId>tools.jackson.core</groupId>
+                                                <artifactId>jackson-core</artifactId>
+                                                <version>%s</version>
+                                            </dependency>
+                                            <dependency>
+                                                <groupId>tools.jackson.core</groupId>
+                                                <artifactId>jackson-databind</artifactId>
+                                                <version>%s</version>
+                                            </dependency>
+                                        </dependencies>
+                                    </project>
+                                    """.formatted(jacksonVersion, jacksonVersion);
+                        })),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
+                                import com.fasterxml.jackson.core.JsonFactory;
+                                import com.fasterxml.jackson.core.JsonFactoryBuilder;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  public String foo(@JsonProperty("foo") String foo) {
-                      return foo;
-                  }
+                                class Test {
+                                    public String foo(@JsonProperty("foo") String foo) {
+                                        return foo;
+                                    }
 
-                  static void helloJackson() {
-                      Object[] input = new Object[] { "one", "two" };
-                      JsonFactory factory = new JsonFactoryBuilder().build();
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
-              import tools.jackson.databind.ObjectMapper;
-              import tools.jackson.core.json.JsonFactory;
+                                    static void helloJackson() {
+                                        Object[] input = new Object[] { "one", "two" };
+                                        JsonFactory factory = new JsonFactoryBuilder().build();
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
+                                import tools.jackson.databind.ObjectMapper;
+                                import tools.jackson.core.json.JsonFactory;
 
-              class Test {
-                  public String foo(@JsonProperty("foo") String foo) {
-                      return foo;
-                  }
+                                class Test {
+                                    public String foo(@JsonProperty("foo") String foo) {
+                                        return foo;
+                                    }
 
-                  static void helloJackson() {
-                      Object[] input = new Object[] { "one", "two" };
-                      JsonFactory factory = JsonFactory.builder().build();
-                  }
-              }
-              """
-          )
+                                    static void helloJackson() {
+                                        Object[] input = new Object[] { "one", "two" };
+                                        JsonFactory factory = JsonFactory.builder().build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void jacksonUpgradeToVersion3_jacksonBomOnly() {
         rewriteRun(
-          pomXml(
-            //language=xml
-            """
-              <project>
-                  <modelVersion>4.0.0</modelVersion>
-                  <groupId>org.example</groupId>
-                  <artifactId>example</artifactId>
-                  <version>1.0.0</version>
-                  <dependencyManagement>
-                    <dependencies>
-                      <dependency>
-                          <groupId>com.fasterxml.jackson</groupId>
-                          <artifactId>jackson-bom</artifactId>
-                          <version>2.19.0</version>
-                          <scope>pom</scope>
-                          <type>import</type>
-                      </dependency>
-                    </dependencies>
-                  </dependencyManagement>
-              </project>
-              """,
-            spec -> spec.after(pom -> assertThat(pom)
-              .contains("<groupId>tools.jackson</groupId>")
-              .containsPattern("3\\.\\d+\\.\\d+")
-              .actual())),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
-              import com.fasterxml.jackson.core.JsonFactory;
-              import com.fasterxml.jackson.core.JsonFactoryBuilder;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                pomXml(
+                        //language=xml
+                        """
+                                <project>
+                                    <modelVersion>4.0.0</modelVersion>
+                                    <groupId>org.example</groupId>
+                                    <artifactId>example</artifactId>
+                                    <version>1.0.0</version>
+                                    <dependencyManagement>
+                                      <dependencies>
+                                        <dependency>
+                                            <groupId>com.fasterxml.jackson</groupId>
+                                            <artifactId>jackson-bom</artifactId>
+                                            <version>2.19.0</version>
+                                            <scope>pom</scope>
+                                            <type>import</type>
+                                        </dependency>
+                                      </dependencies>
+                                    </dependencyManagement>
+                                </project>
+                                """,
+                        spec -> spec.after(pom -> assertThat(pom)
+                                .contains("<groupId>tools.jackson</groupId>")
+                                .containsPattern("3\\.\\d+\\.\\d+")
+                                .actual())),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
+                                import com.fasterxml.jackson.core.JsonFactory;
+                                import com.fasterxml.jackson.core.JsonFactoryBuilder;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  public String foo(@JsonProperty("foo") String foo) {
-                      return foo;
-                  }
+                                class Test {
+                                    public String foo(@JsonProperty("foo") String foo) {
+                                        return foo;
+                                    }
 
-                  static void helloJackson() {
-                      Object[] input = new Object[] { "one", "two" };
-                      JsonFactory factory = new JsonFactoryBuilder().build();
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
-              import tools.jackson.databind.ObjectMapper;
-              import tools.jackson.core.json.JsonFactory;
+                                    static void helloJackson() {
+                                        Object[] input = new Object[] { "one", "two" };
+                                        JsonFactory factory = new JsonFactoryBuilder().build();
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
+                                import tools.jackson.databind.ObjectMapper;
+                                import tools.jackson.core.json.JsonFactory;
 
-              class Test {
-                  public String foo(@JsonProperty("foo") String foo) {
-                      return foo;
-                  }
+                                class Test {
+                                    public String foo(@JsonProperty("foo") String foo) {
+                                        return foo;
+                                    }
 
-                  static void helloJackson() {
-                      Object[] input = new Object[] { "one", "two" };
-                      JsonFactory factory = JsonFactory.builder().build();
-                  }
-              }
-              """
-          )
+                                    static void helloJackson() {
+                                        Object[] input = new Object[] { "one", "two" };
+                                        JsonFactory factory = JsonFactory.builder().build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
@@ -233,129 +233,129 @@ class UpgradeJackson_2_3Test implements RewriteTest {
     @Test
     void afterburnerImportAndDependencyNameTheSameArtifact() {
         rewriteRun(
-          spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(
-            new InMemoryExecutionContext(),
-            "jackson-annotations-2",
-            "jackson-core-2",
-            "jackson-databind-2",
-            "jackson-module-afterburner-2")),
-          pomXml(
-            //language=xml
-            """
-              <project>
-                  <modelVersion>4.0.0</modelVersion>
-                  <groupId>org.example</groupId>
-                  <artifactId>example</artifactId>
-                  <version>1.0.0</version>
-                  <dependencies>
-                      <dependency>
-                          <groupId>com.fasterxml.jackson.module</groupId>
-                          <artifactId>jackson-module-afterburner</artifactId>
-                          <version>2.19.0</version>
-                      </dependency>
-                  </dependencies>
-              </project>
-              """,
-            spec -> spec.after(pom -> assertThat(pom)
-              .doesNotContain("blackbird")
-              .contains("<groupId>tools.jackson.module</groupId>")
-              .contains("<artifactId>jackson-module-afterburner</artifactId>")
-              .containsPattern("3\\.\\d+\\.\\d+")
-              .actual())),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.json.JsonMapper;
-              import com.fasterxml.jackson.module.afterburner.AfterburnerModule;
+                spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(
+                        new InMemoryExecutionContext(),
+                        "jackson-annotations-2",
+                        "jackson-core-2",
+                        "jackson-databind-2",
+                        "jackson-module-afterburner-2")),
+                pomXml(
+                        //language=xml
+                        """
+                                <project>
+                                    <modelVersion>4.0.0</modelVersion>
+                                    <groupId>org.example</groupId>
+                                    <artifactId>example</artifactId>
+                                    <version>1.0.0</version>
+                                    <dependencies>
+                                        <dependency>
+                                            <groupId>com.fasterxml.jackson.module</groupId>
+                                            <artifactId>jackson-module-afterburner</artifactId>
+                                            <version>2.19.0</version>
+                                        </dependency>
+                                    </dependencies>
+                                </project>
+                                """,
+                        spec -> spec.after(pom -> assertThat(pom)
+                                .doesNotContain("blackbird")
+                                .contains("<groupId>tools.jackson.module</groupId>")
+                                .contains("<artifactId>jackson-module-afterburner</artifactId>")
+                                .containsPattern("3\\.\\d+\\.\\d+")
+                                .actual())),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.json.JsonMapper;
+                                import com.fasterxml.jackson.module.afterburner.AfterburnerModule;
 
-              class Test {
-                  JsonMapper create() {
-                      return JsonMapper.builder()
-                              .addModule(new AfterburnerModule())
-                              .build();
-                  }
-              }
-              """,
-            """
-              import tools.jackson.databind.json.JsonMapper;
-              import tools.jackson.module.afterburner.AfterburnerModule;
+                                class Test {
+                                    JsonMapper create() {
+                                        return JsonMapper.builder()
+                                                .addModule(new AfterburnerModule())
+                                                .build();
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.databind.json.JsonMapper;
+                                import tools.jackson.module.afterburner.AfterburnerModule;
 
-              class Test {
-                  JsonMapper create() {
-                      return JsonMapper.builder()
-                              .addModule(new AfterburnerModule())
-                              .build();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    JsonMapper create() {
+                                        return JsonMapper.builder()
+                                                .addModule(new AfterburnerModule())
+                                                .build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void mapperSettersMigratedToBuilder() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.SerializationFeature;
-              import com.fasterxml.jackson.databind.json.JsonMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.SerializationFeature;
+                                import com.fasterxml.jackson.databind.json.JsonMapper;
 
-              class Test {
-                  JsonMapper create() {
-                      JsonMapper mapper = new JsonMapper();
-                      mapper.disable(SerializationFeature.INDENT_OUTPUT);
-                      return mapper;
-                  }
-              }
-              """,
-            """
-              import tools.jackson.databind.SerializationFeature;
-              import tools.jackson.databind.json.JsonMapper;
+                                class Test {
+                                    JsonMapper create() {
+                                        JsonMapper mapper = new JsonMapper();
+                                        mapper.disable(SerializationFeature.INDENT_OUTPUT);
+                                        return mapper;
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.databind.SerializationFeature;
+                                import tools.jackson.databind.json.JsonMapper;
 
-              class Test {
-                  JsonMapper create() {
-                      return JsonMapper.builder()
-                              .disable(SerializationFeature.INDENT_OUTPUT)
-                              .build();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    JsonMapper create() {
+                                        return JsonMapper.builder()
+                                                .disable(SerializationFeature.INDENT_OUTPUT)
+                                                .build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void objectMapperSettersMigratedToBuilder() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.SerializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.SerializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  ObjectMapper create() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      mapper.disable(SerializationFeature.INDENT_OUTPUT);
-                      return mapper;
-                  }
-              }
-              """,
-            """
-              import tools.jackson.databind.SerializationFeature;
-              import tools.jackson.databind.json.JsonMapper;
-              import tools.jackson.databind.ObjectMapper;
+                                class Test {
+                                    ObjectMapper create() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        mapper.disable(SerializationFeature.INDENT_OUTPUT);
+                                        return mapper;
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.databind.SerializationFeature;
+                                import tools.jackson.databind.json.JsonMapper;
+                                import tools.jackson.databind.ObjectMapper;
 
-              class Test {
-                  ObjectMapper create() {
-                      return JsonMapper.builder()
-                              .disable(SerializationFeature.INDENT_OUTPUT)
-                              .build();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    ObjectMapper create() {
+                                        return JsonMapper.builder()
+                                                .disable(SerializationFeature.INDENT_OUTPUT)
+                                                .build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
@@ -363,275 +363,275 @@ class UpgradeJackson_2_3Test implements RewriteTest {
     @Test
     void visibilityAndDefaultTypingMigratedToBuilder() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonAutoDetect;
-              import com.fasterxml.jackson.annotation.PropertyAccessor;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonAutoDetect;
+                                import com.fasterxml.jackson.annotation.PropertyAccessor;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  ObjectMapper create() {
-                      ObjectMapper objectMapper = new ObjectMapper();
-                      objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-                      objectMapper.enableDefaultTyping(ObjectMapper.DefaultTyping.NON_FINAL);
-                      return objectMapper;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonAutoDetect;
-              import com.fasterxml.jackson.annotation.PropertyAccessor;
-              import tools.jackson.databind.ObjectMapper;
-              import tools.jackson.databind.json.JsonMapper;
-              import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
-              import tools.jackson.databind.DefaultTyping;
+                                class Test {
+                                    ObjectMapper create() {
+                                        ObjectMapper objectMapper = new ObjectMapper();
+                                        objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
+                                        objectMapper.enableDefaultTyping(ObjectMapper.DefaultTyping.NON_FINAL);
+                                        return objectMapper;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonAutoDetect;
+                                import com.fasterxml.jackson.annotation.PropertyAccessor;
+                                import tools.jackson.databind.ObjectMapper;
+                                import tools.jackson.databind.json.JsonMapper;
+                                import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+                                import tools.jackson.databind.DefaultTyping;
 
-              class Test {
-                  ObjectMapper create() {
-                      return JsonMapper.builder()
-                              .changeDefaultVisibility(vc -> vc.withVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY))
-                              .activateDefaultTyping(BasicPolymorphicTypeValidator.builder().allowIfSubType(Object.class).build(), DefaultTyping.NON_FINAL)
-                              .build();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    ObjectMapper create() {
+                                        return JsonMapper.builder()
+                                                .changeDefaultVisibility(vc -> vc.withVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY))
+                                                .activateDefaultTyping(BasicPolymorphicTypeValidator.builder().allowIfSubType(Object.class).build(), DefaultTyping.NON_FINAL)
+                                                .build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void mutatorsInStaticInitializerFoldedIntoBuilder() {
         rewriteRun(
-          spec -> spec.parser(JavaParser.fromJavaVersion().classpath(
-            "jackson-annotations",
-            "jackson-core",
-            "jackson-databind",
-            "jackson-module-parameter-names")),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonCreator.Mode;
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import com.fasterxml.jackson.databind.DeserializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
+                spec -> spec.parser(JavaParser.fromJavaVersion().classpath(
+                        "jackson-annotations",
+                        "jackson-core",
+                        "jackson-databind",
+                        "jackson-module-parameter-names")),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonCreator.Mode;
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import com.fasterxml.jackson.databind.DeserializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
 
-              class WebSocketsIT {
-                  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+                                class WebSocketsIT {
+                                    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-                  static {
-                      OBJECT_MAPPER.registerModule(new ParameterNamesModule(Mode.PROPERTIES));
-                      OBJECT_MAPPER.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-                      OBJECT_MAPPER.setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import tools.jackson.databind.ObjectMapper;
-              import tools.jackson.databind.cfg.ConstructorDetector;
-              import tools.jackson.databind.json.JsonMapper;
+                                    static {
+                                        OBJECT_MAPPER.registerModule(new ParameterNamesModule(Mode.PROPERTIES));
+                                        OBJECT_MAPPER.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                                        OBJECT_MAPPER.setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import tools.jackson.databind.ObjectMapper;
+                                import tools.jackson.databind.cfg.ConstructorDetector;
+                                import tools.jackson.databind.json.JsonMapper;
 
-              class WebSocketsIT {
-                  private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder()
-                          .constructorDetector(ConstructorDetector.USE_PROPERTIES_BASED)
-                          .changeDefaultPropertyInclusion(incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL).withValueInclusion(JsonInclude.Include.NON_NULL))
-                          .build();
-              }
-              """
-          )
+                                class WebSocketsIT {
+                                    private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder()
+                                            .constructorDetector(ConstructorDetector.USE_PROPERTIES_BASED)
+                                            .changeDefaultPropertyInclusion(incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL).withValueInclusion(JsonInclude.Include.NON_NULL))
+                                            .build();
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void datesStayTimestampsWhenJavaTimeModuleRegistrationIsRemoved() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
-              class Test {
-                  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+                                class Test {
+                                    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-                  static {
-                      OBJECT_MAPPER.registerModule(new JavaTimeModule());
-                  }
-              }
-              """,
-            """
-              import tools.jackson.databind.ObjectMapper;
-              import tools.jackson.databind.json.JsonMapper;
+                                    static {
+                                        OBJECT_MAPPER.registerModule(new JavaTimeModule());
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.databind.ObjectMapper;
+                                import tools.jackson.databind.json.JsonMapper;
 
-              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
-              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
+                                import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
+                                import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
 
-              class Test {
-                  private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder()
-                          .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
-                          .build();
-              }
-              """
-          )
+                                class Test {
+                                    private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder()
+                                            .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
+                                            .build();
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void datesStayTimestampsOnBuilder() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.databind.json.JsonMapper;
-              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.databind.json.JsonMapper;
+                                import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
-              class Test {
-                  ObjectMapper objectMapper() {
-                      return JsonMapper.builder()
-                              .addModule(new JavaTimeModule())
-                              .build();
-                  }
-              }
-              """,
-            """
-              import tools.jackson.databind.ObjectMapper;
-              import tools.jackson.databind.json.JsonMapper;
+                                class Test {
+                                    ObjectMapper objectMapper() {
+                                        return JsonMapper.builder()
+                                                .addModule(new JavaTimeModule())
+                                                .build();
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.databind.ObjectMapper;
+                                import tools.jackson.databind.json.JsonMapper;
 
-              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
-              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
+                                import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
+                                import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
 
-              class Test {
-                  ObjectMapper objectMapper() {
-                      return JsonMapper.builder()
-                              .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
-                              .build();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    ObjectMapper objectMapper() {
+                                        return JsonMapper.builder()
+                                                .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
+                                                .build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void datesStayTimestampsWhenFindingModules() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  ObjectMapper objectMapper() {
-                      return new ObjectMapper().findAndRegisterModules();
-                  }
-              }
-              """,
-            """
-              import tools.jackson.databind.ObjectMapper;
-              import tools.jackson.databind.json.JsonMapper;
+                                class Test {
+                                    ObjectMapper objectMapper() {
+                                        return new ObjectMapper().findAndRegisterModules();
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.databind.ObjectMapper;
+                                import tools.jackson.databind.json.JsonMapper;
 
-              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
-              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
+                                import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
+                                import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
 
-              class Test {
-                  ObjectMapper objectMapper() {
-                      return JsonMapper.builder()
-                              .findAndAddModules()
-                              .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
-                              .build();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    ObjectMapper objectMapper() {
+                                        return JsonMapper.builder()
+                                                .findAndAddModules()
+                                                .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
+                                                .build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void chainedConfigurationOnNewObjectMapper() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import com.fasterxml.jackson.databind.DeserializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.databind.SerializationFeature;
-              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import com.fasterxml.jackson.databind.DeserializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.databind.SerializationFeature;
+                                import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
-              import java.util.TimeZone;
+                                import java.util.TimeZone;
 
-              class Test {
-                  ObjectMapper objectMapper() {
-                      return new ObjectMapper()
-                              .registerModule(new JavaTimeModule())
-                              .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                              .setTimeZone(TimeZone.getDefault())
-                              .setSerializationInclusion(JsonInclude.Include.NON_NULL)
-                              .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import tools.jackson.databind.ObjectMapper;
-              import tools.jackson.databind.json.JsonMapper;
+                                class Test {
+                                    ObjectMapper objectMapper() {
+                                        return new ObjectMapper()
+                                                .registerModule(new JavaTimeModule())
+                                                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                                                .setTimeZone(TimeZone.getDefault())
+                                                .setSerializationInclusion(JsonInclude.Include.NON_NULL)
+                                                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import tools.jackson.databind.ObjectMapper;
+                                import tools.jackson.databind.json.JsonMapper;
 
-              import java.util.TimeZone;
+                                import java.util.TimeZone;
 
-              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
+                                import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
 
-              class Test {
-                  ObjectMapper objectMapper() {
-                      return JsonMapper.builder()
-                              .enable(WRITE_DURATIONS_AS_TIMESTAMPS)
-                              .defaultTimeZone(TimeZone.getDefault())
-                              .changeDefaultPropertyInclusion(incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL).withValueInclusion(JsonInclude.Include.NON_NULL))
-                              .build();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    ObjectMapper objectMapper() {
+                                        return JsonMapper.builder()
+                                                .enable(WRITE_DURATIONS_AS_TIMESTAMPS)
+                                                .defaultTimeZone(TimeZone.getDefault())
+                                                .changeDefaultPropertyInclusion(incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL).withValueInclusion(JsonInclude.Include.NON_NULL))
+                                                .build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void copyWithChainedFeatureTogglesFoldedIntoRebuild() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.DeserializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.databind.SerializationFeature;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.DeserializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.databind.SerializationFeature;
 
-              class Test {
-                  ObjectMapper pretty(ObjectMapper mapper) {
-                      return mapper.copy()
-                              .enable(SerializationFeature.INDENT_OUTPUT)
-                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                              .configure(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY, true);
-                  }
-              }
-              """,
-            """
-              import tools.jackson.databind.DeserializationFeature;
-              import tools.jackson.databind.ObjectMapper;
-              import tools.jackson.databind.SerializationFeature;
+                                class Test {
+                                    ObjectMapper pretty(ObjectMapper mapper) {
+                                        return mapper.copy()
+                                                .enable(SerializationFeature.INDENT_OUTPUT)
+                                                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                                                .configure(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY, true);
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.databind.DeserializationFeature;
+                                import tools.jackson.databind.ObjectMapper;
+                                import tools.jackson.databind.SerializationFeature;
 
-              class Test {
-                  ObjectMapper pretty(ObjectMapper mapper) {
-                      return mapper.rebuild()
-                              .enable(SerializationFeature.INDENT_OUTPUT)
-                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                              .configure(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY, true)
-                              .build();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    ObjectMapper pretty(ObjectMapper mapper) {
+                                        return mapper.rebuild()
+                                                .enable(SerializationFeature.INDENT_OUTPUT)
+                                                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                                                .configure(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY, true)
+                                                .build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
@@ -639,44 +639,44 @@ class UpgradeJackson_2_3Test implements RewriteTest {
     @Test
     void multiCatchWithRuntimeExceptionAndIOExceptionDoesNotCrash() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import java.io.FileInputStream;
-              import java.io.IOException;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import java.io.FileInputStream;
+                                import java.io.IOException;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void readAndDeserialize() {
-                      ObjectMapper mapper = new ObjectMapper();
-                      try {
-                          byte[] data = new FileInputStream("data.json").readAllBytes();
-                          mapper.readValue(data, String.class);
-                      } catch (RuntimeException | IOException e) {
-                          throw new RuntimeException(e);
-                      }
-                  }
-              }
-              """,
-            """
-              import java.io.FileInputStream;
-              import java.io.IOException;
-              import tools.jackson.databind.ObjectMapper;
-              import tools.jackson.databind.json.JsonMapper;
+                                class Test {
+                                    void readAndDeserialize() {
+                                        ObjectMapper mapper = new ObjectMapper();
+                                        try {
+                                            byte[] data = new FileInputStream("data.json").readAllBytes();
+                                            mapper.readValue(data, String.class);
+                                        } catch (RuntimeException | IOException e) {
+                                            throw new RuntimeException(e);
+                                        }
+                                    }
+                                }
+                                """,
+                        """
+                                import java.io.FileInputStream;
+                                import java.io.IOException;
+                                import tools.jackson.databind.ObjectMapper;
+                                import tools.jackson.databind.json.JsonMapper;
 
-              class Test {
-                  void readAndDeserialize() {
-                      ObjectMapper mapper = new JsonMapper();
-                      try {
-                          byte[] data = new FileInputStream("data.json").readAllBytes();
-                          mapper.readValue(data, String.class);
-                      } catch (RuntimeException | IOException e) {
-                          throw new RuntimeException(e);
-                      }
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void readAndDeserialize() {
+                                        ObjectMapper mapper = new JsonMapper();
+                                        try {
+                                            byte[] data = new FileInputStream("data.json").readAllBytes();
+                                            mapper.readValue(data, String.class);
+                                        } catch (RuntimeException | IOException e) {
+                                            throw new RuntimeException(e);
+                                        }
+                                    }
+                                }
+                                """
+                )
         );
     }
 
@@ -684,232 +684,232 @@ class UpgradeJackson_2_3Test implements RewriteTest {
     @Test
     void standaloneObjectMapperWithSetSerializationInclusion() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  ObjectMapper createMapper() {
-                      ObjectMapper objectMapper = new ObjectMapper();
-                      objectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
-                      return objectMapper;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import tools.jackson.databind.ObjectMapper;
-              import tools.jackson.databind.json.JsonMapper;
+                                class Test {
+                                    ObjectMapper createMapper() {
+                                        ObjectMapper objectMapper = new ObjectMapper();
+                                        objectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
+                                        return objectMapper;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import tools.jackson.databind.ObjectMapper;
+                                import tools.jackson.databind.json.JsonMapper;
 
-              class Test {
-                  ObjectMapper createMapper() {
-                      return JsonMapper.builder()
-                              .changeDefaultPropertyInclusion(incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL).withValueInclusion(JsonInclude.Include.NON_NULL))
-                              .build();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    ObjectMapper createMapper() {
+                                        return JsonMapper.builder()
+                                                .changeDefaultPropertyInclusion(incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL).withValueInclusion(JsonInclude.Include.NON_NULL))
+                                                .build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void jacksonUpgradeToVersion3_java8Only() {
         rewriteRun(
-          mavenProject("project",
-            srcMainJava(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.databind.ObjectMapper;
+                mavenProject("project",
+                        srcMainJava(
+                                //language=java
+                                java(
+                                        """
+                                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-                  class A {
-                      ObjectMapper mapper;
-                  }
-                  """,
-                """
-                  import tools.jackson.databind.ObjectMapper;
+                                                class A {
+                                                    ObjectMapper mapper;
+                                                }
+                                                """,
+                                        """
+                                                import tools.jackson.databind.ObjectMapper;
 
-                  class A {
-                      ObjectMapper mapper;
-                  }
-                  """
-              )
-            ),
-            pomXml(
-              //language=xml
-              """
-                <project>
-                    <modelVersion>4.0.0</modelVersion>
-                    <groupId>org.example</groupId>
-                    <artifactId>example</artifactId>
-                    <version>1.0.0</version>
-                    <dependencies>
-                        <dependency>
-                            <groupId>com.fasterxml.jackson.module</groupId>
-                            <artifactId>jackson-module-parameter-names</artifactId>
-                            <version>2.19.0</version>
-                        </dependency>
-                        <dependency>
-                            <groupId>com.fasterxml.jackson.datatype</groupId>
-                            <artifactId>jackson-datatype-jdk8</artifactId>
-                            <version>2.19.0</version>
-                        </dependency>
-                        <dependency>
-                            <groupId>com.fasterxml.jackson.datatype</groupId>
-                            <artifactId>jackson-datatype-jsr310</artifactId>
-                            <version>2.19.0</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """,
-              spec -> spec.after(pom -> assertThat(pom)
-                .containsOnlyOnce("<dependency>")
-                .contains(
-                  "<groupId>tools.jackson.core</groupId>",
-                  "<artifactId>jackson-databind</artifactId>")
-                .containsPattern("3\\.\\d+\\.\\d+")
-                .actual())
-            )
-          )
+                                                class A {
+                                                    ObjectMapper mapper;
+                                                }
+                                                """
+                                )
+                        ),
+                        pomXml(
+                                //language=xml
+                                """
+                                        <project>
+                                            <modelVersion>4.0.0</modelVersion>
+                                            <groupId>org.example</groupId>
+                                            <artifactId>example</artifactId>
+                                            <version>1.0.0</version>
+                                            <dependencies>
+                                                <dependency>
+                                                    <groupId>com.fasterxml.jackson.module</groupId>
+                                                    <artifactId>jackson-module-parameter-names</artifactId>
+                                                    <version>2.19.0</version>
+                                                </dependency>
+                                                <dependency>
+                                                    <groupId>com.fasterxml.jackson.datatype</groupId>
+                                                    <artifactId>jackson-datatype-jdk8</artifactId>
+                                                    <version>2.19.0</version>
+                                                </dependency>
+                                                <dependency>
+                                                    <groupId>com.fasterxml.jackson.datatype</groupId>
+                                                    <artifactId>jackson-datatype-jsr310</artifactId>
+                                                    <version>2.19.0</version>
+                                                </dependency>
+                                            </dependencies>
+                                        </project>
+                                        """,
+                                spec -> spec.after(pom -> assertThat(pom)
+                                        .containsOnlyOnce("<dependency>")
+                                        .contains(
+                                                "<groupId>tools.jackson.core</groupId>",
+                                                "<artifactId>jackson-databind</artifactId>")
+                                        .containsPattern("3\\.\\d+\\.\\d+")
+                                        .actual())
+                        )
+                )
         );
     }
 
     @Test
     void readValueOfTraverseBecomesTreeToValue() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.JsonNode;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.JsonNode;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  String load(ObjectMapper mapper, JsonNode node) throws Exception {
-                      return mapper.readValue(node.traverse(), String.class);
-                  }
-              }
-              """,
-            """
-              import tools.jackson.databind.JsonNode;
-              import tools.jackson.databind.ObjectMapper;
+                                class Test {
+                                    String load(ObjectMapper mapper, JsonNode node) throws Exception {
+                                        return mapper.readValue(node.traverse(), String.class);
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.databind.JsonNode;
+                                import tools.jackson.databind.ObjectMapper;
 
-              class Test {
-                  String load(ObjectMapper mapper, JsonNode node) throws Exception {
-                      return mapper.treeToValue(node, String.class);
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    String load(ObjectMapper mapper, JsonNode node) throws Exception {
+                                        return mapper.treeToValue(node, String.class);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void objectMapperSubclassConfiguredInItsConstructor() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonAutoDetect;
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import com.fasterxml.jackson.annotation.PropertyAccessor;
-              import com.fasterxml.jackson.databind.DeserializationFeature;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.databind.SerializationFeature;
-              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonAutoDetect;
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import com.fasterxml.jackson.annotation.PropertyAccessor;
+                                import com.fasterxml.jackson.databind.DeserializationFeature;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.databind.SerializationFeature;
+                                import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
-              public class TestMapper extends ObjectMapper {
-                  private TestMapper() {
-                      registerModule(new JavaTimeModule());
-                      configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
-                      configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-                      setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.NONE);
-                      setVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY);
-                      setSerializationInclusion(JsonInclude.Include.NON_NULL);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonAutoDetect;
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import com.fasterxml.jackson.annotation.PropertyAccessor;
-              import tools.jackson.databind.ObjectMapper;
+                                public class TestMapper extends ObjectMapper {
+                                    private TestMapper() {
+                                        registerModule(new JavaTimeModule());
+                                        configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
+                                        configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                                        setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.NONE);
+                                        setVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY);
+                                        setSerializationInclusion(JsonInclude.Include.NON_NULL);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonAutoDetect;
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import com.fasterxml.jackson.annotation.PropertyAccessor;
+                                import tools.jackson.databind.ObjectMapper;
 
-              public class TestMapper extends ObjectMapper {
-                  private TestMapper() {
-                      // TODO Jackson 3's ObjectMapper is immutable, so a subclass can no longer configure itself. Build a configured `JsonMapper.builder()` and pass it to the `super(..)` constructor, see https://github.com/FasterXML/jackson/blob/main/jackson3/MIGRATING_TO_JACKSON_3.md#6-immutability-of-objectmapper-jsonfactory
-                      setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.NONE);
-                      // TODO Jackson 3's ObjectMapper is immutable, so a subclass can no longer configure itself. Build a configured `JsonMapper.builder()` and pass it to the `super(..)` constructor, see https://github.com/FasterXML/jackson/blob/main/jackson3/MIGRATING_TO_JACKSON_3.md#6-immutability-of-objectmapper-jsonfactory
-                      setVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY);
-                      // TODO Jackson 3's ObjectMapper is immutable, so a subclass can no longer configure itself. Build a configured `JsonMapper.builder()` and pass it to the `super(..)` constructor, see https://github.com/FasterXML/jackson/blob/main/jackson3/MIGRATING_TO_JACKSON_3.md#6-immutability-of-objectmapper-jsonfactory
-                      setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
-                  }
-              }
-              """
-          )
+                                public class TestMapper extends ObjectMapper {
+                                    private TestMapper() {
+                                        // TODO Jackson 3's ObjectMapper is immutable, so a subclass can no longer configure itself. Build a configured `JsonMapper.builder()` and pass it to the `super(..)` constructor, see https://github.com/FasterXML/jackson/blob/main/jackson3/MIGRATING_TO_JACKSON_3.md#6-immutability-of-objectmapper-jsonfactory
+                                        setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.NONE);
+                                        // TODO Jackson 3's ObjectMapper is immutable, so a subclass can no longer configure itself. Build a configured `JsonMapper.builder()` and pass it to the `super(..)` constructor, see https://github.com/FasterXML/jackson/blob/main/jackson3/MIGRATING_TO_JACKSON_3.md#6-immutability-of-objectmapper-jsonfactory
+                                        setVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY);
+                                        // TODO Jackson 3's ObjectMapper is immutable, so a subclass can no longer configure itself. Build a configured `JsonMapper.builder()` and pass it to the `super(..)` constructor, see https://github.com/FasterXML/jackson/blob/main/jackson3/MIGRATING_TO_JACKSON_3.md#6-immutability-of-objectmapper-jsonfactory
+                                        setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void lombokBuilderGetsPublicConstructor() {
         rewriteRun(
-          spec -> spec.parser(JavaParser.fromJavaVersion().classpath("lombok")),
-          mavenProject("app",
-            //language=xml
-            pomXml(
-              """
-                <project>
-                    <modelVersion>4.0.0</modelVersion>
-                    <groupId>org.example</groupId>
-                    <artifactId>app</artifactId>
-                    <version>1.0.0</version>
-                    <dependencies>
-                        <dependency>
-                            <groupId>com.fasterxml.jackson.core</groupId>
-                            <artifactId>jackson-databind</artifactId>
-                            <version>2.19.0</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """,
-              spec -> spec.after(pom -> assertThat(pom).contains("<groupId>tools.jackson.core</groupId>").actual())
-            ),
-            srcMainJava(
-              //language=java
-              java(
-                """
-                  import lombok.Builder;
-                  import lombok.Getter;
-                  import lombok.Setter;
+                spec -> spec.parser(JavaParser.fromJavaVersion().classpath("lombok")),
+                mavenProject("app",
+                        //language=xml
+                        pomXml(
+                                """
+                                        <project>
+                                            <modelVersion>4.0.0</modelVersion>
+                                            <groupId>org.example</groupId>
+                                            <artifactId>app</artifactId>
+                                            <version>1.0.0</version>
+                                            <dependencies>
+                                                <dependency>
+                                                    <groupId>com.fasterxml.jackson.core</groupId>
+                                                    <artifactId>jackson-databind</artifactId>
+                                                    <version>2.19.0</version>
+                                                </dependency>
+                                            </dependencies>
+                                        </project>
+                                        """,
+                                spec -> spec.after(pom -> assertThat(pom).contains("<groupId>tools.jackson.core</groupId>").actual())
+                        ),
+                        srcMainJava(
+                                //language=java
+                                java(
+                                        """
+                                                import lombok.Builder;
+                                                import lombok.Getter;
+                                                import lombok.Setter;
 
-                  @Getter
-                  @Setter
-                  @Builder
-                  public class LoginRequest {
-                      private String email;
-                      private String password;
-                  }
-                  """,
-                """
-                  import lombok.AllArgsConstructor;
-                  import lombok.Builder;
-                  import lombok.Getter;
-                  import lombok.Setter;
+                                                @Getter
+                                                @Setter
+                                                @Builder
+                                                public class LoginRequest {
+                                                    private String email;
+                                                    private String password;
+                                                }
+                                                """,
+                                        """
+                                                import lombok.AllArgsConstructor;
+                                                import lombok.Builder;
+                                                import lombok.Getter;
+                                                import lombok.Setter;
 
-                  @AllArgsConstructor
-                  @Getter
-                  @Setter
-                  @Builder
-                  public class LoginRequest {
-                      private String email;
-                      private String password;
-                  }
-                  """
-              )
-            )
-          )
+                                                @AllArgsConstructor
+                                                @Getter
+                                                @Setter
+                                                @Builder
+                                                public class LoginRequest {
+                                                    private String email;
+                                                    private String password;
+                                                }
+                                                """
+                                )
+                        )
+                )
         );
     }
 
@@ -919,87 +919,87 @@ class UpgradeJackson_2_3Test implements RewriteTest {
         @Test
         void jsonFormatPatternIsKept() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonFormat;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonFormat;
 
-                  import java.time.LocalDate;
+                                    import java.time.LocalDate;
 
-                  class Event {
-                      @JsonFormat(pattern = "yyyy-MM-dd")
-                      LocalDate date;
-                  }
-                  """
-              )
+                                    class Event {
+                                        @JsonFormat(pattern = "yyyy-MM-dd")
+                                        LocalDate date;
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void migratedMapperStaysUnchanged() {
             rewriteRun(
-              spec -> spec.parser(JavaParser.fromJavaVersion()
-                .classpathFromResources(new InMemoryExecutionContext(),
-                  "jackson-core-3",
-                  "jackson-databind-3")),
-              //language=java
-              java(
-                """
-                  import tools.jackson.databind.ObjectMapper;
-                  import tools.jackson.databind.json.JsonMapper;
+                    spec -> spec.parser(JavaParser.fromJavaVersion()
+                            .classpathFromResources(new InMemoryExecutionContext(),
+                                    "jackson-core-3",
+                                    "jackson-databind-3")),
+                    //language=java
+                    java(
+                            """
+                                    import tools.jackson.databind.ObjectMapper;
+                                    import tools.jackson.databind.json.JsonMapper;
 
-                  class Test {
-                      private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder().build();
-                      private static final ObjectMapper PLAIN = new ObjectMapper();
-                  }
-                  """
-              )
+                                    class Test {
+                                        private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder().build();
+                                        private static final ObjectMapper PLAIN = new ObjectMapper();
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void codeAlreadyOnJackson3StaysUnchanged() {
             rewriteRun(
-              mavenProject("project",
-                srcMainJava(
-                  //language=java
-                  java(
-                    """
-                      import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+                    mavenProject("project",
+                            srcMainJava(
+                                    //language=java
+                                    java(
+                                            """
+                                                    import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-                      @JsonIgnoreProperties(ignoreUnknown = true)
-                      class Model {
-                          String name;
+                                                    @JsonIgnoreProperties(ignoreUnknown = true)
+                                                    class Model {
+                                                        String name;
 
-                          Model() {
-                          }
+                                                        Model() {
+                                                        }
 
-                          private Model(String name) {
-                              this.name = name;
-                          }
-                      }
-                      """
-                  )
-                ),
-                pomXml(
-                  //language=xml
-                  """
-                    <project>
-                        <modelVersion>4.0.0</modelVersion>
-                        <groupId>org.example</groupId>
-                        <artifactId>example</artifactId>
-                        <version>1.0.0</version>
-                        <dependencies>
-                            <dependency>
-                                <groupId>tools.jackson.core</groupId>
-                                <artifactId>jackson-databind</artifactId>
-                                <version>3.0.0</version>
-                            </dependency>
-                        </dependencies>
-                    </project>
-                    """
-                )
-              )
+                                                        private Model(String name) {
+                                                            this.name = name;
+                                                        }
+                                                    }
+                                                    """
+                                    )
+                            ),
+                            pomXml(
+                                    //language=xml
+                                    """
+                                            <project>
+                                                <modelVersion>4.0.0</modelVersion>
+                                                <groupId>org.example</groupId>
+                                                <artifactId>example</artifactId>
+                                                <version>1.0.0</version>
+                                                <dependencies>
+                                                    <dependency>
+                                                        <groupId>tools.jackson.core</groupId>
+                                                        <artifactId>jackson-databind</artifactId>
+                                                        <version>3.0.0</version>
+                                                    </dependency>
+                                                </dependencies>
+                                            </project>
+                                            """
+                            )
+                    )
             );
         }
     }

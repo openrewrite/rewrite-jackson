@@ -66,7 +66,7 @@ public class KeepDatesAsTimestamps extends Recipe {
                     public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                         J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
                         if (!registersTimeModule(method) || method.getSelect() == null ||
-                            !isCreatedHere(rootOf(method.getSelect()), getCursor())) {
+                                !isCreatedHere(rootOf(method.getSelect()), getCursor())) {
                             return m;
                         }
                         Cursor sourceFileCursor = getCursor().dropParentUntil(JavaSourceFile.class::isInstance);
@@ -119,7 +119,7 @@ public class KeepDatesAsTimestamps extends Recipe {
             public J.Identifier visitIdentifier(J.Identifier identifier, AtomicBoolean found) {
                 JavaType.Variable field = identifier.getFieldType();
                 if (field != null && feature.equals(field.getName()) &&
-                    TypeUtils.isOfClassType(field.getOwner(), SERIALIZATION_FEATURE)) {
+                        TypeUtils.isOfClassType(field.getOwner(), SERIALIZATION_FEATURE)) {
                     Cursor call = getCursor();
                     while (call != null && !(call.getValue() instanceof J.MethodInvocation)) {
                         call = call.getParent();
@@ -144,10 +144,10 @@ public class KeepDatesAsTimestamps extends Recipe {
             private void check(Cursor call, AtomicBoolean found) {
                 J.MethodInvocation mi = call.getValue();
                 if (mi.getSelect() == null ||
-                    !TypeUtils.isAssignableTo(OBJECT_MAPPER, mi.getSelect().getType()) &&
-                    !TypeUtils.isAssignableTo(MAPPER_BUILDER, mi.getSelect().getType()) ||
-                    !disjoint(mapperKeys(call), mapper) ||
-                    escapes && !isCreatedHere(rootOf(mi.getSelect()), call)) {
+                        !TypeUtils.isAssignableTo(OBJECT_MAPPER, mi.getSelect().getType()) &&
+                                !TypeUtils.isAssignableTo(MAPPER_BUILDER, mi.getSelect().getType()) ||
+                        !disjoint(mapperKeys(call), mapper) ||
+                        escapes && !isCreatedHere(rootOf(mi.getSelect()), call)) {
                     found.set(true);
                 }
             }
@@ -168,9 +168,9 @@ public class KeepDatesAsTimestamps extends Recipe {
                     }
                     Object parent = parentCursor.getValue();
                     if (parent instanceof J.MethodInvocation && ((J.MethodInvocation) parent).getArguments().contains(reference) ||
-                        parent instanceof J.NewClass && ((J.NewClass) parent).getArguments().contains(reference) ||
-                        parent instanceof J.VariableDeclarations.NamedVariable && ((J.VariableDeclarations.NamedVariable) parent).getInitializer() == reference ||
-                        parent instanceof J.Assignment && ((J.Assignment) parent).getAssignment() == reference) {
+                            parent instanceof J.NewClass && ((J.NewClass) parent).getArguments().contains(reference) ||
+                            parent instanceof J.VariableDeclarations.NamedVariable && ((J.VariableDeclarations.NamedVariable) parent).getInitializer() == reference ||
+                            parent instanceof J.Assignment && ((J.Assignment) parent).getAssignment() == reference) {
                         found.set(true);
                     }
                 }

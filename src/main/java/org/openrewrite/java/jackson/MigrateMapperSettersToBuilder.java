@@ -627,9 +627,9 @@ public class MigrateMapperSettersToBuilder extends Recipe {
                      * Builds and applies the {@code Mapper.builder()...build()} template for a list of setter calls.
                      */
                     private J applyBuilderTemplate(String mapperFqn, List<J.MethodInvocation> setters,
-                                                   @Nullable String builderEntry, @Nullable Expression factory,
-                                                   List<J.MethodInvocation> suffixCalls,
-                                                   JavaCoordinates coordinates, ExecutionContext ctx) {
+                            @Nullable String builderEntry, @Nullable Expression factory,
+                            List<J.MethodInvocation> suffixCalls,
+                            JavaCoordinates coordinates, ExecutionContext ctx) {
                         String simpleMapperName = mapperFqn.substring(mapperFqn.lastIndexOf('.') + 1);
                         String entryExpr = builderEntry != null ? builderEntry :
                                 simpleMapperName + (factory == null ? ".builder()" : ".builder(#{any()})");
@@ -721,8 +721,8 @@ public class MigrateMapperSettersToBuilder extends Recipe {
                     }
 
                     private @Nullable J rewriteAsRebuildAssignment(J.MethodInvocation mi, Expression select,
-                                                                   String mapperFqn, SetterToBuilderMapping mapping,
-                                                                   ExecutionContext ctx) {
+                            String mapperFqn, SetterToBuilderMapping mapping,
+                            ExecutionContext ctx) {
                         String builderName = mapping.builderName;
                         if (mapping == SetterToBuilderMapping.SET_DEFAULT_PROPERTY_INCLUSION &&
                                 mi.getArguments().size() == 1 &&
@@ -801,8 +801,8 @@ public class MigrateMapperSettersToBuilder extends Recipe {
 
     // The innermost assignment's own target is the owner; any outer chained targets alias it.
     private static @Nullable Cursor innermostAssignmentOwner(@Nullable Cursor innermostAssignment,
-                                                             List<J.Identifier> assignmentTargets,
-                                                             List<J.Identifier> aliasesOut) {
+            List<J.Identifier> assignmentTargets,
+            List<J.Identifier> aliasesOut) {
         if (innermostAssignment == null) {
             return null;
         }
@@ -1121,7 +1121,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
         final List<J.MethodInvocation> chainCalls;
 
         RebuildParts(J.Assignment assignment, Expression lhs, J.MethodInvocation buildCall,
-                     J.MethodInvocation rebuildCall, List<J.MethodInvocation> chainCalls) {
+                J.MethodInvocation rebuildCall, List<J.MethodInvocation> chainCalls) {
             this.assignment = assignment;
             this.lhs = lhs;
             this.buildCall = buildCall;
@@ -1185,8 +1185,8 @@ public class MigrateMapperSettersToBuilder extends Recipe {
     static @Nullable Expression factoryArgument(J.NewClass nc) {
         JavaType.Method constructor = nc.getConstructorType();
         if (constructor == null || constructor.getParameterTypes().size() != 1 ||
-            !ALL_MAPPERS.contains(constructor.getDeclaringType().getFullyQualifiedName()) ||
-            !TypeUtils.isAssignableTo(JSON_FACTORY, constructor.getParameterTypes().get(0))) {
+                !ALL_MAPPERS.contains(constructor.getDeclaringType().getFullyQualifiedName()) ||
+                !TypeUtils.isAssignableTo(JSON_FACTORY, constructor.getParameterTypes().get(0))) {
             return null;
         }
         return nc.getArguments().get(0);
@@ -1218,7 +1218,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
      * the chain is not rooted at a recognized mapper.
      */
     private static @Nullable List<J.MethodInvocation> collectFluentChain(J.MethodInvocation mi, String[] mapperFqnHolder,
-                                                                          boolean importsJacksonObjectMapper) {
+            boolean importsJacksonObjectMapper) {
         List<J.MethodInvocation> calls = new ArrayList<>();
         Expression current = mi;
         while (current instanceof J.MethodInvocation) {
@@ -1274,7 +1274,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
     }
 
     private static JavaTemplate builderTemplate(String code, String mapperFqn, JavaParser.Builder<?, ?> parser,
-                                                boolean kotlinFactory) {
+            boolean kotlinFactory) {
         JavaTemplate.Builder template = JavaTemplate.builder(code)
                 .imports(mapperFqn, JSON_INCLUDE, BASIC_POLYMORPHIC_TYPE_VALIDATOR)
                 .javaParser(parser);
@@ -1385,7 +1385,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
             if (mapping == SetterToBuilderMapping.SET_DEFAULT_PROPERTY_INCLUSION ||
                     mapping == SetterToBuilderMapping.SET_SERIALIZATION_INCLUSION) {
                 guidanceLines.add(String.format("   `%s` -> `changeDefaultPropertyInclusion" +
-                                " { incl -> incl.withValueInclusion(...).withContentInclusion(...) }`",
+                        " { incl -> incl.withValueInclusion(...).withContentInclusion(...) }`",
                         mapping.setterName));
             } else if (!mapping.setterName.equals(mapping.builderName)) {
                 guidanceLines.add(String.format("   `%s` -> `%s`", mapping.setterName, mapping.builderName));
@@ -1723,7 +1723,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
      * Appends a single builder method call to the template string.
      */
     private static void appendBuilderCall(J.MethodInvocation mi, SetterToBuilderMapping mapping,
-                                           StringBuilder templateCode, List<Expression> templateArgs) {
+            StringBuilder templateCode, List<Expression> templateArgs) {
         String builderName = mapping.builderName;
         // Jackson 2 MapperBuilder does not have defaultPropertyInclusion(Include), only
         // serializationInclusion(Include). Use serializationInclusion here so the template

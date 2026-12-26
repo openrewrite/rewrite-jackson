@@ -28,254 +28,254 @@ class RemoveRedundantJsonPropertyValueTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .recipe(new RemoveRedundantJsonPropertyValue())
-          .parser(JavaParser.fromJavaVersion()
-            .logCompilationWarningsAndErrors(true)
-            .classpath("jackson-annotations"));
+                .recipe(new RemoveRedundantJsonPropertyValue())
+                .parser(JavaParser.fromJavaVersion()
+                        .logCompilationWarningsAndErrors(true)
+                        .classpath("jackson-annotations"));
     }
 
     @DocumentExample
     @Test
     void removeRedundantJsonPropertyFromClass() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class CategorieRequest {
-                  @JsonProperty(value = "name", required = true)
-                  private String name;
-                  @JsonProperty("color")
-                  private String color;
-                  @JsonProperty("parent_id")
-                  private Long parentId;
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                                class CategorieRequest {
+                                    @JsonProperty(value = "name", required = true)
+                                    private String name;
+                                    @JsonProperty("color")
+                                    private String color;
+                                    @JsonProperty("parent_id")
+                                    private Long parentId;
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class CategorieRequest {
-                  @JsonProperty(required = true)
-                  private String name;
-                  private String color;
-                  @JsonProperty("parent_id")
-                  private Long parentId;
-              }
-              """
-          )
+                                class CategorieRequest {
+                                    @JsonProperty(required = true)
+                                    private String name;
+                                    private String color;
+                                    @JsonProperty("parent_id")
+                                    private Long parentId;
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeJsonPropertyWithValueAttribute() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Person {
-                  @JsonProperty(value = "firstName")
-                  private String firstName;
-                  @JsonProperty(value = "lastName")
-                  private String lastName;
-              }
-              """,
-            """
-              class Person {
-                  private String firstName;
-                  private String lastName;
-              }
-              """
-          )
+                                class Person {
+                                    @JsonProperty(value = "firstName")
+                                    private String firstName;
+                                    @JsonProperty(value = "lastName")
+                                    private String lastName;
+                                }
+                                """,
+                        """
+                                class Person {
+                                    private String firstName;
+                                    private String lastName;
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void preserveJsonPropertyWithDifferentName() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Person {
-                  @JsonProperty("first_name")
-                  private String firstName;
-                  @JsonProperty("last_name")
-                  private String lastName;
-              }
-              """
-          )
+                                class Person {
+                                    @JsonProperty("first_name")
+                                    private String firstName;
+                                    @JsonProperty("last_name")
+                                    private String lastName;
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void preserveJsonPropertyWithAdditionalAttributes() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Person {
-                  @JsonProperty(value = "name", required = true)
-                  private String name;
-                  @JsonProperty(value = "age", defaultValue = "0")
-                  private Integer age;
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                                class Person {
+                                    @JsonProperty(value = "name", required = true)
+                                    private String name;
+                                    @JsonProperty(value = "age", defaultValue = "0")
+                                    private Integer age;
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Person {
-                  @JsonProperty(required = true)
-                  private String name;
-                  @JsonProperty(defaultValue = "0")
-                  private Integer age;
-              }
-              """
-          )
+                                class Person {
+                                    @JsonProperty(required = true)
+                                    private String name;
+                                    @JsonProperty(defaultValue = "0")
+                                    private Integer age;
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void notARecordWithRedundantAnnotation() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Person {
-                  @JsonProperty("name")
-                  private String name;
-              }
-              """,
-            """
-              class Person {
-                  private String name;
-              }
-              """
-          )
+                                class Person {
+                                    @JsonProperty("name")
+                                    private String name;
+                                }
+                                """,
+                        """
+                                class Person {
+                                    private String name;
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void multipleAnnotations() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
-              import com.fasterxml.jackson.annotation.JsonIgnore;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
+                                import com.fasterxml.jackson.annotation.JsonIgnore;
 
-              class Person {
-                  @JsonIgnore
-                  @JsonProperty("name")
-                  private String name;
-                  @JsonProperty("email")
-                  @JsonIgnore
-                  private String email;
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonIgnore;
+                                class Person {
+                                    @JsonIgnore
+                                    @JsonProperty("name")
+                                    private String name;
+                                    @JsonProperty("email")
+                                    @JsonIgnore
+                                    private String email;
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonIgnore;
 
-              class Person {
-                  @JsonIgnore
-                  private String name;
-                  @JsonIgnore
-                  private String email;
-              }
-              """
-          )
+                                class Person {
+                                    @JsonIgnore
+                                    private String name;
+                                    @JsonIgnore
+                                    private String email;
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeUnnamedArgumentMatchingFieldName() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Product {
-                  @JsonProperty("id")
-                  private Long id;
-                  @JsonProperty("name")
-                  private String name;
-                  @JsonProperty("price")
-                  private Double price;
-              }
-              """,
-            """
-              class Product {
-                  private Long id;
-                  private String name;
-                  private Double price;
-              }
-              """
-          )
+                                class Product {
+                                    @JsonProperty("id")
+                                    private Long id;
+                                    @JsonProperty("name")
+                                    private String name;
+                                    @JsonProperty("price")
+                                    private Double price;
+                                }
+                                """,
+                        """
+                                class Product {
+                                    private Long id;
+                                    private String name;
+                                    private Double price;
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeConstructorParameterAnnotations() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Person {
-                  private String name;
+                                class Person {
+                                    private String name;
 
-                  Person(@JsonProperty("name") String name) {
-                      this.name = name;
-                  }
-              }
-              """,
-            """
-              class Person {
-                  private String name;
+                                    Person(@JsonProperty("name") String name) {
+                                        this.name = name;
+                                    }
+                                }
+                                """,
+                        """
+                                class Person {
+                                    private String name;
 
-                  Person(String name) {
-                      this.name = name;
-                  }
-              }
-              """
-          )
+                                    Person(String name) {
+                                        this.name = name;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void recordWithMixOfAnnotations() {
         rewriteRun(
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              record Person(
-                  @JsonProperty("name") String name,
-                  @JsonProperty("user_age") int age,
-                  @JsonProperty("email") String email
-              ) {
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                                record Person(
+                                    @JsonProperty("name") String name,
+                                    @JsonProperty("user_age") int age,
+                                    @JsonProperty("email") String email
+                                ) {
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              record Person(
-                  String name,
-                  @JsonProperty("user_age") int age,
-                  String email
-              ) {
-              }
-              """
-          )
+                                record Person(
+                                    String name,
+                                    @JsonProperty("user_age") int age,
+                                    String email
+                                ) {
+                                }
+                                """
+                )
         );
     }
 }

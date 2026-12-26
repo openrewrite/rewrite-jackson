@@ -54,166 +54,166 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
             "with the matching `ConstructorDetector` instead, as that mode is not the Jackson 3 default.";
 
     @Getter
-    final Set<String> tags = singleton( "jackson-3" );
+    final Set<String> tags = singleton("jackson-3");
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return Preconditions.check(Preconditions.or(new UsesMethod<>(REGISTER_MODULE), new UsesMethod<>(ADD_MODULE)), new JavaVisitor<ExecutionContext>() {
-                    @Override
-                    public @Nullable J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
-                        if ((REGISTER_MODULE.matches(method) || ADD_MODULE.matches(method)) &&
-                                method.getArguments().stream().anyMatch(this::isBuiltInModuleInstantiation)) {
-                            if (method.getArguments().size() == 1 && !isRemovable(method.getArguments().get(0))) {
-                                return replaceWithConstructorDetector(method, ctx);
-                            }
-                            if (method.getArguments().stream().anyMatch(arg -> !isRemovable(arg))) {
-                                return withoutRemovableModules(method, ctx);
-                            }
-                            for (String module : BUILT_IN_MODULES) {
-                                maybeRemoveImport(module);
-                            }
-                            maybeRemoveImport(JSON_CREATOR);
-                            maybeRemoveImport(JSON_CREATOR_MODE);
-                            // A registration returns its receiver, which takes its place in a chain or where its value is used
-                            Cursor parent = getCursor().getParentTreeCursor();
-                            boolean statement = parent.getValue() instanceof J.Block || isTransparentWrapper(parent.getValue()) &&
-                                                                                       parent.getParentTreeCursor().getValue() instanceof J.Block;
-                            if (method.getSelect() instanceof J.MethodInvocation || method.getSelect() instanceof J.NewClass ||
-                                method.getSelect() != null && !statement && !isSelfAssignment(parent, method.getSelect())) {
-                                J visited = visit(method.getSelect(), ctx);
-                                return visited != null ? visited.withPrefix(method.getPrefix()) : null;
-                            }
-                            if (parent.getValue() instanceof J.Assignment && parent.getParentTreeCursor().getValue() instanceof J.Block) {
-                                // `mapper = mapper.registerModule(..)`
-                                getCursor().putMessageOnFirstEnclosing(J.Assignment.class, REMOVE_STATEMENT, true);
-                                return method;
-                            }
-                            return null;
-                        }
+            @Override
+            public @Nullable J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
+                if ((REGISTER_MODULE.matches(method) || ADD_MODULE.matches(method)) &&
+                        method.getArguments().stream().anyMatch(this::isBuiltInModuleInstantiation)) {
+                    if (method.getArguments().size() == 1 && !isRemovable(method.getArguments().get(0))) {
+                        return replaceWithConstructorDetector(method, ctx);
+                    }
+                    if (method.getArguments().stream().anyMatch(arg -> !isRemovable(arg))) {
+                        return withoutRemovableModules(method, ctx);
+                    }
+                    for (String module : BUILT_IN_MODULES) {
+                        maybeRemoveImport(module);
+                    }
+                    maybeRemoveImport(JSON_CREATOR);
+                    maybeRemoveImport(JSON_CREATOR_MODE);
+                    // A registration returns its receiver, which takes its place in a chain or where its value is used
+                    Cursor parent = getCursor().getParentTreeCursor();
+                    boolean statement = parent.getValue() instanceof J.Block || isTransparentWrapper(parent.getValue()) &&
+                            parent.getParentTreeCursor().getValue() instanceof J.Block;
+                    if (method.getSelect() instanceof J.MethodInvocation || method.getSelect() instanceof J.NewClass ||
+                            method.getSelect() != null && !statement && !isSelfAssignment(parent, method.getSelect())) {
+                        J visited = visit(method.getSelect(), ctx);
+                        return visited != null ? visited.withPrefix(method.getPrefix()) : null;
+                    }
+                    if (parent.getValue() instanceof J.Assignment && parent.getParentTreeCursor().getValue() instanceof J.Block) {
+                        // `mapper = mapper.registerModule(..)`
+                        getCursor().putMessageOnFirstEnclosing(J.Assignment.class, REMOVE_STATEMENT, true);
+                        return method;
+                    }
+                    return null;
+                }
 
-                        // Remove methods called on built-in module instances
-                        if (method.getSelect() != null) {
-                            for (String module : BUILT_IN_MODULES) {
-                                if (TypeUtils.isAssignableTo(module, method.getSelect().getType())) {
-                                    // Remove any imports associated with the method arguments
-                                    for (JavaType.FullyQualified type : new JavaIsoVisitor<Set<JavaType.FullyQualified>>() {
-                                        @Override
-                                        public @Nullable JavaType visitType(@Nullable JavaType javaType, Set<JavaType.FullyQualified> types) {
-                                            if (javaType instanceof JavaType.FullyQualified) {
-                                                types.add((JavaType.FullyQualified) javaType);
-                                            }
-                                            return super.visitType(javaType, types);
-                                        }
-                                    }.reduce(method, new HashSet<>())) {
-                                        maybeRemoveImport(TypeUtils.toString(type));
+                // Remove methods called on built-in module instances
+                if (method.getSelect() != null) {
+                    for (String module : BUILT_IN_MODULES) {
+                        if (TypeUtils.isAssignableTo(module, method.getSelect().getType())) {
+                            // Remove any imports associated with the method arguments
+                            for (JavaType.FullyQualified type : new JavaIsoVisitor<Set<JavaType.FullyQualified>>() {
+                                @Override
+                                public @Nullable JavaType visitType(@Nullable JavaType javaType, Set<JavaType.FullyQualified> types) {
+                                    if (javaType instanceof JavaType.FullyQualified) {
+                                        types.add((JavaType.FullyQualified) javaType);
                                     }
-                                    // Remove the entire method invocation
-                                    return null;
+                                    return super.visitType(javaType, types);
                                 }
+                            }.reduce(method, new HashSet<>())) {
+                                maybeRemoveImport(TypeUtils.toString(type));
                             }
-                        }
-
-                        return super.visitMethodInvocation(method, ctx);
-                    }
-
-                    @Override
-                    public @Nullable J visitAssignment(J.Assignment assignment, ExecutionContext ctx) {
-                        J a = super.visitAssignment(assignment, ctx);
-                        return getCursor().pollMessage(REMOVE_STATEMENT) != null ? null : a;
-                    }
-
-                    private boolean isSelfAssignment(Cursor parent, Expression select) {
-                        return parent.getValue() instanceof J.Assignment &&
-                               SemanticallyEqual.areEqual(((J.Assignment) parent.getValue()).getVariable(), select);
-                    }
-
-                    private boolean isTransparentWrapper(Object tree) {
-                        Class<?> c = tree.getClass();
-                        return c.getName().startsWith("org.openrewrite.kotlin.") &&
-                               ("ExpressionStatement".equals(c.getSimpleName()) || "StatementExpression".equals(c.getSimpleName()));
-                    }
-
-                    @Override
-                    public @Nullable J visitVariableDeclarations(J.VariableDeclarations multiVariable, ExecutionContext ctx) {
-                        J.VariableDeclarations mv = (J.VariableDeclarations) super.visitVariableDeclarations(multiVariable, ctx);
-                        JavaType type = mv.getType();
-                        if (type != null && BUILT_IN_MODULES.contains(TypeUtils.toString(type))) {
+                            // Remove the entire method invocation
                             return null;
                         }
-                        return mv;
                     }
+                }
 
-                    private boolean isRemovable(Expression arg) {
-                        if (!isBuiltInModuleInstantiation(arg)) {
-                            return false;
-                        }
-                        String mode = parameterNamesModuleMode(arg);
-                        return mode == null || "DEFAULT".equals(mode);
-                    }
+                return super.visitMethodInvocation(method, ctx);
+            }
 
-                    private J withoutRemovableModules(J.MethodInvocation method, ExecutionContext ctx) {
-                        for (String module : BUILT_IN_MODULES) {
-                            maybeRemoveImport(module);
-                        }
-                        Space firstPrefix = method.getArguments().get(0).getPrefix();
-                        List<Expression> kept = ListUtils.filter(method.getArguments(), arg -> !isRemovable(arg));
-                        return super.visitMethodInvocation(method.withArguments(
-                                ListUtils.mapFirst(kept, arg -> arg.withPrefix(firstPrefix))), ctx);
-                    }
+            @Override
+            public @Nullable J visitAssignment(J.Assignment assignment, ExecutionContext ctx) {
+                J a = super.visitAssignment(assignment, ctx);
+                return getCursor().pollMessage(REMOVE_STATEMENT) != null ? null : a;
+            }
 
-                    private J replaceWithConstructorDetector(J.MethodInvocation method, ExecutionContext ctx) {
-                        String detector = method.getSelect() != null ?
-                                CONSTRUCTOR_DETECTORS.get(parameterNamesModuleMode(method.getArguments().get(0))) : null;
-                        if (detector == null) {
-                            return super.visitMethodInvocation(method, ctx);
-                        }
-                        maybeRemoveImport(PARAMETER_NAMES_MODULE);
-                        maybeRemoveImport(JSON_CREATOR);
-                        maybeRemoveImport(JSON_CREATOR_MODE);
-                        maybeAddImport(CONSTRUCTOR_DETECTOR);
-                        boolean onBuilder = ADD_MODULE.matches(method);
-                        String template = onBuilder ?
-                                "#{any(" + MAPPER_BUILDER + ")}.constructorDetector(ConstructorDetector." + detector + ")" :
-                                "#{any(" + OBJECT_MAPPER + ")}.setConstructorDetector(ConstructorDetector." + detector + ")";
-                        J.MethodInvocation replaced = JavaTemplate.builder(template)
-                                .imports(CONSTRUCTOR_DETECTOR)
-                                .javaParser(templateParser(OBJECT_MAPPER, false, ctx))
-                                .build()
-                                .apply(getCursor(), method.getCoordinates().replace(), method.getSelect());
-                        return replaced.getPadding().withSelect(replaced.getPadding().getSelect()
-                                .withAfter(method.getPadding().getSelect().getAfter()));
-                    }
+            private boolean isSelfAssignment(Cursor parent, Expression select) {
+                return parent.getValue() instanceof J.Assignment &&
+                        SemanticallyEqual.areEqual(((J.Assignment) parent.getValue()).getVariable(), select);
+            }
 
-                    private @Nullable String parameterNamesModuleMode(Expression arg) {
-                        if (!(arg instanceof J.NewClass) || !TypeUtils.isOfClassType(arg.getType(), PARAMETER_NAMES_MODULE)) {
-                            return null;
-                        }
-                        List<Expression> args = ((J.NewClass) arg).getArguments();
-                        if (args.isEmpty() || args.get(0) instanceof J.Empty) {
-                            return null;
-                        }
-                        Expression mode = args.get(0);
-                        J.Identifier name = mode instanceof J.FieldAccess ? ((J.FieldAccess) mode).getName() :
-                                mode instanceof J.Identifier ? (J.Identifier) mode : null;
-                        if (name != null && name.getFieldType() != null &&
-                                TypeUtils.isOfClassType(name.getFieldType().getOwner(), JSON_CREATOR_MODE)) {
-                            return name.getSimpleName();
-                        }
-                        return "";
-                    }
+            private boolean isTransparentWrapper(Object tree) {
+                Class<?> c = tree.getClass();
+                return c.getName().startsWith("org.openrewrite.kotlin.") &&
+                        ("ExpressionStatement".equals(c.getSimpleName()) || "StatementExpression".equals(c.getSimpleName()));
+            }
 
-                    private boolean isBuiltInModuleInstantiation(Expression expr) {
-                        if (expr instanceof J.NewClass) {
-                            J.NewClass newClass = (J.NewClass) expr;
-                            if (newClass.getClazz() != null) {
-                                JavaType type = newClass.getClazz().getType();
-                                return type != null && BUILT_IN_MODULES.contains(TypeUtils.toString(type));
-                            }
-                        }
-                        JavaType type = expr.getType();
+            @Override
+            public @Nullable J visitVariableDeclarations(J.VariableDeclarations multiVariable, ExecutionContext ctx) {
+                J.VariableDeclarations mv = (J.VariableDeclarations) super.visitVariableDeclarations(multiVariable, ctx);
+                JavaType type = mv.getType();
+                if (type != null && BUILT_IN_MODULES.contains(TypeUtils.toString(type))) {
+                    return null;
+                }
+                return mv;
+            }
+
+            private boolean isRemovable(Expression arg) {
+                if (!isBuiltInModuleInstantiation(arg)) {
+                    return false;
+                }
+                String mode = parameterNamesModuleMode(arg);
+                return mode == null || "DEFAULT".equals(mode);
+            }
+
+            private J withoutRemovableModules(J.MethodInvocation method, ExecutionContext ctx) {
+                for (String module : BUILT_IN_MODULES) {
+                    maybeRemoveImport(module);
+                }
+                Space firstPrefix = method.getArguments().get(0).getPrefix();
+                List<Expression> kept = ListUtils.filter(method.getArguments(), arg -> !isRemovable(arg));
+                return super.visitMethodInvocation(method.withArguments(
+                        ListUtils.mapFirst(kept, arg -> arg.withPrefix(firstPrefix))), ctx);
+            }
+
+            private J replaceWithConstructorDetector(J.MethodInvocation method, ExecutionContext ctx) {
+                String detector = method.getSelect() != null ?
+                        CONSTRUCTOR_DETECTORS.get(parameterNamesModuleMode(method.getArguments().get(0))) : null;
+                if (detector == null) {
+                    return super.visitMethodInvocation(method, ctx);
+                }
+                maybeRemoveImport(PARAMETER_NAMES_MODULE);
+                maybeRemoveImport(JSON_CREATOR);
+                maybeRemoveImport(JSON_CREATOR_MODE);
+                maybeAddImport(CONSTRUCTOR_DETECTOR);
+                boolean onBuilder = ADD_MODULE.matches(method);
+                String template = onBuilder ?
+                        "#{any(" + MAPPER_BUILDER + ")}.constructorDetector(ConstructorDetector." + detector + ")" :
+                        "#{any(" + OBJECT_MAPPER + ")}.setConstructorDetector(ConstructorDetector." + detector + ")";
+                J.MethodInvocation replaced = JavaTemplate.builder(template)
+                        .imports(CONSTRUCTOR_DETECTOR)
+                        .javaParser(templateParser(OBJECT_MAPPER, false, ctx))
+                        .build()
+                        .apply(getCursor(), method.getCoordinates().replace(), method.getSelect());
+                return replaced.getPadding().withSelect(replaced.getPadding().getSelect()
+                        .withAfter(method.getPadding().getSelect().getAfter()));
+            }
+
+            private @Nullable String parameterNamesModuleMode(Expression arg) {
+                if (!(arg instanceof J.NewClass) || !TypeUtils.isOfClassType(arg.getType(), PARAMETER_NAMES_MODULE)) {
+                    return null;
+                }
+                List<Expression> args = ((J.NewClass) arg).getArguments();
+                if (args.isEmpty() || args.get(0) instanceof J.Empty) {
+                    return null;
+                }
+                Expression mode = args.get(0);
+                J.Identifier name = mode instanceof J.FieldAccess ? ((J.FieldAccess) mode).getName() :
+                        mode instanceof J.Identifier ? (J.Identifier) mode : null;
+                if (name != null && name.getFieldType() != null &&
+                        TypeUtils.isOfClassType(name.getFieldType().getOwner(), JSON_CREATOR_MODE)) {
+                    return name.getSimpleName();
+                }
+                return "";
+            }
+
+            private boolean isBuiltInModuleInstantiation(Expression expr) {
+                if (expr instanceof J.NewClass) {
+                    J.NewClass newClass = (J.NewClass) expr;
+                    if (newClass.getClazz() != null) {
+                        JavaType type = newClass.getClazz().getType();
                         return type != null && BUILT_IN_MODULES.contains(TypeUtils.toString(type));
                     }
                 }
+                JavaType type = expr.getType();
+                return type != null && BUILT_IN_MODULES.contains(TypeUtils.toString(type));
+            }
+        }
         );
     }
 }

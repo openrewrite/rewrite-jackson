@@ -30,96 +30,96 @@ class ReorderStreamWriteExceptionArgumentsTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .parser(JavaParser.fromJavaVersion()
-            .classpath("jackson-annotations", "jackson-core", "jackson-databind"))
-          .recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3");
+                .parser(JavaParser.fromJavaVersion()
+                        .classpath("jackson-annotations", "jackson-core", "jackson-databind"))
+                .recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3");
     }
 
     @DocumentExample
     @Test
     void reorderStringAndGenerator() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonGenerationException;
-              import com.fasterxml.jackson.core.JsonGenerator;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerationException;
+                                import com.fasterxml.jackson.core.JsonGenerator;
 
-              class Test {
-                  void example(JsonGenerator gen) {
-                      throw new JsonGenerationException("message", gen);
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonGenerator;
-              import tools.jackson.core.exc.StreamWriteException;
+                                class Test {
+                                    void example(JsonGenerator gen) {
+                                        throw new JsonGenerationException("message", gen);
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonGenerator;
+                                import tools.jackson.core.exc.StreamWriteException;
 
-              class Test {
-                  void example(JsonGenerator gen) {
-                      throw new StreamWriteException(gen, "message");
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void example(JsonGenerator gen) {
+                                        throw new StreamWriteException(gen, "message");
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void reorderThrowableAndGenerator() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonGenerationException;
-              import com.fasterxml.jackson.core.JsonGenerator;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerationException;
+                                import com.fasterxml.jackson.core.JsonGenerator;
 
-              class Test {
-                  void example(JsonGenerator gen, Throwable cause) {
-                      throw new JsonGenerationException(cause, gen);
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonGenerator;
-              import tools.jackson.core.exc.StreamWriteException;
+                                class Test {
+                                    void example(JsonGenerator gen, Throwable cause) {
+                                        throw new JsonGenerationException(cause, gen);
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonGenerator;
+                                import tools.jackson.core.exc.StreamWriteException;
 
-              class Test {
-                  void example(JsonGenerator gen, Throwable cause) {
-                      throw new StreamWriteException(gen, cause);
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void example(JsonGenerator gen, Throwable cause) {
+                                        throw new StreamWriteException(gen, cause);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void reorderThreeArgs() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonGenerationException;
-              import com.fasterxml.jackson.core.JsonGenerator;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerationException;
+                                import com.fasterxml.jackson.core.JsonGenerator;
 
-              class Test {
-                  void example(JsonGenerator gen, Throwable cause) {
-                      throw new JsonGenerationException("message", cause, gen);
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonGenerator;
-              import tools.jackson.core.exc.StreamWriteException;
+                                class Test {
+                                    void example(JsonGenerator gen, Throwable cause) {
+                                        throw new JsonGenerationException("message", cause, gen);
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonGenerator;
+                                import tools.jackson.core.exc.StreamWriteException;
 
-              class Test {
-                  void example(JsonGenerator gen, Throwable cause) {
-                      throw new StreamWriteException(gen, "message", cause);
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void example(JsonGenerator gen, Throwable cause) {
+                                        throw new StreamWriteException(gen, "message", cause);
+                                    }
+                                }
+                                """
+                )
         );
     }
 }

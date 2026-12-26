@@ -29,109 +29,109 @@ class AddAllArgsConstructorToLombokBuildersTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new AddAllArgsConstructorToLombokBuilders())
-          .parser(JavaParser.fromJavaVersion().classpath("lombok", "jackson-annotations"));
+                .parser(JavaParser.fromJavaVersion().classpath("lombok", "jackson-annotations"));
     }
 
     @DocumentExample
     @Test
     void builderWithoutConstructor() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import lombok.Builder;
-              import lombok.Getter;
-              import lombok.Setter;
+                //language=java
+                java(
+                        """
+                                import lombok.Builder;
+                                import lombok.Getter;
+                                import lombok.Setter;
 
-              @Getter
-              @Setter
-              @Builder
-              public class LoginRequest {
-                  private String email;
-                  private String password;
-              }
-              """,
-            """
-              import lombok.AllArgsConstructor;
-              import lombok.Builder;
-              import lombok.Getter;
-              import lombok.Setter;
+                                @Getter
+                                @Setter
+                                @Builder
+                                public class LoginRequest {
+                                    private String email;
+                                    private String password;
+                                }
+                                """,
+                        """
+                                import lombok.AllArgsConstructor;
+                                import lombok.Builder;
+                                import lombok.Getter;
+                                import lombok.Setter;
 
-              @AllArgsConstructor
-              @Getter
-              @Setter
-              @Builder
-              public class LoginRequest {
-                  private String email;
-                  private String password;
-              }
-              """
-          )
+                                @AllArgsConstructor
+                                @Getter
+                                @Setter
+                                @Builder
+                                public class LoginRequest {
+                                    private String email;
+                                    private String password;
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void valueBuilder() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import lombok.Builder;
-              import lombok.Value;
+                //language=java
+                java(
+                        """
+                                import lombok.Builder;
+                                import lombok.Value;
 
-              @Value
-              @Builder
-              public class Address {
-                  String street;
-                  String city;
-              }
-              """,
-            """
-              import lombok.AllArgsConstructor;
-              import lombok.Builder;
-              import lombok.Value;
+                                @Value
+                                @Builder
+                                public class Address {
+                                    String street;
+                                    String city;
+                                }
+                                """,
+                        """
+                                import lombok.AllArgsConstructor;
+                                import lombok.Builder;
+                                import lombok.Value;
 
-              @AllArgsConstructor
-              @Value
-              @Builder
-              public class Address {
-                  String street;
-                  String city;
-              }
-              """
-          )
+                                @AllArgsConstructor
+                                @Value
+                                @Builder
+                                public class Address {
+                                    String street;
+                                    String city;
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void nonPublicAllArgsConstructor() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import lombok.AccessLevel;
-              import lombok.AllArgsConstructor;
-              import lombok.Builder;
+                //language=java
+                java(
+                        """
+                                import lombok.AccessLevel;
+                                import lombok.AllArgsConstructor;
+                                import lombok.Builder;
 
-              @AllArgsConstructor(access = AccessLevel.PACKAGE)
-              @Builder
-              public class LoginRequest {
-                  private String email;
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonCreator;
-              import lombok.AccessLevel;
-              import lombok.AllArgsConstructor;
-              import lombok.Builder;
+                                @AllArgsConstructor(access = AccessLevel.PACKAGE)
+                                @Builder
+                                public class LoginRequest {
+                                    private String email;
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonCreator;
+                                import lombok.AccessLevel;
+                                import lombok.AllArgsConstructor;
+                                import lombok.Builder;
 
-              @AllArgsConstructor(access = AccessLevel.PACKAGE, onConstructor_ = @JsonCreator)
-              @Builder
-              public class LoginRequest {
-                  private String email;
-              }
-              """
-          )
+                                @AllArgsConstructor(access = AccessLevel.PACKAGE, onConstructor_ = @JsonCreator)
+                                @Builder
+                                public class LoginRequest {
+                                    private String email;
+                                }
+                                """
+                )
         );
     }
 
@@ -141,161 +141,161 @@ class AddAllArgsConstructorToLombokBuildersTest implements RewriteTest {
         @Test
         void lombokConstructorPresent() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import lombok.Builder;
-                  import lombok.RequiredArgsConstructor;
+                    //language=java
+                    java(
+                            """
+                                    import lombok.Builder;
+                                    import lombok.RequiredArgsConstructor;
 
-                  @Builder
-                  @RequiredArgsConstructor
-                  public class LoginRequest {
-                      private final String email;
-                  }
-                  """
-              )
+                                    @Builder
+                                    @RequiredArgsConstructor
+                                    public class LoginRequest {
+                                        private final String email;
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void lombokConstructorAfterModifier() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import lombok.AllArgsConstructor;
-                  import lombok.Builder;
+                    //language=java
+                    java(
+                            """
+                                    import lombok.AllArgsConstructor;
+                                    import lombok.Builder;
 
-                  @Builder
-                  public @AllArgsConstructor class LoginRequest {
-                      private String email;
-                  }
-                  """
-              )
+                                    @Builder
+                                    public @AllArgsConstructor class LoginRequest {
+                                        private String email;
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void onConstructorAlreadySet() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonCreator;
-                  import lombok.AccessLevel;
-                  import lombok.AllArgsConstructor;
-                  import lombok.Builder;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonCreator;
+                                    import lombok.AccessLevel;
+                                    import lombok.AllArgsConstructor;
+                                    import lombok.Builder;
 
-                  @AllArgsConstructor(access = AccessLevel.PACKAGE, onConstructor_ = @JsonCreator)
-                  @Builder
-                  public class LoginRequest {
-                      private String email;
-                  }
-                  """
-              )
+                                    @AllArgsConstructor(access = AccessLevel.PACKAGE, onConstructor_ = @JsonCreator)
+                                    @Builder
+                                    public class LoginRequest {
+                                        private String email;
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void nonPublicAllArgsConstructorNextToNoArgsConstructor() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import lombok.AccessLevel;
-                  import lombok.AllArgsConstructor;
-                  import lombok.Builder;
-                  import lombok.NoArgsConstructor;
+                    //language=java
+                    java(
+                            """
+                                    import lombok.AccessLevel;
+                                    import lombok.AllArgsConstructor;
+                                    import lombok.Builder;
+                                    import lombok.NoArgsConstructor;
 
-                  @AllArgsConstructor(access = AccessLevel.PACKAGE)
-                  @Builder
-                  @NoArgsConstructor
-                  public class LoginRequest {
-                      private String email;
-                  }
-                  """
-              )
+                                    @AllArgsConstructor(access = AccessLevel.PACKAGE)
+                                    @Builder
+                                    @NoArgsConstructor
+                                    public class LoginRequest {
+                                        private String email;
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void jacksonized() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import lombok.Builder;
-                  import lombok.extern.jackson.Jacksonized;
+                    //language=java
+                    java(
+                            """
+                                    import lombok.Builder;
+                                    import lombok.extern.jackson.Jacksonized;
 
-                  @Builder
-                  @Jacksonized
-                  public class LoginRequest {
-                      private String email;
-                  }
-                  """
-              )
+                                    @Builder
+                                    @Jacksonized
+                                    public class LoginRequest {
+                                        private String email;
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void explicitConstructor() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import lombok.Builder;
+                    //language=java
+                    java(
+                            """
+                                    import lombok.Builder;
 
-                  @Builder
-                  public class LoginRequest {
-                      private final String email;
+                                    @Builder
+                                    public class LoginRequest {
+                                        private final String email;
 
-                      LoginRequest(String email) {
-                          this.email = email;
-                      }
-                  }
-                  """
-              )
+                                        LoginRequest(String email) {
+                                            this.email = email;
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void builderOnMethod() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import lombok.Builder;
+                    //language=java
+                    java(
+                            """
+                                    import lombok.Builder;
 
-                  public class LoginRequest {
-                      private final String email;
+                                    public class LoginRequest {
+                                        private final String email;
 
-                      private LoginRequest(String email) {
-                          this.email = email;
-                      }
+                                        private LoginRequest(String email) {
+                                            this.email = email;
+                                        }
 
-                      @Builder
-                      static LoginRequest of(String email) {
-                          return new LoginRequest(email);
-                      }
-                  }
-                  """
-              )
+                                        @Builder
+                                        static LoginRequest of(String email) {
+                                            return new LoginRequest(email);
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void record() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import lombok.Builder;
+                    //language=java
+                    java(
+                            """
+                                    import lombok.Builder;
 
-                  @Builder
-                  public record LoginRequest(String email) {
-                  }
-                  """
-              )
+                                    @Builder
+                                    public record LoginRequest(String email) {
+                                    }
+                                    """
+                    )
             );
         }
     }

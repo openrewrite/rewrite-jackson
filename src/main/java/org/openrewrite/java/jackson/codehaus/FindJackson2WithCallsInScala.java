@@ -37,7 +37,7 @@ class FindJackson2WithCallsInScala extends Recipe {
 
     @Getter
     final String description = "Marks each call of a Jackson 2 method named `with` in Scala sources, where `with` is a " +
-                               "keyword, so that the call compiles only with the name in backticks.";
+            "keyword, so that the call compiles only with the name in backticks.";
 
     /**
      * Public, though the class is not, so that the YAML recipe that lists it constructs it as it does a public recipe.
@@ -58,11 +58,11 @@ class FindJackson2WithCallsInScala extends Recipe {
                 J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
                 JavaType.Method type = m.getMethodType();
                 if (!"with".equals(m.getSimpleName()) || type == null ||
-                    !type.getDeclaringType().getFullyQualifiedName().startsWith("com.fasterxml.jackson.")) {
+                        !type.getDeclaringType().getFullyQualifiedName().startsWith("com.fasterxml.jackson.")) {
                     return m;
                 }
                 return SearchResult.found(m, "Scala reserves `with` as a keyword, so this call doesn't compile: " +
-                                             "write the method name in backticks, as `with`");
+                        "write the method name in backticks, as `with`");
             }
         };
     }

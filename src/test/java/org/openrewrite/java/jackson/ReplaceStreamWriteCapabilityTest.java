@@ -28,34 +28,34 @@ class ReplaceStreamWriteCapabilityTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new ReplaceStreamWriteCapability())
-          .parser(JavaParser.fromJavaVersion().classpath("jackson-core"));
+                .parser(JavaParser.fromJavaVersion().classpath("jackson-core"));
     }
 
     @DocumentExample
     @Test
     void replaceCanWriteBinaryNatively() {
         rewriteRun(
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonGenerator;
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerator;
 
-              class Test {
-                  boolean checkCapability(JsonGenerator generator) {
-                      return generator.canWriteBinaryNatively();
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonGenerator;
-              import com.fasterxml.jackson.core.StreamWriteCapability;
+                                class Test {
+                                    boolean checkCapability(JsonGenerator generator) {
+                                        return generator.canWriteBinaryNatively();
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonGenerator;
+                                import com.fasterxml.jackson.core.StreamWriteCapability;
 
-              class Test {
-                  boolean checkCapability(JsonGenerator generator) {
-                      return generator.getWriteCapabilities().isEnabled(StreamWriteCapability.CAN_WRITE_BINARY_NATIVELY);
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    boolean checkCapability(JsonGenerator generator) {
+                                        return generator.getWriteCapabilities().isEnabled(StreamWriteCapability.CAN_WRITE_BINARY_NATIVELY);
+                                    }
+                                }
+                                """
+                )
         );
     }
 }

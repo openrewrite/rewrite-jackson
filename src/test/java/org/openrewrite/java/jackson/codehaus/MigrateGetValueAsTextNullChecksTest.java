@@ -29,158 +29,158 @@ class MigrateGetValueAsTextNullChecksTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new MigrateGetValueAsTextNullChecks())
-          .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "jackson-core-asl"));
+                .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "jackson-core-asl"));
     }
 
     @DocumentExample
     @Test
     void nullCheckBecomesContainerCheck() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.JsonNode;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.JsonNode;
 
-              class Test {
-                  boolean hasNoText(JsonNode node) {
-                      return node.get("id").getValueAsText() == null;
-                  }
-                  boolean hasText(JsonNode node) {
-                      return null != node.get("id").getValueAsText();
-                  }
-              }
-              """,
-            """
-              import org.codehaus.jackson.JsonNode;
+                                class Test {
+                                    boolean hasNoText(JsonNode node) {
+                                        return node.get("id").getValueAsText() == null;
+                                    }
+                                    boolean hasText(JsonNode node) {
+                                        return null != node.get("id").getValueAsText();
+                                    }
+                                }
+                                """,
+                        """
+                                import org.codehaus.jackson.JsonNode;
 
-              class Test {
-                  boolean hasNoText(JsonNode node) {
-                      return node.get("id").isContainerNode();
-                  }
-                  boolean hasText(JsonNode node) {
-                      return !node.get("id").isContainerNode();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    boolean hasNoText(JsonNode node) {
+                                        return node.get("id").isContainerNode();
+                                    }
+                                    boolean hasText(JsonNode node) {
+                                        return !node.get("id").isContainerNode();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void nullCheckedLocalKeepsTheNull() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.JsonNode;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.JsonNode;
 
-              class Test {
-                  String text(JsonNode node) {
-                      String text = node.getValueAsText();
-                      return text == null ? "none" : text;
-                  }
-              }
-              """,
-            """
-              import org.codehaus.jackson.JsonNode;
+                                class Test {
+                                    String text(JsonNode node) {
+                                        String text = node.getValueAsText();
+                                        return text == null ? "none" : text;
+                                    }
+                                }
+                                """,
+                        """
+                                import org.codehaus.jackson.JsonNode;
 
-              class Test {
-                  String text(JsonNode node) {
-                      String text = node.isContainerNode() ? null : node.asText();
-                      return text == null ? "none" : text;
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    String text(JsonNode node) {
+                                        String text = node.isContainerNode() ? null : node.asText();
+                                        return text == null ? "none" : text;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void nullCheckedLocalOfACallIsMarked() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.JsonNode;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.JsonNode;
 
-              class Test {
-                  String text(JsonNode node) {
-                      String text = node.get("id").getValueAsText();
-                      return text == null ? "none" : text;
-                  }
-              }
-              """,
-            """
-              import org.codehaus.jackson.JsonNode;
+                                class Test {
+                                    String text(JsonNode node) {
+                                        String text = node.get("id").getValueAsText();
+                                        return text == null ? "none" : text;
+                                    }
+                                }
+                                """,
+                        """
+                                import org.codehaus.jackson.JsonNode;
 
-              class Test {
-                  String text(JsonNode node) {
-                      String text = /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, which the null check of this variable relies on)~~>*/node.get("id").getValueAsText();
-                      return text == null ? "none" : text;
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    String text(JsonNode node) {
+                                        String text = /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, which the null check of this variable relies on)~~>*/node.get("id").getValueAsText();
+                                        return text == null ? "none" : text;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void textNotCheckedForNullIsLeftToTheRename() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.JsonNode;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.JsonNode;
 
-              class Test {
-                  String text(JsonNode node) {
-                      String text = node.getValueAsText();
-                      return text.trim();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    String text(JsonNode node) {
+                                        String text = node.getValueAsText();
+                                        return text.trim();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void textReturnedOrKeptInAFieldIsMarked() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.JsonNode;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.JsonNode;
 
-              class Test {
-                  String name;
-                  String id = null;
+                                class Test {
+                                    String name;
+                                    String id = null;
 
-                  String text(JsonNode node) {
-                      return node.get("id").getValueAsText();
-                  }
-                  void keep(JsonNode node) {
-                      name = node.get("name").getValueAsText();
-                      this.id = node.get("id").getValueAsText();
-                  }
-              }
-              """,
-            """
-              import org.codehaus.jackson.JsonNode;
+                                    String text(JsonNode node) {
+                                        return node.get("id").getValueAsText();
+                                    }
+                                    void keep(JsonNode node) {
+                                        name = node.get("name").getValueAsText();
+                                        this.id = node.get("id").getValueAsText();
+                                    }
+                                }
+                                """,
+                        """
+                                import org.codehaus.jackson.JsonNode;
 
-              class Test {
-                  String name;
-                  String id = null;
+                                class Test {
+                                    String name;
+                                    String id = null;
 
-                  String text(JsonNode node) {
-                      return /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, and this value is returned or kept in a field, where other code may check it for null)~~>*/node.get("id").getValueAsText();
-                  }
-                  void keep(JsonNode node) {
-                      name = /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, and this value is returned or kept in a field, where other code may check it for null)~~>*/node.get("name").getValueAsText();
-                      this.id = /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, and this value is returned or kept in a field, where other code may check it for null)~~>*/node.get("id").getValueAsText();
-                  }
-              }
-              """
-          )
+                                    String text(JsonNode node) {
+                                        return /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, and this value is returned or kept in a field, where other code may check it for null)~~>*/node.get("id").getValueAsText();
+                                    }
+                                    void keep(JsonNode node) {
+                                        name = /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, and this value is returned or kept in a field, where other code may check it for null)~~>*/node.get("name").getValueAsText();
+                                        this.id = /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, and this value is returned or kept in a field, where other code may check it for null)~~>*/node.get("id").getValueAsText();
+                                    }
+                                }
+                                """
+                )
         );
     }
 }

@@ -44,12 +44,12 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
 
     @Getter
     final String description = "Jackson 1's `JsonNode.getValueAsText()` returns `null` for an object or array node, " +
-                               "where Jackson 2's `asText()` returns `\"\"`. Rewrites `node.getValueAsText() == null` " +
-                               "to `node.isContainerNode()`, and a `getValueAsText()` assigned to a local variable " +
-                               "that is checked for `null` to `node.isContainerNode() ? null : node.asText()`. Marks " +
-                               "such an assignment where evaluating the node twice could change what it does, and a " +
-                               "`getValueAsText()` that is returned or assigned to a field, whose users may check it " +
-                               "for `null`.";
+            "where Jackson 2's `asText()` returns `\"\"`. Rewrites `node.getValueAsText() == null` " +
+            "to `node.isContainerNode()`, and a `getValueAsText()` assigned to a local variable " +
+            "that is checked for `null` to `node.isContainerNode() ? null : node.asText()`. Marks " +
+            "such an assignment where evaluating the node twice could change what it does, and a " +
+            "`getValueAsText()` that is returned or assigned to a field, whose users may check it " +
+            "for `null`.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -83,8 +83,8 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
                 }
                 if (escapes(getCursor()) && !containerCheckedBefore(m.getSelect())) {
                     return SearchResult.found(m, "Jackson 2's `asText()` returns \"\" where `getValueAsText()` " +
-                                                 "returned null for an object or array node, and this value is " +
-                                                 "returned or kept in a field, where other code may check it for null");
+                            "returned null for an object or array node, and this value is " +
+                            "returned or kept in a field, where other code may check it for null");
                 }
                 JavaType.Variable variable = assignedLocal(getCursor());
                 if (variable == null || !checkedForNull(variable)) {
@@ -92,8 +92,8 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
                 }
                 if (!evaluatesTheSameTwice(m.getSelect())) {
                     return SearchResult.found(m, "Jackson 2's `asText()` returns \"\" where `getValueAsText()` " +
-                                                 "returned null for an object or array node, which the null check " +
-                                                 "of this variable relies on");
+                            "returned null for an object or array node, which the null check " +
+                            "of this variable relies on");
                 }
                 return template("#{any(" + JSON_NODE + ")}.isContainerNode() ? null : #{any(" + JSON_NODE + ")}.asText()", ctx)
                         .apply(getCursor(), m.getCoordinates().replace(), m.getSelect(), m.getSelect())
@@ -106,8 +106,8 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
              */
             private boolean containerCheckedBefore(Expression node) {
                 Cursor scope = getCursor().dropParentUntil(t -> t instanceof J.MethodDeclaration ||
-                                                                t instanceof J.Lambda ||
-                                                                t instanceof J.ClassDeclaration);
+                        t instanceof J.Lambda ||
+                        t instanceof J.ClassDeclaration);
                 return new JavaIsoVisitor<AtomicBoolean>() {
                     @Override
                     public J.Binary visitBinary(J.Binary binary, AtomicBoolean found) {
@@ -122,7 +122,7 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
                     @Override
                     public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, AtomicBoolean found) {
                         if ("isContainerNode".equals(method.getSimpleName()) && method.getSelect() != null &&
-                            SemanticallyEqual.areEqual(method.getSelect(), node)) {
+                                SemanticallyEqual.areEqual(method.getSelect(), node)) {
                             found.set(true);
                         }
                         return super.visitMethodInvocation(method, found);
@@ -132,14 +132,14 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
 
             private boolean checkedForNull(JavaType.Variable variable) {
                 Cursor scope = getCursor().dropParentUntil(t -> t instanceof J.MethodDeclaration ||
-                                                                t instanceof J.Lambda ||
-                                                                t instanceof J.ClassDeclaration);
+                        t instanceof J.Lambda ||
+                        t instanceof J.ClassDeclaration);
                 return new JavaIsoVisitor<AtomicBoolean>() {
                     @Override
                     public J.Binary visitBinary(J.Binary binary, AtomicBoolean found) {
                         if ((binary.getOperator() == J.Binary.Type.Equal || binary.getOperator() == J.Binary.Type.NotEqual) &&
-                            (isNull(binary.getRight()) && isVariable(binary.getLeft(), variable) ||
-                             isNull(binary.getLeft()) && isVariable(binary.getRight(), variable))) {
+                                (isNull(binary.getRight()) && isVariable(binary.getLeft(), variable) ||
+                                        isNull(binary.getLeft()) && isVariable(binary.getRight(), variable))) {
                             found.set(true);
                         }
                         return super.visitBinary(binary, found);
@@ -148,7 +148,7 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
                     @Override
                     public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, AtomicBoolean found) {
                         if ((IS_NULL.matches(method) || NON_NULL.matches(method)) &&
-                            isVariable(method.getArguments().get(0), variable)) {
+                                isVariable(method.getArguments().get(0), variable)) {
                             found.set(true);
                         }
                         return super.visitMethodInvocation(method, found);
@@ -219,7 +219,7 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
     private static boolean isNull(Expression e) {
         e = e.unwrap();
         return J.Literal.isLiteralValue(e, null) &&
-               "null".equals(((J.Literal) e).getValueSource());
+                "null".equals(((J.Literal) e).getValueSource());
     }
 
     private static boolean evaluatesTheSameTwice(@Nullable Expression e) {

@@ -33,223 +33,223 @@ class TransferJsonSerializeArgumentsFromCodehausToFasterXMLTest implements Rewri
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .recipe(new TransferJsonSerializeArgumentsFromCodehausToFasterXML())
-          .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-core-asl",
-            "jackson-mapper-asl",
-            "jackson-xc",
-            "jackson-annotations-2",
-            "jackson-core-2",
-            "jackson-databind-2"));
+                .recipe(new TransferJsonSerializeArgumentsFromCodehausToFasterXML())
+                .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+                        "jackson-core-asl",
+                        "jackson-mapper-asl",
+                        "jackson-xc",
+                        "jackson-annotations-2",
+                        "jackson-core-2",
+                        "jackson-databind-2"));
     }
 
     @DocumentExample
     @Test
     void appendedArgumentFollowsTheLayoutOfExistingOnes() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
 
-              @JsonSerialize(as = String.class)
-              @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.fasterxml.jackson.databind.JsonSerializer.None.class)
-              class Test {
-                  @JsonSerialize(as = String.class)
-                  @com.fasterxml.jackson.databind.annotation.JsonSerialize(
-                          keyUsing = com.fasterxml.jackson.databind.JsonSerializer.None.class, // no key serializer
-                          using = com.fasterxml.jackson.databind.JsonSerializer.None.class
-                  )
-                  String field;
+                                @JsonSerialize(as = String.class)
+                                @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.fasterxml.jackson.databind.JsonSerializer.None.class)
+                                class Test {
+                                    @JsonSerialize(as = String.class)
+                                    @com.fasterxml.jackson.databind.annotation.JsonSerialize(
+                                            keyUsing = com.fasterxml.jackson.databind.JsonSerializer.None.class, // no key serializer
+                                            using = com.fasterxml.jackson.databind.JsonSerializer.None.class
+                                    )
+                                    String field;
 
-                  @JsonSerialize(as = String.class)
-                  @com.fasterxml.jackson.databind.annotation.JsonSerialize(
-                          keyUsing = com.fasterxml.jackson.databind.JsonSerializer.None.class,
-                          /* no serializer */ using = com.fasterxml.jackson.databind.JsonSerializer.None.class
-                  )
-                  String other;
-              }
-              """,
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                    @JsonSerialize(as = String.class)
+                                    @com.fasterxml.jackson.databind.annotation.JsonSerialize(
+                                            keyUsing = com.fasterxml.jackson.databind.JsonSerializer.None.class,
+                                            /* no serializer */ using = com.fasterxml.jackson.databind.JsonSerializer.None.class
+                                    )
+                                    String other;
+                                }
+                                """,
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
 
-              @JsonSerialize(as = String.class)
-              @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.fasterxml.jackson.databind.JsonSerializer.None.class, as = String.class)
-              class Test {
-                  @JsonSerialize(as = String.class)
-                  @com.fasterxml.jackson.databind.annotation.JsonSerialize(
-                          keyUsing = com.fasterxml.jackson.databind.JsonSerializer.None.class, // no key serializer
-                          using = com.fasterxml.jackson.databind.JsonSerializer.None.class,
-                          as = String.class
-                  )
-                  String field;
+                                @JsonSerialize(as = String.class)
+                                @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.fasterxml.jackson.databind.JsonSerializer.None.class, as = String.class)
+                                class Test {
+                                    @JsonSerialize(as = String.class)
+                                    @com.fasterxml.jackson.databind.annotation.JsonSerialize(
+                                            keyUsing = com.fasterxml.jackson.databind.JsonSerializer.None.class, // no key serializer
+                                            using = com.fasterxml.jackson.databind.JsonSerializer.None.class,
+                                            as = String.class
+                                    )
+                                    String field;
 
-                  @JsonSerialize(as = String.class)
-                  @com.fasterxml.jackson.databind.annotation.JsonSerialize(
-                          keyUsing = com.fasterxml.jackson.databind.JsonSerializer.None.class,
-                          /* no serializer */ using = com.fasterxml.jackson.databind.JsonSerializer.None.class,
-                          as = String.class
-                  )
-                  String other;
-              }
-              """
-          )
+                                    @JsonSerialize(as = String.class)
+                                    @com.fasterxml.jackson.databind.annotation.JsonSerialize(
+                                            keyUsing = com.fasterxml.jackson.databind.JsonSerializer.None.class,
+                                            /* no serializer */ using = com.fasterxml.jackson.databind.JsonSerializer.None.class,
+                                            as = String.class
+                                    )
+                                    String other;
+                                }
+                                """
+                )
         );
     }
 
     @ParameterizedTest
     @ValueSource(
-      strings = {"using", "contentUsing", "keyUsing"}
+            strings = {"using", "contentUsing", "keyUsing"}
     )
     void shouldTransferArgument(String argumentName) {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.JsonSerializer.None;
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.JsonSerializer.None;
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
 
-              @JsonSerialize(include = NON_NULL, %1$s = None.class)
-              @com.fasterxml.jackson.databind.annotation.JsonSerialize
-              class Test {
-                @JsonSerialize(include = NON_NULL, %1$s = None.class)
-                @com.fasterxml.jackson.databind.annotation.JsonSerialize
-                private String first;
-              }
-              """.formatted(argumentName),
-            """
-              import org.codehaus.jackson.map.JsonSerializer.None;
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
+                                @JsonSerialize(include = NON_NULL, %1$s = None.class)
+                                @com.fasterxml.jackson.databind.annotation.JsonSerialize
+                                class Test {
+                                  @JsonSerialize(include = NON_NULL, %1$s = None.class)
+                                  @com.fasterxml.jackson.databind.annotation.JsonSerialize
+                                  private String first;
+                                }
+                                """.formatted(argumentName),
+                        """
+                                import org.codehaus.jackson.map.JsonSerializer.None;
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
 
-              @JsonSerialize(include = NON_NULL, %1$s = None.class)
-              @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = None.class)
-              class Test {
-                @JsonSerialize(include = NON_NULL, %1$s = None.class)
-                @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = None.class)
-                private String first;
-              }
-              """.formatted(argumentName)
-          )
+                                @JsonSerialize(include = NON_NULL, %1$s = None.class)
+                                @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = None.class)
+                                class Test {
+                                  @JsonSerialize(include = NON_NULL, %1$s = None.class)
+                                  @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = None.class)
+                                  private String first;
+                                }
+                                """.formatted(argumentName)
+                )
         );
     }
 
     @CsvSource(
-      {"using,contentUsing"}
+            {"using,contentUsing"}
     )
     @ParameterizedTest
     void shouldTransferArgumentMultiArguments(String firstArg, String secondArg) {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.JsonSerializer.None;
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.JsonSerializer.None;
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
 
-              @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
-              @com.fasterxml.jackson.databind.annotation.JsonSerialize
-              class Test {
-                @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
-                @com.fasterxml.jackson.databind.annotation.JsonSerialize
-                private String first;
-              }
-              """.formatted(firstArg, secondArg),
-            """
-              import org.codehaus.jackson.map.JsonSerializer.None;
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
+                                @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
+                                @com.fasterxml.jackson.databind.annotation.JsonSerialize
+                                class Test {
+                                  @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
+                                  @com.fasterxml.jackson.databind.annotation.JsonSerialize
+                                  private String first;
+                                }
+                                """.formatted(firstArg, secondArg),
+                        """
+                                import org.codehaus.jackson.map.JsonSerializer.None;
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
 
-              @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
-              @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = None.class, %2$s = None.class)
-              class Test {
-                @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
-                @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = None.class, %2$s = None.class)
-                private String first;
-              }
-              """.formatted(firstArg, secondArg)
-          )
+                                @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
+                                @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = None.class, %2$s = None.class)
+                                class Test {
+                                  @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
+                                  @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = None.class, %2$s = None.class)
+                                  private String first;
+                                }
+                                """.formatted(firstArg, secondArg)
+                )
         );
     }
 
     @ParameterizedTest
     @ValueSource(
-      strings = {"using", "contentUsing", "keyUsing"}
+            strings = {"using", "contentUsing", "keyUsing"}
     )
     void doNotOverwriteExistingUsing(String argumentName) {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.JsonSerializer.None;
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.JsonSerializer.None;
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
 
-              @JsonSerialize(include = NON_NULL, %1$s = None.class)
-              @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = com.fasterxml.jackson.databind.JsonSerializer.None.class)
-              class Test {
-                @JsonSerialize(include = NON_NULL, %1$s = None.class)
-                @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = com.fasterxml.jackson.databind.JsonSerializer.None.class)
-                private String first;
-              }
-              """.formatted(argumentName)
-          )
+                                @JsonSerialize(include = NON_NULL, %1$s = None.class)
+                                @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = com.fasterxml.jackson.databind.JsonSerializer.None.class)
+                                class Test {
+                                  @JsonSerialize(include = NON_NULL, %1$s = None.class)
+                                  @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = com.fasterxml.jackson.databind.JsonSerializer.None.class)
+                                  private String first;
+                                }
+                                """.formatted(argumentName)
+                )
         );
     }
 
     @CsvSource(
-      {"using,contentUsing"}
+            {"using,contentUsing"}
     )
     @ParameterizedTest
     void shouldTransferArgumentSome(String firstArg, String secondArg) {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.JsonSerializer.None;
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.JsonSerializer.None;
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
 
-              @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
-              @com.fasterxml.jackson.databind.annotation.JsonSerialize
-              class Test {
-                @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
-                @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = com.fasterxml.jackson.databind.JsonSerializer.None.class)
-                private String first;
-              }
-              """.formatted(firstArg, secondArg),
-            """
-              import org.codehaus.jackson.map.JsonSerializer.None;
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
+                                @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
+                                @com.fasterxml.jackson.databind.annotation.JsonSerialize
+                                class Test {
+                                  @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
+                                  @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = com.fasterxml.jackson.databind.JsonSerializer.None.class)
+                                  private String first;
+                                }
+                                """.formatted(firstArg, secondArg),
+                        """
+                                import org.codehaus.jackson.map.JsonSerializer.None;
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
 
-              @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
-              @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = None.class, %2$s = None.class)
-              class Test {
-                @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
-                @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = com.fasterxml.jackson.databind.JsonSerializer.None.class, %2$s = None.class)
-                private String first;
-              }
-              """.formatted(firstArg, secondArg)
-          )
+                                @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
+                                @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = None.class, %2$s = None.class)
+                                class Test {
+                                  @JsonSerialize(include = NON_NULL, %1$s = None.class, %2$s = None.class)
+                                  @com.fasterxml.jackson.databind.annotation.JsonSerialize(%1$s = com.fasterxml.jackson.databind.JsonSerializer.None.class, %2$s = None.class)
+                                  private String first;
+                                }
+                                """.formatted(firstArg, secondArg)
+                )
         );
     }
 
     @Test
     void codehausAnnotationWithoutArguments() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
 
-              @JsonSerialize
-              @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.fasterxml.jackson.databind.JsonSerializer.None.class)
-              class Test {
-              }
-              """
-          )
+                                @JsonSerialize
+                                @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.fasterxml.jackson.databind.JsonSerializer.None.class)
+                                class Test {
+                                }
+                                """
+                )
         );
     }
 }

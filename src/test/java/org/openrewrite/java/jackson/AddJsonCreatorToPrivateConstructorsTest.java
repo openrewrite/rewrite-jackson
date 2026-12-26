@@ -32,282 +32,282 @@ class AddJsonCreatorToPrivateConstructorsTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new AddJsonCreatorToPrivateConstructors())
-          .parser(JavaParser.fromJavaVersion().classpath("jackson-annotations"));
+                .parser(JavaParser.fromJavaVersion().classpath("jackson-annotations"));
     }
 
     @DocumentExample
     @Test
     void privateConstructorWithJsonPropertyParams() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Model {
-                  private final String name;
-                  private final int age;
+                                class Model {
+                                    private final String name;
+                                    private final int age;
 
-                  private Model(@JsonProperty("name") String name, @JsonProperty("age") int age) {
-                      this.name = name;
-                      this.age = age;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonCreator;
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                                    private Model(@JsonProperty("name") String name, @JsonProperty("age") int age) {
+                                        this.name = name;
+                                        this.age = age;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonCreator;
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Model {
-                  private final String name;
-                  private final int age;
+                                class Model {
+                                    private final String name;
+                                    private final int age;
 
-                  @JsonCreator
-                  private Model(@JsonProperty("name") String name, @JsonProperty("age") int age) {
-                      this.name = name;
-                      this.age = age;
-                  }
-              }
-              """
-          )
+                                    @JsonCreator
+                                    private Model(@JsonProperty("name") String name, @JsonProperty("age") int age) {
+                                        this.name = name;
+                                        this.age = age;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void packagePrivateConstructorWithJsonPropertyParams() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Model {
-                  private final String name;
+                                class Model {
+                                    private final String name;
 
-                  Model(@JsonProperty("name") String name) {
-                      this.name = name;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonCreator;
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                                    Model(@JsonProperty("name") String name) {
+                                        this.name = name;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonCreator;
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Model {
-                  private final String name;
+                                class Model {
+                                    private final String name;
 
-                  @JsonCreator
-                  Model(@JsonProperty("name") String name) {
-                      this.name = name;
-                  }
-              }
-              """
-          )
+                                    @JsonCreator
+                                    Model(@JsonProperty("name") String name) {
+                                        this.name = name;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void protectedConstructorWithJsonPropertyParams() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Model {
-                  private final String name;
+                                class Model {
+                                    private final String name;
 
-                  protected Model(@JsonProperty("name") String name) {
-                      this.name = name;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonCreator;
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                                    protected Model(@JsonProperty("name") String name) {
+                                        this.name = name;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonCreator;
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Model {
-                  private final String name;
+                                class Model {
+                                    private final String name;
 
-                  @JsonCreator
-                  protected Model(@JsonProperty("name") String name) {
-                      this.name = name;
-                  }
-              }
-              """
-          )
+                                    @JsonCreator
+                                    protected Model(@JsonProperty("name") String name) {
+                                        this.name = name;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void addJsonCreatorToConstructorWithoutJsonPropertyOnParamsInJacksonAnnotatedClass() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Model {
-                  @JsonProperty("name")
-                  private String name;
+                                class Model {
+                                    @JsonProperty("name")
+                                    private String name;
 
-                  private Model(String name) {
-                      this.name = name;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonCreator;
-              import com.fasterxml.jackson.annotation.JsonProperty;
+                                    private Model(String name) {
+                                        this.name = name;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonCreator;
+                                import com.fasterxml.jackson.annotation.JsonProperty;
 
-              class Model {
-                  @JsonProperty("name")
-                  private String name;
+                                class Model {
+                                    @JsonProperty("name")
+                                    private String name;
 
-                  @JsonCreator
-                  private Model(String name) {
-                      this.name = name;
-                  }
-              }
-              """
-          )
+                                    @JsonCreator
+                                    private Model(String name) {
+                                        this.name = name;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void addJsonCreatorWhenClassHasJsonIgnore() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonIgnore;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonIgnore;
 
-              class Model {
-                  private final String name;
-                  @JsonIgnore
-                  private final String secret;
+                                class Model {
+                                    private final String name;
+                                    @JsonIgnore
+                                    private final String secret;
 
-                  private Model(String name, String secret) {
-                      this.name = name;
-                      this.secret = secret;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonCreator;
-              import com.fasterxml.jackson.annotation.JsonIgnore;
+                                    private Model(String name, String secret) {
+                                        this.name = name;
+                                        this.secret = secret;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonCreator;
+                                import com.fasterxml.jackson.annotation.JsonIgnore;
 
-              class Model {
-                  private final String name;
-                  @JsonIgnore
-                  private final String secret;
+                                class Model {
+                                    private final String name;
+                                    @JsonIgnore
+                                    private final String secret;
 
-                  @JsonCreator
-                  private Model(String name, String secret) {
-                      this.name = name;
-                      this.secret = secret;
-                  }
-              }
-              """
-          )
+                                    @JsonCreator
+                                    private Model(String name, String secret) {
+                                        this.name = name;
+                                        this.secret = secret;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void addJsonCreatorWhenClassHasClassLevelAnnotation() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
 
-              @JsonInclude(JsonInclude.Include.NON_NULL)
-              class Model {
-                  private final String name;
+                                @JsonInclude(JsonInclude.Include.NON_NULL)
+                                class Model {
+                                    private final String name;
 
-                  private Model(String name) {
-                      this.name = name;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonCreator;
-              import com.fasterxml.jackson.annotation.JsonInclude;
+                                    private Model(String name) {
+                                        this.name = name;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonCreator;
+                                import com.fasterxml.jackson.annotation.JsonInclude;
 
-              @JsonInclude(JsonInclude.Include.NON_NULL)
-              class Model {
-                  private final String name;
+                                @JsonInclude(JsonInclude.Include.NON_NULL)
+                                class Model {
+                                    private final String name;
 
-                  @JsonCreator
-                  private Model(String name) {
-                      this.name = name;
-                  }
-              }
-              """
-          )
+                                    @JsonCreator
+                                    private Model(String name) {
+                                        this.name = name;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void addJsonCreatorInModuleStillOnJackson2() {
         rewriteRun(
-          mavenProject("project",
-            srcMainJava(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+                mavenProject("project",
+                        srcMainJava(
+                                //language=java
+                                java(
+                                        """
+                                                import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-                  @JsonIgnoreProperties(ignoreUnknown = true)
-                  class Model {
-                      String name;
+                                                @JsonIgnoreProperties(ignoreUnknown = true)
+                                                class Model {
+                                                    String name;
 
-                      Model() {
-                      }
+                                                    Model() {
+                                                    }
 
-                      private Model(String name) {
-                          this.name = name;
-                      }
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.annotation.JsonCreator;
-                  import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+                                                    private Model(String name) {
+                                                        this.name = name;
+                                                    }
+                                                }
+                                                """,
+                                        """
+                                                import com.fasterxml.jackson.annotation.JsonCreator;
+                                                import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-                  @JsonIgnoreProperties(ignoreUnknown = true)
-                  class Model {
-                      String name;
+                                                @JsonIgnoreProperties(ignoreUnknown = true)
+                                                class Model {
+                                                    String name;
 
-                      Model() {
-                      }
+                                                    Model() {
+                                                    }
 
-                      @JsonCreator
-                      private Model(String name) {
-                          this.name = name;
-                      }
-                  }
-                  """
-              )
-            ),
-            pomXml(
-              //language=xml
-              """
-                <project>
-                    <modelVersion>4.0.0</modelVersion>
-                    <groupId>org.example</groupId>
-                    <artifactId>example</artifactId>
-                    <version>1.0.0</version>
-                    <dependencies>
-                        <dependency>
-                            <groupId>com.fasterxml.jackson.core</groupId>
-                            <artifactId>jackson-databind</artifactId>
-                            <version>2.19.0</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """
-            )
-          )
+                                                    @JsonCreator
+                                                    private Model(String name) {
+                                                        this.name = name;
+                                                    }
+                                                }
+                                                """
+                                )
+                        ),
+                        pomXml(
+                                //language=xml
+                                """
+                                        <project>
+                                            <modelVersion>4.0.0</modelVersion>
+                                            <groupId>org.example</groupId>
+                                            <artifactId>example</artifactId>
+                                            <version>1.0.0</version>
+                                            <dependencies>
+                                                <dependency>
+                                                    <groupId>com.fasterxml.jackson.core</groupId>
+                                                    <artifactId>jackson-databind</artifactId>
+                                                    <version>2.19.0</version>
+                                                </dependency>
+                                            </dependencies>
+                                        </project>
+                                        """
+                        )
+                )
         );
     }
 
@@ -317,46 +317,46 @@ class AddJsonCreatorToPrivateConstructorsTest implements RewriteTest {
         @Test
         void doNotChangeModuleAlreadyOnJackson3() {
             rewriteRun(
-              mavenProject("project",
-                srcMainJava(
-                  //language=java
-                  java(
-                    """
-                      import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+                    mavenProject("project",
+                            srcMainJava(
+                                    //language=java
+                                    java(
+                                            """
+                                                    import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-                      @JsonIgnoreProperties(ignoreUnknown = true)
-                      class Model {
-                          String name;
+                                                    @JsonIgnoreProperties(ignoreUnknown = true)
+                                                    class Model {
+                                                        String name;
 
-                          Model() {
-                          }
+                                                        Model() {
+                                                        }
 
-                          private Model(String name) {
-                              this.name = name;
-                          }
-                      }
-                      """
-                  )
-                ),
-                pomXml(
-                  //language=xml
-                  """
-                    <project>
-                        <modelVersion>4.0.0</modelVersion>
-                        <groupId>org.example</groupId>
-                        <artifactId>example</artifactId>
-                        <version>1.0.0</version>
-                        <dependencies>
-                            <dependency>
-                                <groupId>tools.jackson.core</groupId>
-                                <artifactId>jackson-databind</artifactId>
-                                <version>3.0.0</version>
-                            </dependency>
-                        </dependencies>
-                    </project>
-                    """
-                )
-              )
+                                                        private Model(String name) {
+                                                            this.name = name;
+                                                        }
+                                                    }
+                                                    """
+                                    )
+                            ),
+                            pomXml(
+                                    //language=xml
+                                    """
+                                            <project>
+                                                <modelVersion>4.0.0</modelVersion>
+                                                <groupId>org.example</groupId>
+                                                <artifactId>example</artifactId>
+                                                <version>1.0.0</version>
+                                                <dependencies>
+                                                    <dependency>
+                                                        <groupId>tools.jackson.core</groupId>
+                                                        <artifactId>jackson-databind</artifactId>
+                                                        <version>3.0.0</version>
+                                                    </dependency>
+                                                </dependencies>
+                                            </project>
+                                            """
+                            )
+                    )
             );
         }
 
@@ -369,154 +369,154 @@ class AddJsonCreatorToPrivateConstructorsTest implements RewriteTest {
         @Test
         void doNotChangeModuleOnJackson3ThroughSpringBoot() {
             rewriteRun(
-              mavenProject("project",
-                srcMainJava(
-                  //language=java
-                  java(
-                    """
-                      import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+                    mavenProject("project",
+                            srcMainJava(
+                                    //language=java
+                                    java(
+                                            """
+                                                    import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-                      @JsonIgnoreProperties(ignoreUnknown = true)
-                      class Model {
-                          String name;
+                                                    @JsonIgnoreProperties(ignoreUnknown = true)
+                                                    class Model {
+                                                        String name;
 
-                          Model() {
-                          }
+                                                        Model() {
+                                                        }
 
-                          private Model(String name) {
-                              this.name = name;
-                          }
-                      }
-                      """
-                  )
-                ),
-                pomXml(
-                  //language=xml
-                  """
-                    <project>
-                        <modelVersion>4.0.0</modelVersion>
-                        <groupId>org.example</groupId>
-                        <artifactId>example</artifactId>
-                        <version>1.0.0</version>
-                        <dependencies>
-                            <dependency>
-                                <groupId>org.springframework.boot</groupId>
-                                <artifactId>spring-boot-starter-jackson</artifactId>
-                                <version>4.0.0</version>
-                            </dependency>
-                        </dependencies>
-                    </project>
-                    """
-                )
-              )
+                                                        private Model(String name) {
+                                                            this.name = name;
+                                                        }
+                                                    }
+                                                    """
+                                    )
+                            ),
+                            pomXml(
+                                    //language=xml
+                                    """
+                                            <project>
+                                                <modelVersion>4.0.0</modelVersion>
+                                                <groupId>org.example</groupId>
+                                                <artifactId>example</artifactId>
+                                                <version>1.0.0</version>
+                                                <dependencies>
+                                                    <dependency>
+                                                        <groupId>org.springframework.boot</groupId>
+                                                        <artifactId>spring-boot-starter-jackson</artifactId>
+                                                        <version>4.0.0</version>
+                                                    </dependency>
+                                                </dependencies>
+                                            </project>
+                                            """
+                            )
+                    )
             );
         }
 
         @Test
         void doNotChangePublicConstructor() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonProperty;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonProperty;
 
-                  class Model {
-                      private final String name;
+                                    class Model {
+                                        private final String name;
 
-                      public Model(@JsonProperty("name") String name) {
-                          this.name = name;
-                      }
-                  }
-                  """
-              )
+                                        public Model(@JsonProperty("name") String name) {
+                                            this.name = name;
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void doNotChangeAlreadyAnnotatedWithJsonCreator() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonCreator;
-                  import com.fasterxml.jackson.annotation.JsonProperty;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonCreator;
+                                    import com.fasterxml.jackson.annotation.JsonProperty;
 
-                  class Model {
-                      private final String name;
+                                    class Model {
+                                        private final String name;
 
-                      @JsonCreator
-                      private Model(@JsonProperty("name") String name) {
-                          this.name = name;
-                      }
-                  }
-                  """
-              )
+                                        @JsonCreator
+                                        private Model(@JsonProperty("name") String name) {
+                                            this.name = name;
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void doNotAddSecondCreatorWhenFactoryMethodIsAnnotated() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonCreator;
-                  import java.util.function.Supplier;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonCreator;
+                                    import java.util.function.Supplier;
 
-                  public class Cell<T> {
-                      private T value;
-                      private Supplier<T> loader;
+                                    public class Cell<T> {
+                                        private T value;
+                                        private Supplier<T> loader;
 
-                      private Cell(T value, Supplier<T> loader) {
-                          this.value = value;
-                          this.loader = loader;
-                      }
+                                        private Cell(T value, Supplier<T> loader) {
+                                            this.value = value;
+                                            this.loader = loader;
+                                        }
 
-                      @JsonCreator
-                      public static <T> Cell<T> cell(T value) {
-                          return new Cell<>(value, null);
-                      }
-                  }
-                  """
-              )
+                                        @JsonCreator
+                                        public static <T> Cell<T> cell(T value) {
+                                            return new Cell<>(value, null);
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void doNotChangeNoArgConstructor() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  import com.fasterxml.jackson.annotation.JsonProperty;
+                    //language=java
+                    java(
+                            """
+                                    import com.fasterxml.jackson.annotation.JsonProperty;
 
-                  class Model {
-                      @JsonProperty("name")
-                      private String name;
+                                    class Model {
+                                        @JsonProperty("name")
+                                        private String name;
 
-                      private Model() {
-                      }
-                  }
-                  """
-              )
+                                        private Model() {
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void doNotChangeClassWithoutJacksonAnnotations() {
             rewriteRun(
-              //language=java
-              java(
-                """
-                  class Model {
-                      private final String name;
+                    //language=java
+                    java(
+                            """
+                                    class Model {
+                                        private final String name;
 
-                      private Model(String name) {
-                          this.name = name;
-                      }
-                  }
-                  """
-              )
+                                        private Model(String name) {
+                                            this.name = name;
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
     }

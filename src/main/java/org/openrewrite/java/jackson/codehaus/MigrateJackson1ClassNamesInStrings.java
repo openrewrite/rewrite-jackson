@@ -45,11 +45,11 @@ public class MigrateJackson1ClassNamesInStrings extends Recipe {
     String displayName = "Migrate Jackson Codehaus (legacy) class names in strings";
 
     String description = "The migration takes Jackson 1 off the classpath, so a class that a string names, such as " +
-                         "`Class.forName(\"org.codehaus.jackson.map.ObjectMapper\")`, no longer loads. Where a string in Java " +
-                         "code names a class the migration moves, or a class nested in one, names its Jackson 2 counterpart " +
-                         "instead, since the code that names it is on Jackson 2 too once the migration has run. Marks the " +
-                         "other strings that name a Jackson 1 class or package, but not Jackson 1's Maven groupId where " +
-                         "the code passes it as a Maven coordinate, and leaves build scripts alone.";
+            "`Class.forName(\"org.codehaus.jackson.map.ObjectMapper\")`, no longer loads. Where a string in Java " +
+            "code names a class the migration moves, or a class nested in one, names its Jackson 2 counterpart " +
+            "instead, since the code that names it is on Jackson 2 too once the migration has run. Marks the " +
+            "other strings that name a Jackson 1 class or package, but not Jackson 1's Maven groupId where " +
+            "the code passes it as a Maven coordinate, and leaves build scripts alone.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -76,7 +76,7 @@ public class MigrateJackson1ClassNamesInStrings extends Recipe {
                 String counterpart = jackson2Package != null ? "the Jackson 2 package " + jackson2Package :
                         "the Jackson 2 class or package the code needs";
                 return SearchResult.found(literal, name + " names Jackson 1, which the migration takes off the classpath: " +
-                                                   "name " + counterpart + " here");
+                        "name " + counterpart + " here");
             }
         };
     }
@@ -87,7 +87,7 @@ public class MigrateJackson1ClassNamesInStrings extends Recipe {
      */
     static boolean namesJackson1(J.Literal literal, Cursor cursor) {
         if (literal.getType() != JavaType.Primitive.String || !(literal.getValue() instanceof String) ||
-            !JACKSON1_NAME.matcher((String) literal.getValue()).matches()) {
+                !JACKSON1_NAME.matcher((String) literal.getValue()).matches()) {
             return false;
         }
         return !JACKSON1_GROUP_ID.equals(literal.getValue()) || !isMavenCoordinate(literal, cursor);
@@ -114,9 +114,9 @@ public class MigrateJackson1ClassNamesInStrings extends Recipe {
             return true;
         }
         return index >= 0 && index + 1 < arguments.size() &&
-               arguments.get(index + 1) instanceof J.Literal &&
-               ((J.Literal) arguments.get(index + 1)).getValue() instanceof String &&
-               ((String) ((J.Literal) arguments.get(index + 1)).getValue()).startsWith("jackson-");
+                arguments.get(index + 1) instanceof J.Literal &&
+                ((J.Literal) arguments.get(index + 1)).getValue() instanceof String &&
+                ((String) ((J.Literal) arguments.get(index + 1)).getValue()).startsWith("jackson-");
     }
 
     private static boolean isLiteral(Expression expression, String... values) {

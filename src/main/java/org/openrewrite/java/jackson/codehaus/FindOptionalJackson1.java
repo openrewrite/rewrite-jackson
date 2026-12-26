@@ -32,16 +32,16 @@ import org.openrewrite.xml.tree.Xml;
 class FindOptionalJackson1 extends ScanningRecipe<WithoutOptionalJackson1.Accumulator> {
 
     private static final String LEFT_ON_JACKSON_1 = "Jackson 1 is optional in this module or one it depends on, most " +
-                                                    "likely one of several JSON libraries, so the migration leaves ";
+            "likely one of several JSON libraries, so the migration leaves ";
 
     @Getter
     final String displayName = "Find optional Jackson Codehaus (legacy)";
 
     @Getter
     final String description = "Marks each Jackson 1 dependency a Maven module declares `<optional>`, which the " +
-                               "migration to Jackson 2 leaves in place with the module's Jackson 1 code. In that module, " +
-                               "and in the modules that declare Jackson 1 and depend on it, marks the Jackson 1 imports " +
-                               "and the strings that name a Jackson 1 class, which the migration leaves as they are.";
+            "migration to Jackson 2 leaves in place with the module's Jackson 1 code. In that module, " +
+            "and in the modules that declare Jackson 1 and depend on it, marks the Jackson 1 imports " +
+            "and the strings that name a Jackson 1 class, which the migration leaves as they are.";
 
     /**
      * Public, though the class is not, so that the YAML recipe that lists it constructs it as it does a public recipe.
@@ -89,11 +89,11 @@ class FindOptionalJackson1 extends ScanningRecipe<WithoutOptionalJackson1.Accumu
             public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext ctx) {
                 Xml.Tag t = super.visitTag(tag, ctx);
                 if (isDependencyTag() &&
-                    CodehausDependencyToFasterXML.CODEHAUS.equals(getResolutionResult().getPom().getValue(t.getChildValue("groupId").orElse(null))) &&
-                    "true".equals(getResolutionResult().getPom().getValue(t.getChildValue("optional").orElse(null)))) {
+                        CodehausDependencyToFasterXML.CODEHAUS.equals(getResolutionResult().getPom().getValue(t.getChildValue("groupId").orElse(null))) &&
+                        "true".equals(getResolutionResult().getPom().getValue(t.getChildValue("optional").orElse(null)))) {
                     return SearchResult.found(t, "This library offers Jackson 1 as an optional choice, most likely " +
-                                                 "beside other JSON libraries, so the migration leaves this module and " +
-                                                 "its Jackson 1 adapter on Jackson 1: drop Jackson 1 support, or keep it");
+                            "beside other JSON libraries, so the migration leaves this module and " +
+                            "its Jackson 1 adapter on Jackson 1: drop Jackson 1 support, or keep it");
                 }
                 return t;
             }
@@ -113,7 +113,7 @@ class FindOptionalJackson1 extends ScanningRecipe<WithoutOptionalJackson1.Accumu
             public J.Literal visitLiteral(J.Literal literal, ExecutionContext ctx) {
                 return MigrateJackson1ClassNamesInStrings.namesJackson1(literal, getCursor()) ?
                         SearchResult.found(literal, LEFT_ON_JACKSON_1 + "the Jackson 1 adapter this loads in place: " +
-                                                    "drop it, or keep it") :
+                                "drop it, or keep it") :
                         literal;
             }
         };

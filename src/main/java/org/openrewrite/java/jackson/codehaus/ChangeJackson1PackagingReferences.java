@@ -57,9 +57,9 @@ class ChangeJackson1PackagingReferences extends ScanningRecipe<Jackson1Modules> 
 
     @Getter
     final String description = "Changes the Jackson 1 artifacts that `maven-shade-plugin` artifact sets and filters and " +
-                               "`maven-assembly-plugin` dependency sets include or exclude, and the `org.codehaus.jackson` " +
-                               "package that shade relocations move, to their Jackson 2 counterparts, in the modules whose " +
-                               "Jackson 1 dependencies the migration changes.";
+            "`maven-assembly-plugin` dependency sets include or exclude, and the `org.codehaus.jackson` " +
+            "package that shade relocations move, to their Jackson 2 counterparts, in the modules whose " +
+            "Jackson 1 dependencies the migration changes.";
 
     @Override
     public Jackson1Modules getInitialValue(ExecutionContext ctx) {
@@ -100,7 +100,7 @@ class ChangeJackson1PackagingReferences extends ScanningRecipe<Jackson1Modules> 
                 Xml.Tag t = super.visitTag(tag, ctx);
                 String parent = parentName();
                 if (("includes".equals(t.getName()) || "excludes".equals(t.getName())) &&
-                    ("artifactSet".equals(parent) && inShadePlugin() || "dependencySet".equals(parent))) {
+                        ("artifactSet".equals(parent) && inShadePlugin() || "dependencySet".equals(parent))) {
                     return changeArtifactPatterns(t, "includes".equals(t.getName()), keep, groups);
                 }
                 if ("filters".equals(t.getName()) && inShadePlugin()) {
@@ -277,7 +277,7 @@ class ChangeJackson1PackagingReferences extends ScanningRecipe<Jackson1Modules> 
         List<Content> content = new ArrayList<>(moved.getContent().size());
         for (Content c : moved.getContent()) {
             if (!(c instanceof Xml.Tag) || !("includes".equals(((Xml.Tag) c).getName()) || "excludes".equals(((Xml.Tag) c).getName())) ||
-                ((Xml.Tag) c).getContent() == null) {
+                    ((Xml.Tag) c).getContent() == null) {
                 content.add(c);
                 continue;
             }

@@ -31,103 +31,103 @@ class ReplacePropertyNamingStrategyConstantsTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipeFromResources("org.openrewrite.java.jackson.ReplacePropertyNamingStrategyConstants")
-          .parser(JavaParser.fromJavaVersion().classpathFromResources(
-            new InMemoryExecutionContext(),
-            "jackson-databind-2"));
+                .parser(JavaParser.fromJavaVersion().classpathFromResources(
+                        new InMemoryExecutionContext(),
+                        "jackson-databind-2"));
     }
 
     @DocumentExample
     @Test
     void replaceSnakeCaseStrategy() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.PropertyNamingStrategy;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.PropertyNamingStrategy;
 
-              class Test {
-                  PropertyNamingStrategy.SnakeCaseStrategy strategy = new PropertyNamingStrategy.SnakeCaseStrategy();
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+                                class Test {
+                                    PropertyNamingStrategy.SnakeCaseStrategy strategy = new PropertyNamingStrategy.SnakeCaseStrategy();
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 
-              class Test {
-                  PropertyNamingStrategies.SnakeCaseStrategy strategy = new PropertyNamingStrategies.SnakeCaseStrategy();
-              }
-              """
-          )
+                                class Test {
+                                    PropertyNamingStrategies.SnakeCaseStrategy strategy = new PropertyNamingStrategies.SnakeCaseStrategy();
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void replaceSnakeCaseConstant() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.PropertyNamingStrategy;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.PropertyNamingStrategy;
 
-              class Test {
-                  PropertyNamingStrategy strategy = PropertyNamingStrategy.SNAKE_CASE;
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-              import com.fasterxml.jackson.databind.PropertyNamingStrategy;
+                                class Test {
+                                    PropertyNamingStrategy strategy = PropertyNamingStrategy.SNAKE_CASE;
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+                                import com.fasterxml.jackson.databind.PropertyNamingStrategy;
 
-              class Test {
-                  PropertyNamingStrategy strategy = PropertyNamingStrategies.SNAKE_CASE;
-              }
-              """
-          )
+                                class Test {
+                                    PropertyNamingStrategy strategy = PropertyNamingStrategies.SNAKE_CASE;
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void replaceUpperCamelCaseStrategy() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.PropertyNamingStrategy;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.PropertyNamingStrategy;
 
-              class Test {
-                  PropertyNamingStrategy.UpperCamelCaseStrategy strategy = new PropertyNamingStrategy.UpperCamelCaseStrategy();
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+                                class Test {
+                                    PropertyNamingStrategy.UpperCamelCaseStrategy strategy = new PropertyNamingStrategy.UpperCamelCaseStrategy();
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 
-              class Test {
-                  PropertyNamingStrategies.UpperCamelCaseStrategy strategy = new PropertyNamingStrategies.UpperCamelCaseStrategy();
-              }
-              """
-          )
+                                class Test {
+                                    PropertyNamingStrategies.UpperCamelCaseStrategy strategy = new PropertyNamingStrategies.UpperCamelCaseStrategy();
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void replaceKebabCaseConstant() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.PropertyNamingStrategy;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.PropertyNamingStrategy;
 
-              class Test {
-                  PropertyNamingStrategy strategy = PropertyNamingStrategy.KEBAB_CASE;
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-              import com.fasterxml.jackson.databind.PropertyNamingStrategy;
+                                class Test {
+                                    PropertyNamingStrategy strategy = PropertyNamingStrategy.KEBAB_CASE;
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+                                import com.fasterxml.jackson.databind.PropertyNamingStrategy;
 
-              class Test {
-                  PropertyNamingStrategy strategy = PropertyNamingStrategies.KEBAB_CASE;
-              }
-              """
-          )
+                                class Test {
+                                    PropertyNamingStrategy strategy = PropertyNamingStrategies.KEBAB_CASE;
+                                }
+                                """
+                )
         );
     }
 }

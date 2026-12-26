@@ -54,10 +54,10 @@ public class MigrateJodaModuleRegistration extends Recipe {
 
     @Getter
     final String description = "Jackson 2 moved Joda support out of databind into `jackson-datatype-joda`, whose " +
-                               "`JodaModule` registers a serializer and deserializer for every Joda type. Where the " +
-                               "Jackson 1 `JodaSerializers` and `JodaDeserializers` are added to a `SimpleModule` that " +
-                               "is registered on an `ObjectMapper` in the same block, registers `JodaModule` on that " +
-                               "mapper instead, and removes the module when the Joda serializers were all it held.";
+            "`JodaModule` registers a serializer and deserializer for every Joda type. Where the " +
+            "Jackson 1 `JodaSerializers` and `JodaDeserializers` are added to a `SimpleModule` that " +
+            "is registered on an `ObjectMapper` in the same block, registers `JodaModule` on that " +
+            "mapper instead, and removes the module when the Joda serializers were all it held.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -190,9 +190,9 @@ public class MigrateJodaModuleRegistration extends Recipe {
         }
         J.MethodInvocation method = (J.MethodInvocation) statement;
         if (!(ADD_SERIALIZER.matches(method) || ADD_DESERIALIZER.matches(method)) ||
-            !(method.getSelect() instanceof J.Identifier) ||
-            !TypeUtils.isOfClassType(method.getSelect().getType(), SIMPLE_MODULE) ||
-            ((J.Identifier) method.getSelect()).getFieldType() == null) {
+                !(method.getSelect() instanceof J.Identifier) ||
+                !TypeUtils.isOfClassType(method.getSelect().getType(), SIMPLE_MODULE) ||
+                ((J.Identifier) method.getSelect()).getFieldType() == null) {
             return null;
         }
         List<Expression> arguments = method.getArguments();
@@ -208,14 +208,14 @@ public class MigrateJodaModuleRegistration extends Recipe {
         }
         J.NewClass newClass = (J.NewClass) expression;
         if (newClass.getBody() != null ||
-            newClass.getArguments().stream().anyMatch(argument -> !(argument instanceof J.Empty))) {
+                newClass.getArguments().stream().anyMatch(argument -> !(argument instanceof J.Empty))) {
             return false;
         }
         JavaType.FullyQualified type = TypeUtils.asFullyQualified(newClass.getType());
         JavaType.FullyQualified owner = type == null ? null : type.getOwningClass();
         return owner != null &&
-               (JODA_SERIALIZERS.equals(owner.getFullyQualifiedName()) ||
-                JODA_DESERIALIZERS.equals(owner.getFullyQualifiedName()));
+                (JODA_SERIALIZERS.equals(owner.getFullyQualifiedName()) ||
+                        JODA_DESERIALIZERS.equals(owner.getFullyQualifiedName()));
     }
 
     private static boolean isRegistration(Statement statement, String module) {
@@ -224,7 +224,7 @@ public class MigrateJodaModuleRegistration extends Recipe {
         }
         J.MethodInvocation method = (J.MethodInvocation) statement;
         return REGISTER_MODULE.matches(method) && method.getArguments().size() == 1 &&
-               isModule(method.getArguments().get(0), module);
+                isModule(method.getArguments().get(0), module);
     }
 
     private static boolean declares(Statement statement, String module) {
@@ -237,15 +237,15 @@ public class MigrateJodaModuleRegistration extends Recipe {
         }
         J.VariableDeclarations.NamedVariable variable = declaration.getVariables().get(0);
         return module.equals(variable.getSimpleName()) &&
-               variable.getInitializer() instanceof J.NewClass &&
-               NEW_SIMPLE_MODULE.matches(variable.getInitializer()) &&
-               ((J.NewClass) variable.getInitializer()).getBody() == null;
+                variable.getInitializer() instanceof J.NewClass &&
+                NEW_SIMPLE_MODULE.matches(variable.getInitializer()) &&
+                ((J.NewClass) variable.getInitializer()).getBody() == null;
     }
 
     private static boolean isModule(@Nullable Expression expression, String module) {
         return expression instanceof J.Identifier &&
-               module.equals(((J.Identifier) expression).getSimpleName()) &&
-               ((J.Identifier) expression).getFieldType() != null &&
-               TypeUtils.isOfClassType(expression.getType(), SIMPLE_MODULE);
+                module.equals(((J.Identifier) expression).getSimpleName()) &&
+                ((J.Identifier) expression).getFieldType() != null &&
+                TypeUtils.isOfClassType(expression.getType(), SIMPLE_MODULE);
     }
 }

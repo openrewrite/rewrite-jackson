@@ -29,182 +29,182 @@ class RemoveDeadJacksonThrowsTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .recipeFromResources("org.openrewrite.java.jackson.RemoveDeadJacksonThrows")
-          .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(),
-              "jackson-core-3", "jackson-databind-3"));
+                .recipeFromResources("org.openrewrite.java.jackson.RemoveDeadJacksonThrows")
+                .parser(JavaParser.fromJavaVersion()
+                        .classpathFromResources(new InMemoryExecutionContext(),
+                                "jackson-core-3", "jackson-databind-3"));
     }
 
     @DocumentExample
     @Test
     void removesJackson3JacksonException() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import tools.jackson.core.JacksonException;
+                //language=java
+                java(
+                        """
+                                import tools.jackson.core.JacksonException;
 
-              class JsonUtil {
-                  String toJson(Object obj) throws JacksonException {
-                      return obj.toString();
-                  }
-              }
-              """,
-            """
-              class JsonUtil {
-                  String toJson(Object obj) {
-                      return obj.toString();
-                  }
-              }
-              """
-          )
+                                class JsonUtil {
+                                    String toJson(Object obj) throws JacksonException {
+                                        return obj.toString();
+                                    }
+                                }
+                                """,
+                        """
+                                class JsonUtil {
+                                    String toJson(Object obj) {
+                                        return obj.toString();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removesJackson3DatabindException() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import tools.jackson.databind.DatabindException;
+                //language=java
+                java(
+                        """
+                                import tools.jackson.databind.DatabindException;
 
-              class JsonUtil {
-                  void write(Object obj) throws DatabindException {
-                  }
-              }
-              """,
-            """
-              class JsonUtil {
-                  void write(Object obj) {
-                  }
-              }
-              """
-          )
+                                class JsonUtil {
+                                    void write(Object obj) throws DatabindException {
+                                    }
+                                }
+                                """,
+                        """
+                                class JsonUtil {
+                                    void write(Object obj) {
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removesDatabindExceptionFromConstructor() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import tools.jackson.databind.DatabindException;
+                //language=java
+                java(
+                        """
+                                import tools.jackson.databind.DatabindException;
 
-              class JsonFactory {
-                  JsonFactory() throws DatabindException {
-                  }
-              }
-              """,
-            """
-              class JsonFactory {
-                  JsonFactory() {
-                  }
-              }
-              """
-          )
+                                class JsonFactory {
+                                    JsonFactory() throws DatabindException {
+                                    }
+                                }
+                                """,
+                        """
+                                class JsonFactory {
+                                    JsonFactory() {
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removesJacksonExceptionFromInterfaceMethod() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import tools.jackson.core.JacksonException;
+                //language=java
+                java(
+                        """
+                                import tools.jackson.core.JacksonException;
 
-              interface JsonProcessor {
-                  String process(byte[] data) throws JacksonException;
-              }
-              """,
-            """
-              interface JsonProcessor {
-                  String process(byte[] data);
-              }
-              """
-          )
+                                interface JsonProcessor {
+                                    String process(byte[] data) throws JacksonException;
+                                }
+                                """,
+                        """
+                                interface JsonProcessor {
+                                    String process(byte[] data);
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removesJacksonThrowsButKeepsIoExceptionAndCustom() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              package com.example;
-              public class BusinessException extends Exception {}
-              """
-          ),
-          //language=java
-          java(
-            """
-              import tools.jackson.databind.DatabindException;
-              import com.example.BusinessException;
-              import java.io.IOException;
+                //language=java
+                java(
+                        """
+                                package com.example;
+                                public class BusinessException extends Exception {}
+                                """
+                ),
+                //language=java
+                java(
+                        """
+                                import tools.jackson.databind.DatabindException;
+                                import com.example.BusinessException;
+                                import java.io.IOException;
 
-              class JsonUtil {
-                  void writeToFile(Object obj) throws IOException, DatabindException, BusinessException {
-                  }
-              }
-              """,
-            """
-              import com.example.BusinessException;
-              import java.io.IOException;
+                                class JsonUtil {
+                                    void writeToFile(Object obj) throws IOException, DatabindException, BusinessException {
+                                    }
+                                }
+                                """,
+                        """
+                                import com.example.BusinessException;
+                                import java.io.IOException;
 
-              class JsonUtil {
-                  void writeToFile(Object obj) throws IOException, BusinessException {
-                  }
-              }
-              """
-          )
+                                class JsonUtil {
+                                    void writeToFile(Object obj) throws IOException, BusinessException {
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void leavesNonJacksonThrowsAlone() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import java.io.IOException;
+                //language=java
+                java(
+                        """
+                                import java.io.IOException;
 
-              class JsonUtil {
-                  void writeToFile() throws IOException {
-                  }
-                  void compute() throws RuntimeException {
-                  }
-                  void plain() {
-                  }
-              }
-              """
-          )
+                                class JsonUtil {
+                                    void writeToFile() throws IOException {
+                                    }
+                                    void compute() throws RuntimeException {
+                                    }
+                                    void plain() {
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void userDefinedExceptionSharingSimpleNameNotRemoved() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              package com.example.exc;
-              public class DatabindException extends Exception {}
-              """
-          ),
-          //language=java
-          java(
-            """
-              import com.example.exc.DatabindException;
+                //language=java
+                java(
+                        """
+                                package com.example.exc;
+                                public class DatabindException extends Exception {}
+                                """
+                ),
+                //language=java
+                java(
+                        """
+                                import com.example.exc.DatabindException;
 
-              class MyService {
-                  void handle() throws DatabindException {
-                  }
-              }
-              """
-          )
+                                class MyService {
+                                    void handle() throws DatabindException {
+                                    }
+                                }
+                                """
+                )
         );
     }
 }
