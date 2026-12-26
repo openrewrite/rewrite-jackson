@@ -30,229 +30,229 @@ class UseReadTreeAsValueInDeserializerTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .recipe(new UseReadTreeAsValueInDeserializer())
-          .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(),
-              "jackson-annotations-2",
-              "jackson-core-2",
-              "jackson-databind-2"));
+                .recipe(new UseReadTreeAsValueInDeserializer())
+                .parser(JavaParser.fromJavaVersion()
+                        .classpathFromResources(new InMemoryExecutionContext(),
+                                "jackson-annotations-2",
+                                "jackson-core-2",
+                                "jackson-databind-2"));
     }
 
     @DocumentExample
     @Test
     void treeToValueInDeserializeRewrittenToReadTreeAsValue() {
         rewriteRun(
-          // the template declares the class argument as a raw `Class`, so it types the call as `Object`
-          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.databind.DeserializationContext;
-              import com.fasterxml.jackson.databind.JsonNode;
-              import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+                // the template declares the class argument as a raw `Class`, so it types the call as `Object`
+                spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.databind.DeserializationContext;
+                                import com.fasterxml.jackson.databind.JsonNode;
+                                import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 
-              class Corepos {}
+                                class Corepos {}
 
-              class PlatformMapDeserializer extends StdDeserializer<Corepos> {
-                  protected PlatformMapDeserializer() {
-                      super(Corepos.class);
-                  }
+                                class PlatformMapDeserializer extends StdDeserializer<Corepos> {
+                                    protected PlatformMapDeserializer() {
+                                        super(Corepos.class);
+                                    }
 
-                  @Override
-                  public Corepos deserialize(JsonParser parser, DeserializationContext context) throws Exception {
-                      JsonNode value = parser.readValueAsTree();
-                      return parser.getCodec().treeToValue(value, Corepos.class);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.databind.DeserializationContext;
-              import com.fasterxml.jackson.databind.JsonNode;
-              import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+                                    @Override
+                                    public Corepos deserialize(JsonParser parser, DeserializationContext context) throws Exception {
+                                        JsonNode value = parser.readValueAsTree();
+                                        return parser.getCodec().treeToValue(value, Corepos.class);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.databind.DeserializationContext;
+                                import com.fasterxml.jackson.databind.JsonNode;
+                                import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 
-              class Corepos {}
+                                class Corepos {}
 
-              class PlatformMapDeserializer extends StdDeserializer<Corepos> {
-                  protected PlatformMapDeserializer() {
-                      super(Corepos.class);
-                  }
+                                class PlatformMapDeserializer extends StdDeserializer<Corepos> {
+                                    protected PlatformMapDeserializer() {
+                                        super(Corepos.class);
+                                    }
 
-                  @Override
-                  public Corepos deserialize(JsonParser parser, DeserializationContext context) throws Exception {
-                      JsonNode value = parser.readValueAsTree();
-                      return context.readTreeAsValue(value, Corepos.class);
-                  }
-              }
-              """
-          )
+                                    @Override
+                                    public Corepos deserialize(JsonParser parser, DeserializationContext context) throws Exception {
+                                        JsonNode value = parser.readValueAsTree();
+                                        return context.readTreeAsValue(value, Corepos.class);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void ctxtParamNameIsPreserved() {
         rewriteRun(
-          // the template declares the class argument as a raw `Class`, so it types the call as `Object`
-          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.databind.DeserializationContext;
-              import com.fasterxml.jackson.databind.JsonNode;
-              import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+                // the template declares the class argument as a raw `Class`, so it types the call as `Object`
+                spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.databind.DeserializationContext;
+                                import com.fasterxml.jackson.databind.JsonNode;
+                                import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 
-              class Foo {}
+                                class Foo {}
 
-              class FooDeserializer extends StdDeserializer<Foo> {
-                  protected FooDeserializer() {
-                      super(Foo.class);
-                  }
+                                class FooDeserializer extends StdDeserializer<Foo> {
+                                    protected FooDeserializer() {
+                                        super(Foo.class);
+                                    }
 
-                  @Override
-                  public Foo deserialize(JsonParser p, DeserializationContext ctxt) throws Exception {
-                      JsonNode node = p.readValueAsTree();
-                      return p.getCodec().treeToValue(node, Foo.class);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.databind.DeserializationContext;
-              import com.fasterxml.jackson.databind.JsonNode;
-              import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+                                    @Override
+                                    public Foo deserialize(JsonParser p, DeserializationContext ctxt) throws Exception {
+                                        JsonNode node = p.readValueAsTree();
+                                        return p.getCodec().treeToValue(node, Foo.class);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.databind.DeserializationContext;
+                                import com.fasterxml.jackson.databind.JsonNode;
+                                import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 
-              class Foo {}
+                                class Foo {}
 
-              class FooDeserializer extends StdDeserializer<Foo> {
-                  protected FooDeserializer() {
-                      super(Foo.class);
-                  }
+                                class FooDeserializer extends StdDeserializer<Foo> {
+                                    protected FooDeserializer() {
+                                        super(Foo.class);
+                                    }
 
-                  @Override
-                  public Foo deserialize(JsonParser p, DeserializationContext ctxt) throws Exception {
-                      JsonNode node = p.readValueAsTree();
-                      return ctxt.readTreeAsValue(node, Foo.class);
-                  }
-              }
-              """
-          )
+                                    @Override
+                                    public Foo deserialize(JsonParser p, DeserializationContext ctxt) throws Exception {
+                                        JsonNode node = p.readValueAsTree();
+                                        return ctxt.readTreeAsValue(node, Foo.class);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void addsTodoCommentWhenNoDeserializationContextInScope() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.databind.JsonNode;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.databind.JsonNode;
 
-              class Foo {}
+                                class Foo {}
 
-              class Util {
-                  static Foo readFoo(JsonParser parser, JsonNode node) throws Exception {
-                      return parser.getCodec().treeToValue(node, Foo.class);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.databind.JsonNode;
+                                class Util {
+                                    static Foo readFoo(JsonParser parser, JsonNode node) throws Exception {
+                                        return parser.getCodec().treeToValue(node, Foo.class);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.databind.JsonNode;
 
-              class Foo {}
+                                class Foo {}
 
-              class Util {
-                  static Foo readFoo(JsonParser parser, JsonNode node) throws Exception {
-                      return /* TODO Jackson 3: ObjectReadContext has no treeToValue; call readTreeAsValue on a DeserializationContext */ parser.getCodec().treeToValue(node, Foo.class);
-                  }
-              }
-              """
-          )
+                                class Util {
+                                    static Foo readFoo(JsonParser parser, JsonNode node) throws Exception {
+                                        return /* TODO Jackson 3: ObjectReadContext has no treeToValue; call readTreeAsValue on a DeserializationContext */ parser.getCodec().treeToValue(node, Foo.class);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void endToEndWithinUpgradeJackson_2_3() {
         rewriteRun(
-          spec -> spec.recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3"),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.databind.DeserializationContext;
-              import com.fasterxml.jackson.databind.JsonNode;
-              import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+                spec -> spec.recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3"),
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.databind.DeserializationContext;
+                                import com.fasterxml.jackson.databind.JsonNode;
+                                import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 
-              class Corepos {}
+                                class Corepos {}
 
-              class PlatformMapDeserializer extends StdDeserializer<Corepos> {
-                  protected PlatformMapDeserializer() {
-                      super(Corepos.class);
-                  }
+                                class PlatformMapDeserializer extends StdDeserializer<Corepos> {
+                                    protected PlatformMapDeserializer() {
+                                        super(Corepos.class);
+                                    }
 
-                  @Override
-                  public Corepos deserialize(JsonParser parser, DeserializationContext context) throws Exception {
-                      JsonNode value = parser.readValueAsTree();
-                      return parser.getCodec().treeToValue(value, Corepos.class);
-                  }
-              }
-              """,
-            """
-              import tools.jackson.core.JsonParser;
-              import tools.jackson.databind.DeserializationContext;
-              import tools.jackson.databind.JsonNode;
-              import tools.jackson.databind.deser.std.StdDeserializer;
+                                    @Override
+                                    public Corepos deserialize(JsonParser parser, DeserializationContext context) throws Exception {
+                                        JsonNode value = parser.readValueAsTree();
+                                        return parser.getCodec().treeToValue(value, Corepos.class);
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.core.JsonParser;
+                                import tools.jackson.databind.DeserializationContext;
+                                import tools.jackson.databind.JsonNode;
+                                import tools.jackson.databind.deser.std.StdDeserializer;
 
-              class Corepos {}
+                                class Corepos {}
 
-              class PlatformMapDeserializer extends StdDeserializer<Corepos> {
-                  protected PlatformMapDeserializer() {
-                      super(Corepos.class);
-                  }
+                                class PlatformMapDeserializer extends StdDeserializer<Corepos> {
+                                    protected PlatformMapDeserializer() {
+                                        super(Corepos.class);
+                                    }
 
-                  @Override
-                  public Corepos deserialize(JsonParser parser, DeserializationContext context) throws Exception {
-                      JsonNode value = parser.readValueAsTree();
-                      return context.readTreeAsValue(value, Corepos.class);
-                  }
-              }
-              """
-          )
+                                    @Override
+                                    public Corepos deserialize(JsonParser parser, DeserializationContext context) throws Exception {
+                                        JsonNode value = parser.readValueAsTree();
+                                        return context.readTreeAsValue(value, Corepos.class);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void doesNotRewriteStandaloneObjectMapperCall() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.databind.DeserializationContext;
-              import com.fasterxml.jackson.databind.JsonNode;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.databind.DeserializationContext;
+                                import com.fasterxml.jackson.databind.JsonNode;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 
-              class Foo {}
+                                class Foo {}
 
-              class FooDeserializer extends StdDeserializer<Foo> {
-                  private final ObjectMapper mapper = new ObjectMapper();
+                                class FooDeserializer extends StdDeserializer<Foo> {
+                                    private final ObjectMapper mapper = new ObjectMapper();
 
-                  protected FooDeserializer() {
-                      super(Foo.class);
-                  }
+                                    protected FooDeserializer() {
+                                        super(Foo.class);
+                                    }
 
-                  @Override
-                  public Foo deserialize(JsonParser p, DeserializationContext ctxt) throws Exception {
-                      JsonNode node = p.readValueAsTree();
-                      return mapper.treeToValue(node, Foo.class);
-                  }
-              }
-              """
-          )
+                                    @Override
+                                    public Foo deserialize(JsonParser p, DeserializationContext ctxt) throws Exception {
+                                        JsonNode node = p.readValueAsTree();
+                                        return mapper.treeToValue(node, Foo.class);
+                                    }
+                                }
+                                """
+                )
         );
     }
 }

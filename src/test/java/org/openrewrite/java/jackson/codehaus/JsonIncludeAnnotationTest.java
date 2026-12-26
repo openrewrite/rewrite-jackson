@@ -30,42 +30,42 @@ class JsonIncludeAnnotationTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .recipe(new JsonIncludeAnnotation())
-          .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-core-asl",
-            "jackson-mapper-asl",
-            "jackson-xc",
-            "jackson-annotations-2",
-            "jackson-core-2",
-            "jackson-databind-2"));
+                .recipe(new JsonIncludeAnnotation())
+                .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+                        "jackson-core-asl",
+                        "jackson-mapper-asl",
+                        "jackson-xc",
+                        "jackson-annotations-2",
+                        "jackson-core-2",
+                        "jackson-databind-2"));
     }
 
     @DocumentExample
     @Test
     void retainOriginalAnnotation() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import org.codehaus.jackson.map.JsonSerializer.None;
-              import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import org.codehaus.jackson.map.JsonSerializer.None;
+                                import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
 
-              @JsonSerialize(include = NON_NULL, using = None.class)
-              class Test {
-              }
-              """,
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import org.codehaus.jackson.map.JsonSerializer.None;
+                                @JsonSerialize(include = NON_NULL, using = None.class)
+                                class Test {
+                                }
+                                """,
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import org.codehaus.jackson.map.JsonSerializer.None;
 
-              @JsonInclude(value = JsonInclude.Include.NON_NULL)
-              @JsonSerialize(using = None.class)
-              class Test {
-              }
-              """
-          )
+                                @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                @JsonSerialize(using = None.class)
+                                class Test {
+                                }
+                                """
+                )
         );
     }
 
@@ -73,31 +73,31 @@ class JsonIncludeAnnotationTest implements RewriteTest {
     void removeUnusedJsonSerializeImport() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import com.fasterxml.jackson.annotation.JsonInclude;
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import com.fasterxml.jackson.annotation.JsonInclude;
 
-              @JsonInclude(value = JsonInclude.Include.NON_NULL)
-              class ViaAnnotationA {
-              }
+                                @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                class ViaAnnotationA {
+                                }
 
-              @JsonInclude(value = JsonInclude.Include.NON_NULL)
-              class ViaAnnotationB {
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
+                                @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                class ViaAnnotationB {
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
 
-              @JsonInclude(value = JsonInclude.Include.NON_NULL)
-              class ViaAnnotationA {
-              }
+                                @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                class ViaAnnotationA {
+                                }
 
-              @JsonInclude(value = JsonInclude.Include.NON_NULL)
-              class ViaAnnotationB {
-              }
-              """
-          )
+                                @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                class ViaAnnotationB {
+                                }
+                                """
+                )
         );
     }
 
@@ -105,31 +105,31 @@ class JsonIncludeAnnotationTest implements RewriteTest {
     void replaceAnnotationAndRemoveImportInMixedCase() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import com.fasterxml.jackson.annotation.JsonInclude;
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import com.fasterxml.jackson.annotation.JsonInclude;
 
-              @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
-              class ViaAnnotationA {
-              }
+                                @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
+                                class ViaAnnotationA {
+                                }
 
-              @JsonInclude(value = JsonInclude.Include.NON_NULL)
-              class ViaAnnotationB {
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
+                                @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                class ViaAnnotationB {
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
 
-              @JsonInclude(value = JsonInclude.Include.NON_NULL)
-              class ViaAnnotationA {
-              }
+                                @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                class ViaAnnotationA {
+                                }
 
-              @JsonInclude(value = JsonInclude.Include.NON_NULL)
-              class ViaAnnotationB {
-              }
-              """
-          )
+                                @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                class ViaAnnotationB {
+                                }
+                                """
+                )
         );
     }
 
@@ -137,23 +137,23 @@ class JsonIncludeAnnotationTest implements RewriteTest {
     void inclusionImport() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion;
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion;
 
-              @JsonSerialize(include = Inclusion.NON_NULL)
-              class ViaInclusion {
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
+                                @JsonSerialize(include = Inclusion.NON_NULL)
+                                class ViaInclusion {
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
 
-              @JsonInclude(value = JsonInclude.Include.NON_NULL)
-              class ViaInclusion {
-              }
-              """
-          )
+                                @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                class ViaInclusion {
+                                }
+                                """
+                )
         );
     }
 
@@ -161,78 +161,78 @@ class JsonIncludeAnnotationTest implements RewriteTest {
     void annotationImport() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
 
-              @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
-              class ViaAnnotation {
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
+                                @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
+                                class ViaAnnotation {
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
 
-              @JsonInclude(value = JsonInclude.Include.NON_NULL)
-              class ViaAnnotation {
-              }
-              """
-          )
+                                @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                class ViaAnnotation {
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void replaceFieldAnnotation() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
 
-              class Test {
-                  @JsonSerialize(include = NON_NULL)
-                  Object field;
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                class Test {
+                                    @JsonSerialize(include = NON_NULL)
+                                    Object field;
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
 
-              class Test {
-                  @JsonInclude(value = JsonInclude.Include.NON_NULL)
-                  @JsonSerialize
-                  Object field;
-              }
-              """
-          )
+                                class Test {
+                                    @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                    @JsonSerialize
+                                    Object field;
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void replaceMethodAnnotation() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import static org.codehaus.jackson.map.annotate.JsonSerialize.Inclusion.NON_NULL;
 
-              class Test {
-                  @JsonSerialize(include = NON_NULL)
-                  void method() {}
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                class Test {
+                                    @JsonSerialize(include = NON_NULL)
+                                    void method() {}
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
 
-              class Test {
-                  @JsonInclude(value = JsonInclude.Include.NON_NULL)
-                  @JsonSerialize
-                  void method() {}
-              }
-              """
-          )
+                                class Test {
+                                    @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                    @JsonSerialize
+                                    void method() {}
+                                }
+                                """
+                )
         );
     }
 
@@ -242,25 +242,25 @@ class JsonIncludeAnnotationTest implements RewriteTest {
         // produce; just strip the `include` argument from @JsonSerialize without adding a duplicate
         // @JsonInclude (which would be a compile error since @JsonInclude is not @Repeatable).
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import com.fasterxml.jackson.annotation.JsonInclude;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import com.fasterxml.jackson.annotation.JsonInclude;
 
-              @JsonInclude(value = JsonInclude.Include.NON_NULL)
-              @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
-              class Test {
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
+                                @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
+                                class Test {
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
 
-              @JsonInclude(value = JsonInclude.Include.NON_NULL)
-              class Test {
-              }
-              """
-          )
+                                @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                class Test {
+                                }
+                                """
+                )
         );
     }
 
@@ -270,100 +270,100 @@ class JsonIncludeAnnotationTest implements RewriteTest {
         // produce. Defer to the existing one (user-authored, intentional), and strip the codehaus
         // annotation. Adding a second @JsonInclude with the conflicting value would not compile.
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
-              import com.fasterxml.jackson.annotation.JsonInclude;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                import com.fasterxml.jackson.annotation.JsonInclude;
 
-              @JsonInclude(value = JsonInclude.Include.NON_EMPTY)
-              @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
-              class Test {
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
+                                @JsonInclude(value = JsonInclude.Include.NON_EMPTY)
+                                @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
+                                class Test {
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
 
-              @JsonInclude(value = JsonInclude.Include.NON_EMPTY)
-              class Test {
-              }
-              """
-          )
+                                @JsonInclude(value = JsonInclude.Include.NON_EMPTY)
+                                class Test {
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void replaceDifferentInclusionFieldsAnnotation() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
 
-              @JsonSerialize(include = JsonSerialize.Inclusion.ALWAYS)
-              public class Person {
-                  @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
-                  private String name;
+                                @JsonSerialize(include = JsonSerialize.Inclusion.ALWAYS)
+                                public class Person {
+                                    @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
+                                    private String name;
 
-                  @JsonSerialize(include = JsonSerialize.Inclusion.NON_EMPTY)
-                  private String address;
+                                    @JsonSerialize(include = JsonSerialize.Inclusion.NON_EMPTY)
+                                    private String address;
 
-                  @JsonSerialize(include = JsonSerialize.Inclusion.NON_DEFAULT)
-                  private int age;
+                                    @JsonSerialize(include = JsonSerialize.Inclusion.NON_DEFAULT)
+                                    private int age;
 
-                  public Person(String name, String address, int age) {
-                      this.name = name;
-                      this.address = address;
-                      this.age = age;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                    public Person(String name, String address, int age) {
+                                        this.name = name;
+                                        this.address = address;
+                                        this.age = age;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
 
-              @JsonInclude(value = JsonInclude.Include.ALWAYS)
-              public class Person {
-                  @JsonInclude(value = JsonInclude.Include.NON_NULL)
-                  @JsonSerialize
-                  private String name;
+                                @JsonInclude(value = JsonInclude.Include.ALWAYS)
+                                public class Person {
+                                    @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                    @JsonSerialize
+                                    private String name;
 
-                  @JsonInclude(value = JsonInclude.Include.NON_EMPTY)
-                  @JsonSerialize
-                  private String address;
+                                    @JsonInclude(value = JsonInclude.Include.NON_EMPTY)
+                                    @JsonSerialize
+                                    private String address;
 
-                  @JsonInclude(value = JsonInclude.Include.NON_DEFAULT)
-                  @JsonSerialize
-                  private int age;
+                                    @JsonInclude(value = JsonInclude.Include.NON_DEFAULT)
+                                    @JsonSerialize
+                                    private int age;
 
-                  public Person(String name, String address, int age) {
-                      this.name = name;
-                      this.address = address;
-                      this.age = age;
-                  }
-              }
-              """
-          )
+                                    public Person(String name, String address, int age) {
+                                        this.name = name;
+                                        this.address = address;
+                                        this.age = age;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void annotationWithoutArgumentsIsKept() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
 
-              class Test {
-                  @JsonSerialize
-                  private String field;
+                                class Test {
+                                    @JsonSerialize
+                                    private String field;
 
-                  @JsonSerialize()
-                  private String other;
-              }
-              """
-          )
+                                    @JsonSerialize()
+                                    private String other;
+                                }
+                                """
+                )
         );
     }
 
@@ -372,62 +372,62 @@ class JsonIncludeAnnotationTest implements RewriteTest {
         // Jackson 2 serializes a private field without a getter only when an annotation such as
         // @JsonSerialize marks it, and @JsonInclude doesn't
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
 
-              public class Probe {
-                  @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
-                  private String hidden;
-                  public String visible;
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
+                                public class Probe {
+                                    @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
+                                    private String hidden;
+                                    public String visible;
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
 
-              public class Probe {
-                  @JsonInclude(value = JsonInclude.Include.NON_NULL)
-                  @JsonSerialize
-                  private String hidden;
-                  public String visible;
-              }
-              """
-          )
+                                public class Probe {
+                                    @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                    @JsonSerialize
+                                    private String hidden;
+                                    public String visible;
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void privateFieldWithPublicGetterNeedsNoMarker() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.annotate.JsonSerialize;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.annotate.JsonSerialize;
 
-              public class Probe {
-                  @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
-                  private String name;
+                                public class Probe {
+                                    @JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
+                                    private String name;
 
-                  public String getName() {
-                      return name;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
+                                    public String getName() {
+                                        return name;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
 
-              public class Probe {
-                  @JsonInclude(value = JsonInclude.Include.NON_NULL)
-                  private String name;
+                                public class Probe {
+                                    @JsonInclude(value = JsonInclude.Include.NON_NULL)
+                                    private String name;
 
-                  public String getName() {
-                      return name;
-                  }
-              }
-              """
-          )
+                                    public String getName() {
+                                        return name;
+                                    }
+                                }
+                                """
+                )
         );
     }
 }

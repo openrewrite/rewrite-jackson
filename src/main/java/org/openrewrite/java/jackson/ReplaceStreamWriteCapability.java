@@ -45,7 +45,7 @@ public class ReplaceStreamWriteCapability extends Recipe {
             "`getWriteCapabilities().isEnabled(StreamWriteCapability.*)` instead.";
 
     @Getter
-    final Set<String> tags = singleton( "jackson-3" );
+    final Set<String> tags = singleton("jackson-3");
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {

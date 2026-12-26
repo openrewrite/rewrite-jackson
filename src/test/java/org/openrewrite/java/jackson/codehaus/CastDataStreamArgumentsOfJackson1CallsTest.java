@@ -29,77 +29,77 @@ class CastDataStreamArgumentsOfJackson1CallsTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .recipe(new CastDataStreamArgumentsOfJackson1Calls())
-          .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-core-asl", "jackson-mapper-asl"));
+                .recipe(new CastDataStreamArgumentsOfJackson1Calls())
+                .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+                        "jackson-core-asl", "jackson-mapper-asl"));
     }
 
     @DocumentExample
     @Test
     void dataStreamsAreCastToTheirStreamType() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.JsonFactory;
-              import org.codehaus.jackson.JsonGenerator;
-              import org.codehaus.jackson.map.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.JsonFactory;
+                                import org.codehaus.jackson.JsonGenerator;
+                                import org.codehaus.jackson.map.ObjectMapper;
 
-              import java.io.DataInputStream;
-              import java.io.DataOutputStream;
-              import java.io.IOException;
+                                import java.io.DataInputStream;
+                                import java.io.DataOutputStream;
+                                import java.io.IOException;
 
-              class Streams {
-                  String read(ObjectMapper mapper, DataInputStream in) throws IOException {
-                      return mapper.readValue(in, String.class);
-                  }
+                                class Streams {
+                                    String read(ObjectMapper mapper, DataInputStream in) throws IOException {
+                                        return mapper.readValue(in, String.class);
+                                    }
 
-                  JsonGenerator generator(JsonFactory factory, DataOutputStream out) throws IOException {
-                      return factory.createJsonGenerator(out);
-                  }
-              }
-              """,
-            """
-              import org.codehaus.jackson.JsonFactory;
-              import org.codehaus.jackson.JsonGenerator;
-              import org.codehaus.jackson.map.ObjectMapper;
+                                    JsonGenerator generator(JsonFactory factory, DataOutputStream out) throws IOException {
+                                        return factory.createJsonGenerator(out);
+                                    }
+                                }
+                                """,
+                        """
+                                import org.codehaus.jackson.JsonFactory;
+                                import org.codehaus.jackson.JsonGenerator;
+                                import org.codehaus.jackson.map.ObjectMapper;
 
-              import java.io.*;
+                                import java.io.*;
 
-              class Streams {
-                  String read(ObjectMapper mapper, DataInputStream in) throws IOException {
-                      return mapper.readValue((InputStream) in, String.class);
-                  }
+                                class Streams {
+                                    String read(ObjectMapper mapper, DataInputStream in) throws IOException {
+                                        return mapper.readValue((InputStream) in, String.class);
+                                    }
 
-                  JsonGenerator generator(JsonFactory factory, DataOutputStream out) throws IOException {
-                      return factory.createJsonGenerator((OutputStream) out);
-                  }
-              }
-              """
-          )
+                                    JsonGenerator generator(JsonFactory factory, DataOutputStream out) throws IOException {
+                                        return factory.createJsonGenerator((OutputStream) out);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void plainStreamsAndOtherLibrariesAreLeftAlone() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.ObjectMapper;
 
-              import java.io.DataInputStream;
-              import java.io.IOException;
-              import java.io.InputStream;
+                                import java.io.DataInputStream;
+                                import java.io.IOException;
+                                import java.io.InputStream;
 
-              class Streams {
-                  String read(ObjectMapper mapper, InputStream in, DataInputStream data) throws IOException {
-                      data.readFully(new byte[0]);
-                      return mapper.readValue(in, String.class);
-                  }
-              }
-              """
-          )
+                                class Streams {
+                                    String read(ObjectMapper mapper, InputStream in, DataInputStream data) throws IOException {
+                                        data.readFully(new byte[0]);
+                                        return mapper.readValue(in, String.class);
+                                    }
+                                }
+                                """
+                )
         );
     }
 }

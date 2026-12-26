@@ -29,217 +29,217 @@ class RemoveCatchesOfJackson1ExceptionsCaughtByJackson2Test implements RewriteTe
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .recipe(new RemoveCatchesOfJackson1ExceptionsCaughtByJackson2())
-          .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-core-asl",
-            "jackson-mapper-asl",
-            "jackson-core-2",
-            "jackson-databind-2"));
+                .recipe(new RemoveCatchesOfJackson1ExceptionsCaughtByJackson2())
+                .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+                        "jackson-core-asl",
+                        "jackson-mapper-asl",
+                        "jackson-core-2",
+                        "jackson-databind-2"));
     }
 
     @DocumentExample
     @Test
     void catchesCoveredByAnEarlierJackson2CatchAreRemoved() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonProcessingException;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import org.codehaus.jackson.JsonGenerationException;
-              import org.codehaus.jackson.map.JsonMappingException;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonProcessingException;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import org.codehaus.jackson.JsonGenerationException;
+                                import org.codehaus.jackson.map.JsonMappingException;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class Writer {
-                  void write(ObjectMapper mapper, Object value) {
-                      try {
-                          System.out.println(mapper.writeValueAsString(value));
-                          new org.codehaus.jackson.map.ObjectMapper().writeValueAsString(value);
-                      } catch (JsonProcessingException e) {
-                          e.printStackTrace();
-                      } catch (JsonMappingException e) {
-                          e.printStackTrace();
-                      } catch (JsonGenerationException e) {
-                          e.printStackTrace();
-                      } catch (IOException e) {
-                          e.printStackTrace();
-                      }
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonProcessingException;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Writer {
+                                    void write(ObjectMapper mapper, Object value) {
+                                        try {
+                                            System.out.println(mapper.writeValueAsString(value));
+                                            new org.codehaus.jackson.map.ObjectMapper().writeValueAsString(value);
+                                        } catch (JsonProcessingException e) {
+                                            e.printStackTrace();
+                                        } catch (JsonMappingException e) {
+                                            e.printStackTrace();
+                                        } catch (JsonGenerationException e) {
+                                            e.printStackTrace();
+                                        } catch (IOException e) {
+                                            e.printStackTrace();
+                                        }
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonProcessingException;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class Writer {
-                  void write(ObjectMapper mapper, Object value) {
-                      try {
-                          System.out.println(mapper.writeValueAsString(value));
-                          new org.codehaus.jackson.map.ObjectMapper().writeValueAsString(value);
-                      } catch (JsonProcessingException e) {
-                          e.printStackTrace();
-                      } catch (IOException e) {
-                          e.printStackTrace();
-                      }
-                  }
-              }
-              """
-          )
+                                class Writer {
+                                    void write(ObjectMapper mapper, Object value) {
+                                        try {
+                                            System.out.println(mapper.writeValueAsString(value));
+                                            new org.codehaus.jackson.map.ObjectMapper().writeValueAsString(value);
+                                        } catch (JsonProcessingException e) {
+                                            e.printStackTrace();
+                                        } catch (IOException e) {
+                                            e.printStackTrace();
+                                        }
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void coveredCatchThatHandlesDifferentlyIsMarkedNotRemoved() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonProcessingException;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import org.codehaus.jackson.map.JsonMappingException;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonProcessingException;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import org.codehaus.jackson.map.JsonMappingException;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class Writer {
-                  void write(ObjectMapper mapper, Object value) {
-                      try {
-                          System.out.println(mapper.writeValueAsString(value));
-                          new org.codehaus.jackson.map.ObjectMapper().writeValueAsString(value);
-                      } catch (JsonProcessingException e) {
-                          e.printStackTrace();
-                      } catch (JsonMappingException e) {
-                          throw new IllegalArgumentException(e);
-                      } catch (IOException e) {
-                          e.printStackTrace();
-                      }
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonProcessingException;
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import org.codehaus.jackson.map.JsonMappingException;
+                                class Writer {
+                                    void write(ObjectMapper mapper, Object value) {
+                                        try {
+                                            System.out.println(mapper.writeValueAsString(value));
+                                            new org.codehaus.jackson.map.ObjectMapper().writeValueAsString(value);
+                                        } catch (JsonProcessingException e) {
+                                            e.printStackTrace();
+                                        } catch (JsonMappingException e) {
+                                            throw new IllegalArgumentException(e);
+                                        } catch (IOException e) {
+                                            e.printStackTrace();
+                                        }
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonProcessingException;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import org.codehaus.jackson.map.JsonMappingException;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class Writer {
-                  void write(ObjectMapper mapper, Object value) {
-                      try {
-                          System.out.println(mapper.writeValueAsString(value));
-                          new org.codehaus.jackson.map.ObjectMapper().writeValueAsString(value);
-                      } catch (JsonProcessingException e) {
-                          e.printStackTrace();
-                      } /*~~(An earlier catch of a Jackson 2 exception covers this once the Jackson 1 exception moves to Jackson 2, but handles it differently; merge this handling into that catch by hand)~~>*/catch (JsonMappingException e) {
-                          throw new IllegalArgumentException(e);
-                      } catch (IOException e) {
-                          e.printStackTrace();
-                      }
-                  }
-              }
-              """
-          )
+                                class Writer {
+                                    void write(ObjectMapper mapper, Object value) {
+                                        try {
+                                            System.out.println(mapper.writeValueAsString(value));
+                                            new org.codehaus.jackson.map.ObjectMapper().writeValueAsString(value);
+                                        } catch (JsonProcessingException e) {
+                                            e.printStackTrace();
+                                        } /*~~(An earlier catch of a Jackson 2 exception covers this once the Jackson 1 exception moves to Jackson 2, but handles it differently; merge this handling into that catch by hand)~~>*/catch (JsonMappingException e) {
+                                            throw new IllegalArgumentException(e);
+                                        } catch (IOException e) {
+                                            e.printStackTrace();
+                                        }
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void alternativeOfMultiCatchCoveredByJackson2IsRemoved() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.JsonMappingException;
-              import org.codehaus.jackson.map.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.JsonMappingException;
+                                import org.codehaus.jackson.map.ObjectMapper;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class Reader {
-                  Object read(ObjectMapper mapper, String json) throws IOException {
-                      try {
-                          return mapper.readValue(json, Object.class);
-                      } catch (JsonMappingException | org.codehaus.jackson.map.JsonMappingException | IllegalStateException e) {
-                          return null;
-                      }
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.JsonMappingException;
-              import org.codehaus.jackson.map.ObjectMapper;
+                                class Reader {
+                                    Object read(ObjectMapper mapper, String json) throws IOException {
+                                        try {
+                                            return mapper.readValue(json, Object.class);
+                                        } catch (JsonMappingException | org.codehaus.jackson.map.JsonMappingException | IllegalStateException e) {
+                                            return null;
+                                        }
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.JsonMappingException;
+                                import org.codehaus.jackson.map.ObjectMapper;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class Reader {
-                  Object read(ObjectMapper mapper, String json) throws IOException {
-                      try {
-                          return mapper.readValue(json, Object.class);
-                      } catch (JsonMappingException | IllegalStateException e) {
-                          return null;
-                      }
-                  }
-              }
-              """
-          )
+                                class Reader {
+                                    Object read(ObjectMapper mapper, String json) throws IOException {
+                                        try {
+                                            return mapper.readValue(json, Object.class);
+                                        } catch (JsonMappingException | IllegalStateException e) {
+                                            return null;
+                                        }
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void catchOfJackson1SupertypeAfterJackson2SubtypeIsKept() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.JsonMappingException;
-              import org.codehaus.jackson.JsonProcessingException;
-              import org.codehaus.jackson.map.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.JsonMappingException;
+                                import org.codehaus.jackson.JsonProcessingException;
+                                import org.codehaus.jackson.map.ObjectMapper;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class Reader {
-                  Object read(ObjectMapper mapper, String json) throws IOException {
-                      try {
-                          return mapper.readValue(json, Object.class);
-                      } catch (JsonMappingException e) {
-                          return null;
-                      } catch (JsonProcessingException e) {
-                          return json;
-                      }
-                  }
-              }
-              """
-          )
+                                class Reader {
+                                    Object read(ObjectMapper mapper, String json) throws IOException {
+                                        try {
+                                            return mapper.readValue(json, Object.class);
+                                        } catch (JsonMappingException e) {
+                                            return null;
+                                        } catch (JsonProcessingException e) {
+                                            return json;
+                                        }
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void jackson1CatchesAloneAreKept() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.JsonParseException;
-              import org.codehaus.jackson.map.JsonMappingException;
-              import org.codehaus.jackson.map.ObjectMapper;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.JsonParseException;
+                                import org.codehaus.jackson.map.JsonMappingException;
+                                import org.codehaus.jackson.map.ObjectMapper;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class Reader {
-                  Object read(ObjectMapper mapper, String json) {
-                      try {
-                          return mapper.readValue(json, Object.class);
-                      } catch (JsonParseException e) {
-                          return null;
-                      } catch (JsonMappingException e) {
-                          return json;
-                      } catch (IOException e) {
-                          throw new RuntimeException(e);
-                      }
-                  }
-              }
-              """
-          )
+                                class Reader {
+                                    Object read(ObjectMapper mapper, String json) {
+                                        try {
+                                            return mapper.readValue(json, Object.class);
+                                        } catch (JsonParseException e) {
+                                            return null;
+                                        } catch (JsonMappingException e) {
+                                            return json;
+                                        } catch (IOException e) {
+                                            throw new RuntimeException(e);
+                                        }
+                                    }
+                                }
+                                """
+                )
         );
     }
 }

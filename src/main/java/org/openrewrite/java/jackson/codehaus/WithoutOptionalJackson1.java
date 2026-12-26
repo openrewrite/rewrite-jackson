@@ -42,8 +42,8 @@ class WithoutOptionalJackson1 extends ScanningRecipe<WithoutOptionalJackson1.Acc
 
     @Getter
     final String description = "Finds every source file except those of the Maven modules that declare a Jackson 1 " +
-                               "dependency `<optional>`, of the parents that manage its version, and of the modules that declare " +
-                               "Jackson 1 and depend on such a module.";
+            "dependency `<optional>`, of the parents that manage its version, and of the modules that declare " +
+            "Jackson 1 and depend on such a module.";
 
     /**
      * Public, though the class is not, so that the YAML recipes that list it construct it as they do a public recipe.
@@ -108,7 +108,7 @@ class WithoutOptionalJackson1 extends ScanningRecipe<WithoutOptionalJackson1.Acc
         for (Dependency dependency : mrr.getPom().getRequestedDependencies()) {
             declaresJackson1 |= CodehausDependencyToFasterXML.CODEHAUS.equals(dependency.getGroupId());
             if (CodehausDependencyToFasterXML.CODEHAUS.equals(dependency.getGroupId()) &&
-                "true".equals(mrr.getPom().getValue(dependency.getOptional()))) {
+                    "true".equals(mrr.getPom().getValue(dependency.getOptional()))) {
                 optionalJackson1.projects.add(project);
                 optionalJackson1.modules.add(mrr.getPom().getGav().asGroupArtifact());
                 for (MavenResolutionResult parent = mrr.getParent(); parent != null; parent = parent.getParent()) {

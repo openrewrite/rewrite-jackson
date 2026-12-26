@@ -29,118 +29,118 @@ class CastResultsOfReadsOfRawTypeReferencesTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new CastResultsOfReadsOfRawTypeReferences())
-          .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-core-asl", "jackson-mapper-asl"));
+                .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+                        "jackson-core-asl", "jackson-mapper-asl"));
     }
 
     @DocumentExample
     @Test
     void rawTypeReferenceReturnedAsTypeVariable() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.ObjectMapper;
-              import org.codehaus.jackson.type.TypeReference;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.ObjectMapper;
+                                import org.codehaus.jackson.type.TypeReference;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class PublicUtil {
-                  private static final ObjectMapper objectMapper = new ObjectMapper();
+                                class PublicUtil {
+                                    private static final ObjectMapper objectMapper = new ObjectMapper();
 
-                  public static <T> T strToObject(String str, TypeReference valueTypeRef) throws IOException {
-                      if (str == null) {
-                          return null;
-                      }
-                      return objectMapper.readValue(str, valueTypeRef);
-                  }
-              }
-              """,
-            """
-              import org.codehaus.jackson.map.ObjectMapper;
-              import org.codehaus.jackson.type.TypeReference;
+                                    public static <T> T strToObject(String str, TypeReference valueTypeRef) throws IOException {
+                                        if (str == null) {
+                                            return null;
+                                        }
+                                        return objectMapper.readValue(str, valueTypeRef);
+                                    }
+                                }
+                                """,
+                        """
+                                import org.codehaus.jackson.map.ObjectMapper;
+                                import org.codehaus.jackson.type.TypeReference;
 
-              import java.io.IOException;
+                                import java.io.IOException;
 
-              class PublicUtil {
-                  private static final ObjectMapper objectMapper = new ObjectMapper();
+                                class PublicUtil {
+                                    private static final ObjectMapper objectMapper = new ObjectMapper();
 
-                  public static <T> T strToObject(String str, TypeReference valueTypeRef) throws IOException {
-                      if (str == null) {
-                          return null;
-                      }
-                      return (T) objectMapper.readValue(str, valueTypeRef);
-                  }
-              }
-              """
-          )
+                                    public static <T> T strToObject(String str, TypeReference valueTypeRef) throws IOException {
+                                        if (str == null) {
+                                            return null;
+                                        }
+                                        return (T) objectMapper.readValue(str, valueTypeRef);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void wildcardTypeReferenceAssignedToParameterizedType() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.ObjectMapper;
-              import org.codehaus.jackson.type.TypeReference;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.ObjectMapper;
+                                import org.codehaus.jackson.type.TypeReference;
 
-              import java.util.List;
-              import java.util.Map;
+                                import java.util.List;
+                                import java.util.Map;
 
-              class Reads {
-                  Map<String, List<Integer>> read(ObjectMapper mapper, Object value, TypeReference<?> type) {
-                      Map<String, List<Integer>> map = mapper.convertValue(value, type);
-                      return map;
-                  }
-              }
-              """,
-            """
-              import org.codehaus.jackson.map.ObjectMapper;
-              import org.codehaus.jackson.type.TypeReference;
+                                class Reads {
+                                    Map<String, List<Integer>> read(ObjectMapper mapper, Object value, TypeReference<?> type) {
+                                        Map<String, List<Integer>> map = mapper.convertValue(value, type);
+                                        return map;
+                                    }
+                                }
+                                """,
+                        """
+                                import org.codehaus.jackson.map.ObjectMapper;
+                                import org.codehaus.jackson.type.TypeReference;
 
-              import java.util.List;
-              import java.util.Map;
+                                import java.util.List;
+                                import java.util.Map;
 
-              class Reads {
-                  Map<String, List<Integer>> read(ObjectMapper mapper, Object value, TypeReference<?> type) {
-                      Map<String, List<Integer>> map = (Map<String, List<Integer>>) mapper.convertValue(value, type);
-                      return map;
-                  }
-              }
-              """
-          )
+                                class Reads {
+                                    Map<String, List<Integer>> read(ObjectMapper mapper, Object value, TypeReference<?> type) {
+                                        Map<String, List<Integer>> map = (Map<String, List<Integer>>) mapper.convertValue(value, type);
+                                        return map;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void typedTypeReferencesAndUnusedResultsAreLeftAlone() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import org.codehaus.jackson.map.ObjectMapper;
-              import org.codehaus.jackson.type.TypeReference;
+                //language=java
+                java(
+                        """
+                                import org.codehaus.jackson.map.ObjectMapper;
+                                import org.codehaus.jackson.type.TypeReference;
 
-              import java.io.IOException;
-              import java.util.List;
+                                import java.io.IOException;
+                                import java.util.List;
 
-              class Reads {
-                  List<String> read(ObjectMapper mapper, String json, TypeReference raw) throws IOException {
-                      mapper.readValue(json, raw);
-                      Object any = mapper.readValue(json, raw);
-                      String cast = (String) mapper.readValue(json, raw);
-                      List<String> explicit = mapper.<List<String>>readValue(json, raw);
-                      return mapper.readValue(json, new TypeReference<List<String>>() {});
-                  }
+                                class Reads {
+                                    List<String> read(ObjectMapper mapper, String json, TypeReference raw) throws IOException {
+                                        mapper.readValue(json, raw);
+                                        Object any = mapper.readValue(json, raw);
+                                        String cast = (String) mapper.readValue(json, raw);
+                                        List<String> explicit = mapper.<List<String>>readValue(json, raw);
+                                        return mapper.readValue(json, new TypeReference<List<String>>() {});
+                                    }
 
-                  <T> T typed(ObjectMapper mapper, String json, TypeReference<T> type) throws IOException {
-                      return mapper.readValue(json, type);
-                  }
-              }
-              """
-          )
+                                    <T> T typed(ObjectMapper mapper, String json, TypeReference<T> type) throws IOException {
+                                        return mapper.readValue(json, type);
+                                    }
+                                }
+                                """
+                )
         );
     }
 }

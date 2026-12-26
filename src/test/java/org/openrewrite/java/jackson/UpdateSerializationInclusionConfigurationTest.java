@@ -29,136 +29,136 @@ class UpdateSerializationInclusionConfigurationTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new UpdateSerializationInclusionConfiguration())
-          .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-annotations-2",
-            "jackson-core-2",
-            "jackson-databind-2"));
+                .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+                        "jackson-annotations-2",
+                        "jackson-core-2",
+                        "jackson-databind-2"));
     }
 
     @DocumentExample
     @Test
     void updateSerializationInclusionOnBuilder() {
         rewriteRun(
-          // language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import com.fasterxml.jackson.databind.json.JsonMapper;
+                // language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import com.fasterxml.jackson.databind.json.JsonMapper;
 
-              class Test {
-                  void configure() {
-                      JsonMapper.builder()
-                        .serializationInclusion(JsonInclude.Include.NON_NULL)
-                        .build();
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import com.fasterxml.jackson.databind.json.JsonMapper;
+                                class Test {
+                                    void configure() {
+                                        JsonMapper.builder()
+                                          .serializationInclusion(JsonInclude.Include.NON_NULL)
+                                          .build();
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import com.fasterxml.jackson.databind.json.JsonMapper;
 
-              class Test {
-                  void configure() {
-                      JsonMapper.builder()
-                        .changeDefaultPropertyInclusion(incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL).withValueInclusion(JsonInclude.Include.NON_NULL))
-                        .build();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        JsonMapper.builder()
+                                          .changeDefaultPropertyInclusion(incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL).withValueInclusion(JsonInclude.Include.NON_NULL))
+                                          .build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void updateDefaultPropertyInclusionValueOnBuilder() {
         rewriteRun(
-          // language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import com.fasterxml.jackson.databind.json.JsonMapper;
+                // language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import com.fasterxml.jackson.databind.json.JsonMapper;
 
-              class Test {
-                  void configure() {
-                      JsonMapper.builder()
-                        .defaultPropertyInclusion(JsonInclude.Value.empty())
-                        .build();
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import com.fasterxml.jackson.databind.json.JsonMapper;
+                                class Test {
+                                    void configure() {
+                                        JsonMapper.builder()
+                                          .defaultPropertyInclusion(JsonInclude.Value.empty())
+                                          .build();
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import com.fasterxml.jackson.databind.json.JsonMapper;
 
-              class Test {
-                  void configure() {
-                      JsonMapper.builder()
-                        .changeDefaultPropertyInclusion(incl -> JsonInclude.Value.empty())
-                        .build();
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void configure() {
+                                        JsonMapper.builder()
+                                          .changeDefaultPropertyInclusion(incl -> JsonInclude.Value.empty())
+                                          .build();
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void doubleBraceInitializationOnObjectMapper() {
         rewriteRun(
-          // language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                // language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void foo(Object dummyReq) throws Exception {
-                      var paramRequestString = new ObjectMapper() {{
-                          setSerializationInclusion(JsonInclude.Include.NON_ABSENT);
-                      }}.writeValueAsString(dummyReq);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    void foo(Object dummyReq) throws Exception {
+                                        var paramRequestString = new ObjectMapper() {{
+                                            setSerializationInclusion(JsonInclude.Include.NON_ABSENT);
+                                        }}.writeValueAsString(dummyReq);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  void foo(Object dummyReq) throws Exception {
-                      var paramRequestString = new ObjectMapper() {{
-                          setDefaultPropertyInclusion(JsonInclude.Include.NON_ABSENT);
-                      }}.writeValueAsString(dummyReq);
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    void foo(Object dummyReq) throws Exception {
+                                        var paramRequestString = new ObjectMapper() {{
+                                            setDefaultPropertyInclusion(JsonInclude.Include.NON_ABSENT);
+                                        }}.writeValueAsString(dummyReq);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void updateSerializationInclusionOnObjectMapper() {
         rewriteRun(
-          // language=java
-          java(
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                // language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  private static ObjectMapper objectMapper = new ObjectMapper()
-                          .setSerializationInclusion(JsonInclude.Include.NON_NULL);
-              }
-              """,
-            """
-              import com.fasterxml.jackson.annotation.JsonInclude;
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                                class Test {
+                                    private static ObjectMapper objectMapper = new ObjectMapper()
+                                            .setSerializationInclusion(JsonInclude.Include.NON_NULL);
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.annotation.JsonInclude;
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class Test {
-                  private static ObjectMapper objectMapper = new ObjectMapper()
-                          .setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
-              }
-              """
-          )
+                                class Test {
+                                    private static ObjectMapper objectMapper = new ObjectMapper()
+                                            .setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
+                                }
+                                """
+                )
         );
     }
 

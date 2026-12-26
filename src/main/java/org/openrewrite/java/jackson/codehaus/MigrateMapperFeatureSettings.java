@@ -62,13 +62,13 @@ public class MigrateMapperFeatureSettings extends Recipe {
 
     @Getter
     final String description = "Jackson 2 moved features such as `AUTO_DETECT_FIELDS` from `SerializationConfig.Feature` " +
-                               "and `DeserializationConfig.Feature` to `MapperFeature`, which `ObjectMapper.configure`, " +
-                               "`enable` and `disable` apply to serialization and deserialization alike. Rewrites " +
-                               "`mapper.configure(DeserializationConfig.Feature.AUTO_DETECT_FIELDS, false)` to " +
-                               "`mapper.setDeserializationConfig(mapper.getDeserializationConfig().without(...))`, which " +
-                               "becomes `mapper.setConfig(mapper.getDeserializationConfig().without(MapperFeature.AUTO_DETECT_FIELDS))`, " +
-                               "and `WRITE_NULL_PROPERTIES`, which Jackson 2 doesn't have, to `setSerializationInclusion`. " +
-                               "Marks what it can't rewrite.";
+            "and `DeserializationConfig.Feature` to `MapperFeature`, which `ObjectMapper.configure`, " +
+            "`enable` and `disable` apply to serialization and deserialization alike. Rewrites " +
+            "`mapper.configure(DeserializationConfig.Feature.AUTO_DETECT_FIELDS, false)` to " +
+            "`mapper.setDeserializationConfig(mapper.getDeserializationConfig().without(...))`, which " +
+            "becomes `mapper.setConfig(mapper.getDeserializationConfig().without(MapperFeature.AUTO_DETECT_FIELDS))`, " +
+            "and `WRITE_NULL_PROPERTIES`, which Jackson 2 doesn't have, to `setSerializationInclusion`. " +
+            "Marks what it can't rewrite.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -106,8 +106,8 @@ public class MigrateMapperFeatureSettings extends Recipe {
                                 return setSerializationInclusion(m, state, ctx);
                             }
                             return SearchResult.found(m, "Jackson 2 has no WRITE_NULL_PROPERTIES: call " +
-                                                         "ObjectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL) " +
-                                                         "to leave out null properties, or JsonInclude.Include.ALWAYS to write them");
+                                    "ObjectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL) " +
+                                    "to leave out null properties, or JsonInclude.Include.ALWAYS to write them");
                         }
                         if (mapperFeatures == 0) {
                             return m;
@@ -117,10 +117,10 @@ public class MigrateMapperFeatureSettings extends Recipe {
                             return onOneConfig(m, config, features, state, ctx);
                         }
                         return SearchResult.found(m, "In Jackson 2 this is a MapperFeature, which ObjectMapper applies to " +
-                                                     "serialization and deserialization alike: to keep it to " +
-                                                     (serialization ? "serialization" : "deserialization") +
-                                                     ", call mapper.setConfig(mapper.get" + config +
-                                                     "().with(MapperFeature...)) or without(MapperFeature...)");
+                                "serialization and deserialization alike: to keep it to " +
+                                (serialization ? "serialization" : "deserialization") +
+                                ", call mapper.setConfig(mapper.get" + config +
+                                "().with(MapperFeature...)) or without(MapperFeature...)");
                     }
 
                     /**
@@ -154,7 +154,7 @@ public class MigrateMapperFeatureSettings extends Recipe {
                     }
 
                     private J.MethodInvocation onOneConfig(J.MethodInvocation m, String config, List<Expression> features,
-                                                           @Nullable Boolean state, ExecutionContext ctx) {
+                            @Nullable Boolean state, ExecutionContext ctx) {
                         String featureType = "org.codehaus.jackson.map." + config + ".Feature";
                         StringBuilder placeholders = new StringBuilder();
                         for (int i = 0; i < features.size(); i++) {
@@ -175,7 +175,7 @@ public class MigrateMapperFeatureSettings extends Recipe {
                         } else {
                             // configure(feature, enabled) with a state known only when it runs
                             change = "#{any(boolean)} ? " + receiver + "get" + config + "().with(" + placeholders + ") : " +
-                                     receiver + "get" + config + "().without(" + placeholders + ")";
+                                    receiver + "get" + config + "().without(" + placeholders + ")";
                             arguments.add(m.getArguments().get(1));
                             if (m.getSelect() != null) {
                                 arguments.add(m.getSelect().withId(Tree.randomId()));
@@ -209,7 +209,7 @@ public class MigrateMapperFeatureSettings extends Recipe {
                     public J.Identifier visitIdentifier(J.Identifier identifier, ExecutionContext ctx) {
                         J.Identifier i = super.visitIdentifier(identifier, ctx);
                         if (getCursor().getParentTreeCursor().getValue() instanceof J.FieldAccess &&
-                            ((J.FieldAccess) getCursor().getParentTreeCursor().getValue()).getName() == identifier) {
+                                ((J.FieldAccess) getCursor().getParentTreeCursor().getValue()).getName() == identifier) {
                             return i;
                         }
                         return isWriteNullProperties(i, i.getSimpleName()) ? markWriteNullProperties(i) : i;
@@ -230,7 +230,7 @@ public class MigrateMapperFeatureSettings extends Recipe {
 
                     private <T extends J> T markWriteNullProperties(T tree) {
                         return SearchResult.found(tree, "Jackson 2 has no WRITE_NULL_PROPERTIES: leave out null properties " +
-                                                        "with ObjectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL)");
+                                "with ObjectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL)");
                     }
                 });
     }
@@ -254,7 +254,7 @@ public class MigrateMapperFeatureSettings extends Recipe {
             field = ((J.Identifier) expression).getFieldType();
         }
         if (field == null || !(TypeUtils.isOfClassType(field.getOwner(), SERIALIZATION_FEATURE) ||
-                               TypeUtils.isOfClassType(field.getOwner(), DESERIALIZATION_FEATURE))) {
+                TypeUtils.isOfClassType(field.getOwner(), DESERIALIZATION_FEATURE))) {
             return null;
         }
         return field.getName();

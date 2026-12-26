@@ -29,36 +29,36 @@ class UpgradeJackson_2_3_ModernizeJacksonCoreFeaturesTest implements RewriteTest
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3_ModernizeJacksonCoreFeatures")
-          .parser(JavaParser.fromJavaVersion().classpathFromResources(
-            new InMemoryExecutionContext(),
-            "jackson-annotations-2",
-            "jackson-core-2",
-            "jackson-databind-2"));
+                .parser(JavaParser.fromJavaVersion().classpathFromResources(
+                        new InMemoryExecutionContext(),
+                        "jackson-annotations-2",
+                        "jackson-core-2",
+                        "jackson-databind-2"));
     }
 
     @DocumentExample
     @Test
     void allowCommentsRenamedToAllowJavaComments() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonFactory;
-              import com.fasterxml.jackson.core.JsonParser;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonFactory;
+                                import com.fasterxml.jackson.core.JsonParser;
 
-              class A {
-                  JsonFactory factory = new JsonFactory().enable(JsonParser.Feature.ALLOW_COMMENTS);
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonFactory;
-              import com.fasterxml.jackson.core.json.JsonReadFeature;
+                                class A {
+                                    JsonFactory factory = new JsonFactory().enable(JsonParser.Feature.ALLOW_COMMENTS);
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonFactory;
+                                import com.fasterxml.jackson.core.json.JsonReadFeature;
 
-              class A {
-                  JsonFactory factory = new JsonFactory().enable(JsonReadFeature.ALLOW_JAVA_COMMENTS);
-              }
-              """
-          )
+                                class A {
+                                    JsonFactory factory = new JsonFactory().enable(JsonReadFeature.ALLOW_JAVA_COMMENTS);
+                                }
+                                """
+                )
         );
     }
 
@@ -69,56 +69,56 @@ class UpgradeJackson_2_3_ModernizeJacksonCoreFeaturesTest implements RewriteTest
         // The Jackson 3 rename to QUOTE_PROPERTY_NAMES happens later, in
         // UpgradeJackson_2_3_RelocatedFeatureConstants.
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonFactory;
-              import com.fasterxml.jackson.core.JsonGenerator;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonFactory;
+                                import com.fasterxml.jackson.core.JsonGenerator;
 
-              class A {
-                  JsonFactory factory = new JsonFactory().enable(JsonGenerator.Feature.QUOTE_FIELD_NAMES);
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonFactory;
-              import com.fasterxml.jackson.core.json.JsonWriteFeature;
+                                class A {
+                                    JsonFactory factory = new JsonFactory().enable(JsonGenerator.Feature.QUOTE_FIELD_NAMES);
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonFactory;
+                                import com.fasterxml.jackson.core.json.JsonWriteFeature;
 
-              class A {
-                  JsonFactory factory = new JsonFactory().enable(JsonWriteFeature.QUOTE_FIELD_NAMES);
-              }
-              """
-          )
+                                class A {
+                                    JsonFactory factory = new JsonFactory().enable(JsonWriteFeature.QUOTE_FIELD_NAMES);
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void streamFeatureRelocation() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonFactory;
-              import com.fasterxml.jackson.core.JsonParser;
-              import com.fasterxml.jackson.core.JsonGenerator;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonFactory;
+                                import com.fasterxml.jackson.core.JsonParser;
+                                import com.fasterxml.jackson.core.JsonGenerator;
 
-              class A {
-                  JsonFactory factory = new JsonFactory()
-                          .enable(JsonParser.Feature.AUTO_CLOSE_SOURCE)
-                          .enable(JsonGenerator.Feature.AUTO_CLOSE_TARGET);
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonFactory;
-              import com.fasterxml.jackson.core.StreamReadFeature;
-              import com.fasterxml.jackson.core.StreamWriteFeature;
+                                class A {
+                                    JsonFactory factory = new JsonFactory()
+                                            .enable(JsonParser.Feature.AUTO_CLOSE_SOURCE)
+                                            .enable(JsonGenerator.Feature.AUTO_CLOSE_TARGET);
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonFactory;
+                                import com.fasterxml.jackson.core.StreamReadFeature;
+                                import com.fasterxml.jackson.core.StreamWriteFeature;
 
-              class A {
-                  JsonFactory factory = new JsonFactory()
-                          .enable(StreamReadFeature.AUTO_CLOSE_SOURCE)
-                          .enable(StreamWriteFeature.AUTO_CLOSE_TARGET);
-              }
-              """
-          )
+                                class A {
+                                    JsonFactory factory = new JsonFactory()
+                                            .enable(StreamReadFeature.AUTO_CLOSE_SOURCE)
+                                            .enable(StreamWriteFeature.AUTO_CLOSE_TARGET);
+                                }
+                                """
+                )
         );
     }
 }

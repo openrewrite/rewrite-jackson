@@ -53,11 +53,11 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
 
     @Getter
     final String description = "Marks each call to a method of a Jackson 1 type whose Jackson 2 counterpart has no " +
-                               "method of that name taking as many arguments, such as " +
-                               "`BeanSerializerFactory.createSerializer(config, type, property)`. The migration moves " +
-                               "the type and leaves the call, which no longer compiles. Also marks each override of " +
-                               "such a method, such as `JsonFactory._createUTF8JsonGenerator(out, ctxt)`, which Jackson " +
-                               "2 renamed.";
+            "method of that name taking as many arguments, such as " +
+            "`BeanSerializerFactory.createSerializer(config, type, property)`. The migration moves " +
+            "the type and leaves the call, which no longer compiles. Also marks each override of " +
+            "such a method, such as `JsonFactory._createUTF8JsonGenerator(out, ctxt)`, which Jackson " +
+            "2 renamed.";
 
     public static class Accumulator {
         /**
@@ -83,7 +83,7 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 if (tree instanceof J.CompilationUnit &&
-                    new UsesType<>("org.codehaus.jackson..*", true).visit(tree, ctx) != tree) {
+                        new UsesType<>("org.codehaus.jackson..*", true).visit(tree, ctx) != tree) {
                     Path sourcePath = ((SourceFile) tree).getSourcePath();
                     acc.jackson1Sources.add(sourcePath);
                     new JavaIsoVisitor<ExecutionContext>() {
@@ -115,7 +115,7 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
                 J.MethodDeclaration m = super.visitMethodDeclaration(method, ctx);
                 JavaType.Method type = m.getMethodType();
                 if (type == null || m.getMarkers().findFirst(SearchResult.class).isPresent() ||
-                    !acc.jackson1Overrides.contains(overrideKey(getCursor().firstEnclosingOrThrow(J.CompilationUnit.class).getSourcePath(), type))) {
+                        !acc.jackson1Overrides.contains(overrideKey(getCursor().firstEnclosingOrThrow(J.CompilationUnit.class).getSourcePath(), type))) {
                     return m;
                 }
                 JavaType.FullyQualified jackson2 = jackson2Supertype(type.getDeclaringType(), new HashSet<>());
@@ -128,8 +128,8 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
                     return m;
                 }
                 return SearchResult.found(m, "Jackson 2's " + jackson2.getClassName() + " has no " + type.getName() +
-                                             " taking " + parameters + " arguments to override: override the Jackson 2 " +
-                                             "method that took over this purpose");
+                        " taking " + parameters + " arguments to override: override the Jackson 2 " +
+                        "method that took over this purpose");
             }
 
             @Override
@@ -150,12 +150,13 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
                 // An anonymous class declares its own constructor, which calls the one of the class it extends
                 JavaType.FullyQualified type = n.getClazz() == null ? null : TypeUtils.asFullyQualified(n.getClazz().getType());
                 if (n.getConstructorType() == null || type == null || n.getMarkers().findFirst(SearchResult.class).isPresent() ||
-                    inJavadoc()) {
+                        inJavadoc()) {
                     return n;
                 }
                 String message = message(n.getConstructorType().withDeclaringType(type), arguments(n.getPadding().getArguments()), ctx);
                 return message == null ? n : SearchResult.found(n, message);
             }
+
             private boolean inJavadoc() {
                 return getCursor().firstEnclosing(Javadoc.class) != null;
             }
@@ -178,7 +179,7 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
 
     private static String overrideKey(Path sourcePath, JavaType.Method method) {
         return sourcePath + "#" + method.getDeclaringType().getFullyQualifiedName() + "#" + method.getName() + "/" +
-               method.getParameterTypes().size();
+                method.getParameterTypes().size();
     }
 
     /**
@@ -222,15 +223,15 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
         }
         Set<String> declared = declared(owner.getFullyQualifiedName(), ctx);
         if (declared.isEmpty() || declared.contains(method.getName() + "/" + arguments) ||
-            hasVarargs(declared, method.getName(), arguments)) {
+                hasVarargs(declared, method.getName(), arguments)) {
             return null;
         }
         String type = owner.getClassName();
         return "<constructor>".equals(method.getName()) ?
                 "Jackson 2's " + type + " has no constructor taking " + arguments + " arguments: construct it, or " +
-                "the Jackson 2 type that took over this purpose, as Jackson 2 does" :
+                        "the Jackson 2 type that took over this purpose, as Jackson 2 does" :
                 "Jackson 2's " + type + " has no " + method.getName() + " taking " + arguments + " arguments: call " +
-                "the Jackson 2 method that took over this purpose, or replace it with a com.fasterxml.jackson.databind.Module";
+                        "the Jackson 2 method that took over this purpose, or replace it with a com.fasterxml.jackson.databind.Module";
     }
 
     private static boolean hasVarargs(Set<String> declared, String name, int arguments) {

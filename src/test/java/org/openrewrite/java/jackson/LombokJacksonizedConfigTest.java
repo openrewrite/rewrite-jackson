@@ -36,92 +36,92 @@ class LombokJacksonizedConfigTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .parser(JavaParser.fromJavaVersion()
-            .classpath(
-              "jackson-annotations",
-              "jackson-core",
-              "jackson-databind",
-              "lombok"))
-          .recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3");
+                .parser(JavaParser.fromJavaVersion()
+                        .classpath(
+                                "jackson-annotations",
+                                "jackson-core",
+                                "jackson-databind",
+                                "lombok"))
+                .recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3");
     }
 
     @DocumentExample
     @Test
     void addJacksonVersionToLombokConfig() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import lombok.Builder;
-              import lombok.Value;
-              import lombok.extern.jackson.Jacksonized;
+                //language=java
+                java(
+                        """
+                                import lombok.Builder;
+                                import lombok.Value;
+                                import lombok.extern.jackson.Jacksonized;
 
-              @Value
-              @Builder
-              @Jacksonized
-              class MyDto {
-                  String name;
-                  int age;
-              }
-              """
-          ),
-          text(
-            """
-              lombok.addLombokGeneratedAnnotation = true
-              """,
-            """
-              lombok.addLombokGeneratedAnnotation = true
-              lombok.jacksonized.jacksonVersion += 3
-              """,
-            spec -> spec.path("lombok.config")
-          )
+                                @Value
+                                @Builder
+                                @Jacksonized
+                                class MyDto {
+                                    String name;
+                                    int age;
+                                }
+                                """
+                ),
+                text(
+                        """
+                                lombok.addLombokGeneratedAnnotation = true
+                                """,
+                        """
+                                lombok.addLombokGeneratedAnnotation = true
+                                lombok.jacksonized.jacksonVersion += 3
+                                """,
+                        spec -> spec.path("lombok.config")
+                )
         );
     }
 
     @Test
     void createLombokConfigWhenMissing() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import lombok.Builder;
-              import lombok.Value;
-              import lombok.extern.jackson.Jacksonized;
+                //language=java
+                java(
+                        """
+                                import lombok.Builder;
+                                import lombok.Value;
+                                import lombok.extern.jackson.Jacksonized;
 
-              @Value
-              @Builder
-              @Jacksonized
-              class MyDto {
-                  String name;
-              }
-              """
-          ),
-          text(
-            doesNotExist(),
-            """
-              lombok.jacksonized.jacksonVersion += 3
-              """,
-            spec -> spec.path("lombok.config")
-          )
+                                @Value
+                                @Builder
+                                @Jacksonized
+                                class MyDto {
+                                    String name;
+                                }
+                                """
+                ),
+                text(
+                        doesNotExist(),
+                        """
+                                lombok.jacksonized.jacksonVersion += 3
+                                """,
+                        spec -> spec.path("lombok.config")
+                )
         );
     }
 
     @Test
     void skipForPureLombok() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import lombok.Builder;
-              import lombok.Value;
+                //language=java
+                java(
+                        """
+                                import lombok.Builder;
+                                import lombok.Value;
 
-              @Value
-              @Builder
-              class MyDto {
-                  String name;
-              }
-              """
-          )
+                                @Value
+                                @Builder
+                                class MyDto {
+                                    String name;
+                                }
+                                """
+                )
         );
     }
 }

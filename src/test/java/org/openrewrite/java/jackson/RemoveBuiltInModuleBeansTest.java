@@ -28,65 +28,65 @@ class RemoveBuiltInModuleBeansTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new RemoveBuiltInModuleBeans())
-          .parser(JavaParser.fromJavaVersion().dependsOn(
-            "package org.springframework.context.annotation; public @interface Bean {}",
-            "package com.fasterxml.jackson.databind; public abstract class Module {}",
-            "package com.fasterxml.jackson.databind.module; public class SimpleModule extends com.fasterxml.jackson.databind.Module {}",
-            "package com.fasterxml.jackson.datatype.jsr310; public class JavaTimeModule extends com.fasterxml.jackson.databind.Module { public void configure() {} }",
-            "package com.fasterxml.jackson.datatype.jdk8; public class Jdk8Module {}",
-            "package com.fasterxml.jackson.module.paramnames; public class ParameterNamesModule { public ParameterNamesModule() {} public ParameterNamesModule(String mode) {} }"));
+                .parser(JavaParser.fromJavaVersion().dependsOn(
+                        "package org.springframework.context.annotation; public @interface Bean {}",
+                        "package com.fasterxml.jackson.databind; public abstract class Module {}",
+                        "package com.fasterxml.jackson.databind.module; public class SimpleModule extends com.fasterxml.jackson.databind.Module {}",
+                        "package com.fasterxml.jackson.datatype.jsr310; public class JavaTimeModule extends com.fasterxml.jackson.databind.Module { public void configure() {} }",
+                        "package com.fasterxml.jackson.datatype.jdk8; public class Jdk8Module {}",
+                        "package com.fasterxml.jackson.module.paramnames; public class ParameterNamesModule { public ParameterNamesModule() {} public ParameterNamesModule(String mode) {} }"));
     }
 
     @DocumentExample
     @Test
     void removeBuiltInModuleBeans() {
         rewriteRun(
-          java(
-            """
-              import org.springframework.context.annotation.Bean;
-              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-              import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
+                java(
+                        """
+                                import org.springframework.context.annotation.Bean;
+                                import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+                                import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 
-              class Config {
-                  @Bean
-                  JavaTimeModule javaTimeModule() {
-                      return new JavaTimeModule();
-                  }
+                                class Config {
+                                    @Bean
+                                    JavaTimeModule javaTimeModule() {
+                                        return new JavaTimeModule();
+                                    }
 
-                  @Bean
-                  Jdk8Module jdk8Module() {
-                      return new Jdk8Module();
-                  }
-              }
-              """,
-            """
-              class Config {
-              }
-              """
-          )
+                                    @Bean
+                                    Jdk8Module jdk8Module() {
+                                        return new Jdk8Module();
+                                    }
+                                }
+                                """,
+                        """
+                                class Config {
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeParameterNamesModuleBean() {
         rewriteRun(
-          java(
-            """
-              import org.springframework.context.annotation.Bean;
-              import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
+                java(
+                        """
+                                import org.springframework.context.annotation.Bean;
+                                import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
 
-              class Config {
-                  @Bean
-                  ParameterNamesModule parameterNamesModule() {
-                      return new ParameterNamesModule();
-                  }
-              }
-              """,
-            """
-              class Config {
-              }
-              """
-          )
+                                class Config {
+                                    @Bean
+                                    ParameterNamesModule parameterNamesModule() {
+                                        return new ParameterNamesModule();
+                                    }
+                                }
+                                """,
+                        """
+                                class Config {
+                                }
+                                """
+                )
         );
     }
 
@@ -96,133 +96,134 @@ class RemoveBuiltInModuleBeansTest implements RewriteTest {
         @Test
         void preserveCustomizedBeansAndOrdinaryMethods() {
             rewriteRun(
-              java(
-                """
-                  import org.springframework.context.annotation.Bean;
-                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-                  import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
+                    java(
+                            """
+                                    import org.springframework.context.annotation.Bean;
+                                    import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+                                    import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
 
-                  class Config {
-                      @Bean
-                      JavaTimeModule customized() {
-                          JavaTimeModule module = new JavaTimeModule();
-                          module.configure();
-                          return module;
-                      }
+                                    class Config {
+                                        @Bean
+                                        JavaTimeModule customized() {
+                                            JavaTimeModule module = new JavaTimeModule();
+                                            module.configure();
+                                            return module;
+                                        }
 
-                      @Bean
-                      ParameterNamesModule withArguments() {
-                          return new ParameterNamesModule("properties");
-                      }
+                                        @Bean
+                                        ParameterNamesModule withArguments() {
+                                            return new ParameterNamesModule("properties");
+                                        }
 
-                      @Bean
-                      JavaTimeModule anonymous() {
-                          return new JavaTimeModule() {};
-                      }
+                                        @Bean
+                                        JavaTimeModule anonymous() {
+                                            return new JavaTimeModule() {};
+                                        }
 
-                      JavaTimeModule ordinary() {
-                          return new JavaTimeModule();
-                      }
-                  }
-                  """
-              )
+                                        JavaTimeModule ordinary() {
+                                            return new JavaTimeModule();
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
+
         @Test
         void preserveInterfaceImplementations() {
             rewriteRun(
-              java(
-                """
-                  import org.springframework.context.annotation.Bean;
-                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+                    java(
+                            """
+                                    import org.springframework.context.annotation.Bean;
+                                    import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
-                  interface Modules {
-                      JavaTimeModule annotated();
-                      JavaTimeModule unannotated();
-                  }
+                                    interface Modules {
+                                        JavaTimeModule annotated();
+                                        JavaTimeModule unannotated();
+                                    }
 
-                  class Config implements Modules {
-                      @Bean
-                      @Override
-                      public JavaTimeModule annotated() {
-                          return new JavaTimeModule();
-                      }
+                                    class Config implements Modules {
+                                        @Bean
+                                        @Override
+                                        public JavaTimeModule annotated() {
+                                            return new JavaTimeModule();
+                                        }
 
-                      @Bean
-                      public JavaTimeModule unannotated() {
-                          return new JavaTimeModule();
-                      }
-                  }
-                  """
-              )
+                                        @Bean
+                                        public JavaTimeModule unannotated() {
+                                            return new JavaTimeModule();
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void preserveFactoriesCalledFromAnotherFile() {
             rewriteRun(
-              java(
-                """
-                  import org.springframework.context.annotation.Bean;
-                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+                    java(
+                            """
+                                    import org.springframework.context.annotation.Bean;
+                                    import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
-                  class Config {
-                      @Bean
-                      JavaTimeModule direct() {
-                          return new JavaTimeModule();
-                      }
+                                    class Config {
+                                        @Bean
+                                        JavaTimeModule direct() {
+                                            return new JavaTimeModule();
+                                        }
 
-                      @Bean
-                      JavaTimeModule reference() {
-                          return new JavaTimeModule();
-                      }
-                  }
-                  """
-              ),
-              java(
-                """
-                  import java.util.function.Supplier;
-                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+                                        @Bean
+                                        JavaTimeModule reference() {
+                                            return new JavaTimeModule();
+                                        }
+                                    }
+                                    """
+                    ),
+                    java(
+                            """
+                                    import java.util.function.Supplier;
+                                    import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
-                  class Caller {
-                      JavaTimeModule direct = new Config().direct();
-                      Supplier<JavaTimeModule> reference = new Config()::reference;
-                  }
-                  """
-              )
+                                    class Caller {
+                                        JavaTimeModule direct = new Config().direct();
+                                        Supplier<JavaTimeModule> reference = new Config()::reference;
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void preserveBeanOverriddenByAnotherClass() {
             rewriteRun(
-              java(
-                """
-                  import org.springframework.context.annotation.Bean;
-                  import com.fasterxml.jackson.databind.Module;
-                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+                    java(
+                            """
+                                    import org.springframework.context.annotation.Bean;
+                                    import com.fasterxml.jackson.databind.Module;
+                                    import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
-                  class Base {
-                      @Bean
-                      public Module module() {
-                          return new JavaTimeModule();
-                      }
-                  }
-                  """
-              ),
-              java(
-                """
-                  import com.fasterxml.jackson.databind.Module;
-                  import com.fasterxml.jackson.databind.module.SimpleModule;
+                                    class Base {
+                                        @Bean
+                                        public Module module() {
+                                            return new JavaTimeModule();
+                                        }
+                                    }
+                                    """
+                    ),
+                    java(
+                            """
+                                    import com.fasterxml.jackson.databind.Module;
+                                    import com.fasterxml.jackson.databind.module.SimpleModule;
 
-                  class Child extends Base {
-                      @Override
-                      public Module module() {
-                          return new SimpleModule();
-                      }
-                  }
-                  """
-              )
+                                    class Child extends Base {
+                                        @Override
+                                        public Module module() {
+                                            return new SimpleModule();
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
     }

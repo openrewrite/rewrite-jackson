@@ -96,8 +96,8 @@ public class TransferJsonSerializeArgumentsFromCodehausToFasterXML extends Recip
 
     private static boolean isArgument(Expression arg, String argumentName) {
         return arg instanceof J.Assignment &&
-               ((J.Assignment) arg).getVariable() instanceof J.Identifier &&
-               argumentName.equals(((J.Identifier) ((J.Assignment) arg).getVariable()).getSimpleName());
+                ((J.Assignment) arg).getVariable() instanceof J.Identifier &&
+                argumentName.equals(((J.Identifier) ((J.Assignment) arg).getVariable()).getSimpleName());
     }
 
     /**
@@ -106,9 +106,9 @@ public class TransferJsonSerializeArgumentsFromCodehausToFasterXML extends Recip
      */
     private static boolean isNoClass(Expression value) {
         return value instanceof J.FieldAccess &&
-               "class".equals(((J.FieldAccess) value).getSimpleName()) &&
-               TypeUtils.isOfClassType(((J.FieldAccess) value).getTarget().getType(),
-                       "org.codehaus.jackson.map.annotate.NoClass");
+                "class".equals(((J.FieldAccess) value).getSimpleName()) &&
+                TypeUtils.isOfClassType(((J.FieldAccess) value).getTarget().getType(),
+                        "org.codehaus.jackson.map.annotate.NoClass");
     }
 
     @RequiredArgsConstructor
@@ -123,7 +123,7 @@ public class TransferJsonSerializeArgumentsFromCodehausToFasterXML extends Recip
             if (argument != null) {
                 JContainer<Expression> container = annotation.getPadding().getArguments();
                 if (container == null || container.getElements().isEmpty() ||
-                    container.getElements().get(0) instanceof J.Empty) {
+                        container.getElements().get(0) instanceof J.Empty) {
                     return annotation.withArguments(
                             singletonList(transferred(argument, annotation).withPrefix(Space.EMPTY)));
                 }

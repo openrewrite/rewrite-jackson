@@ -32,155 +32,155 @@ class UseFormatAlignedObjectMappersTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new UseFormatAlignedObjectMappers())
-          .parser(JavaParser.fromJavaVersion()
-            .logCompilationWarningsAndErrors(true)
-            .classpathFromResources(new InMemoryExecutionContext(),
-              "jackson-core-2",
-              "jackson-databind-2",
-              "jackson-dataformat-xml-2"));
+                .parser(JavaParser.fromJavaVersion()
+                        .logCompilationWarningsAndErrors(true)
+                        .classpathFromResources(new InMemoryExecutionContext(),
+                                "jackson-core-2",
+                                "jackson-databind-2",
+                                "jackson-dataformat-xml-2"));
     }
 
     @DocumentExample
     @Test
     void jsonMapper() {
         rewriteRun(
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.core.JsonFactory;
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.core.JsonFactory;
 
-              class A {
-                  ObjectMapper mapper = new ObjectMapper(new JsonFactory());
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.databind.json.JsonMapper;
+                                class A {
+                                    ObjectMapper mapper = new ObjectMapper(new JsonFactory());
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.databind.json.JsonMapper;
 
-              class A {
-                  ObjectMapper mapper = new JsonMapper();
-              }
-              """
-          )
+                                class A {
+                                    ObjectMapper mapper = new JsonMapper();
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void removeObjectMapperImportOnceUnused() {
         rewriteRun(
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class A {
-                  String serialize(Object o) throws Exception {
-                      return new ObjectMapper().writeValueAsString(o);
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.json.JsonMapper;
+                                class A {
+                                    String serialize(Object o) throws Exception {
+                                        return new ObjectMapper().writeValueAsString(o);
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.json.JsonMapper;
 
-              class A {
-                  String serialize(Object o) throws Exception {
-                      return new JsonMapper().writeValueAsString(o);
-                  }
-              }
-              """
-          )
+                                class A {
+                                    String serialize(Object o) throws Exception {
+                                        return new JsonMapper().writeValueAsString(o);
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @CsvSource({
-      "avro.AvroFactory, avro.AvroMapper",
-      "cbor.CBORFactory, cbor.databind.CBORMapper",
-      "csv.CsvFactory, csv.CsvMapper",
-      "ion.IonFactory, ion.IonObjectMapper",
-      "smile.SmileFactory, smile.databind.SmileMapper",
-      "xml.XmlFactory, xml.XmlMapper",
-      "yaml.YAMLFactory, yaml.YAMLMapper"
+            "avro.AvroFactory, avro.AvroMapper",
+            "cbor.CBORFactory, cbor.databind.CBORMapper",
+            "csv.CsvFactory, csv.CsvMapper",
+            "ion.IonFactory, ion.IonObjectMapper",
+            "smile.SmileFactory, smile.databind.SmileMapper",
+            "xml.XmlFactory, xml.XmlMapper",
+            "yaml.YAMLFactory, yaml.YAMLMapper"
     })
     @ParameterizedTest
     void formatFactoryReplacedByFormatMapper(String factory, String mapper) {
         rewriteRun(
-          spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-core-2",
-            "jackson-databind-2",
-            "jackson-dataformat-" + factory.substring(0, factory.indexOf('.')) + "-2")),
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.dataformat.%s;
+                spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+                        "jackson-core-2",
+                        "jackson-databind-2",
+                        "jackson-dataformat-" + factory.substring(0, factory.indexOf('.')) + "-2")),
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.dataformat.%s;
 
-              class A {
-                  ObjectMapper mapper = new ObjectMapper(new %s());
-              }
-              """.formatted(factory, factory.substring(factory.lastIndexOf('.') + 1)),
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.dataformat.%s;
+                                class A {
+                                    ObjectMapper mapper = new ObjectMapper(new %s());
+                                }
+                                """.formatted(factory, factory.substring(factory.lastIndexOf('.') + 1)),
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.dataformat.%s;
 
-              class A {
-                  ObjectMapper mapper = new %s();
-              }
-              """.formatted(mapper, mapper.substring(mapper.lastIndexOf('.') + 1))
-          )
+                                class A {
+                                    ObjectMapper mapper = new %s();
+                                }
+                                """.formatted(mapper, mapper.substring(mapper.lastIndexOf('.') + 1))
+                )
         );
     }
 
     @Test
     void configuredFactoryPassedToFormatMapper() {
         rewriteRun(
-          spec -> spec
-            .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-              "jackson-core-2",
-              "jackson-databind-2",
-              "jackson-dataformat-yaml-2"))
-            .recipeQualityValidation(RecipeQualityValidation.builder().compilableOutput(true).build()),
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
-              import com.fasterxml.jackson.dataformat.yaml.YAMLGenerator;
+                spec -> spec
+                        .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+                                "jackson-core-2",
+                                "jackson-databind-2",
+                                "jackson-dataformat-yaml-2"))
+                        .recipeQualityValidation(RecipeQualityValidation.builder().compilableOutput(true).build()),
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+                                import com.fasterxml.jackson.dataformat.yaml.YAMLGenerator;
 
-              class A {
-                  ObjectMapper mapper = new ObjectMapper(new YAMLFactory().enable(YAMLGenerator.Feature.MINIMIZE_QUOTES));
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
-              import com.fasterxml.jackson.dataformat.yaml.YAMLGenerator;
-              import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+                                class A {
+                                    ObjectMapper mapper = new ObjectMapper(new YAMLFactory().enable(YAMLGenerator.Feature.MINIMIZE_QUOTES));
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+                                import com.fasterxml.jackson.dataformat.yaml.YAMLGenerator;
+                                import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 
-              class A {
-                  ObjectMapper mapper = new YAMLMapper(new YAMLFactory().enable(YAMLGenerator.Feature.MINIMIZE_QUOTES));
-              }
-              """
-          )
+                                class A {
+                                    ObjectMapper mapper = new YAMLMapper(new YAMLFactory().enable(YAMLGenerator.Feature.MINIMIZE_QUOTES));
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void noArgObjectMapperToJsonMapper() {
         rewriteRun(
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
 
-              class A {
-                  ObjectMapper mapper = new ObjectMapper();
-              }
-              """,
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.databind.json.JsonMapper;
+                                class A {
+                                    ObjectMapper mapper = new ObjectMapper();
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import com.fasterxml.jackson.databind.json.JsonMapper;
 
-              class A {
-                  ObjectMapper mapper = new JsonMapper();
-              }
-              """
-          )
+                                class A {
+                                    ObjectMapper mapper = new JsonMapper();
+                                }
+                                """
+                )
         );
     }
 }

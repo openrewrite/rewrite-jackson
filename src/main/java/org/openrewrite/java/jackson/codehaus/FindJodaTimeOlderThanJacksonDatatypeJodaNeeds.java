@@ -44,8 +44,8 @@ class FindJodaTimeOlderThanJacksonDatatypeJodaNeeds extends Recipe {
 
     @Getter
     final String description = "Marks a `jackson-datatype-joda` dependency where the module resolves a joda-time older " +
-                               "than the one that `jackson-datatype-joda` release depends on, and its build fails on " +
-                               "such a conflict of dependency versions.";
+            "than the one that `jackson-datatype-joda` release depends on, and its build fails on " +
+            "such a conflict of dependency versions.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -69,9 +69,9 @@ class FindJodaTimeOlderThanJacksonDatatypeJodaNeeds extends Recipe {
                     return t;
                 }
                 return SearchResult.found(t, "jackson-datatype-joda " + datatype.getVersion() + " depends on joda-time " +
-                                             needed + ", but this module resolves joda-time " + resolved + ", which a " +
-                                             "check of dependency versions in this build fails: raise joda-time to " + needed +
-                                             ", or make sure this jackson-datatype-joda works with joda-time " + resolved);
+                        needed + ", but this module resolves joda-time " + resolved + ", which a " +
+                        "check of dependency versions in this build fails: raise joda-time to " + needed +
+                        ", or make sure this jackson-datatype-joda works with joda-time " + resolved);
             }
 
             /**
@@ -99,8 +99,8 @@ class FindJodaTimeOlderThanJacksonDatatypeJodaNeeds extends Recipe {
 
             private boolean hasUpperBoundRule(@Nullable JsonNode configuration) {
                 return configuration != null &&
-                       (configuration.findParent("requireUpperBoundDeps") != null ||
-                        configuration.findParent("dependencyConvergence") != null);
+                        (configuration.findParent("requireUpperBoundDeps") != null ||
+                                configuration.findParent("dependencyConvergence") != null);
             }
 
             /**
@@ -112,11 +112,11 @@ class FindJodaTimeOlderThanJacksonDatatypeJodaNeeds extends Recipe {
                 MavenPomDownloader downloader = new MavenPomDownloader(mrr.getProjectPoms(), ctx);
                 try {
                     ResolvedPom pom = downloader.download(datatype.getGav().asGroupArtifactVersion(), null, mrr.getPom(),
-                                    mrr.getPom().getRepositories())
+                            mrr.getPom().getRepositories())
                             .resolve(emptyList(), downloader, mrr.getPom().getRepositories(), ctx);
                     for (Dependency dependency : pom.getRequestedDependencies()) {
                         if ("joda-time".equals(pom.getValue(dependency.getGroupId())) &&
-                            "joda-time".equals(pom.getValue(dependency.getArtifactId()))) {
+                                "joda-time".equals(pom.getValue(dependency.getArtifactId()))) {
                             return pom.getValue(dependency.getVersion());
                         }
                     }

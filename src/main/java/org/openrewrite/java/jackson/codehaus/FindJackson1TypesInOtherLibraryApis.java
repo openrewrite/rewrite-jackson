@@ -48,10 +48,10 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
 
     @Getter
     final String description = "Marks each call, instantiation and override of a method that a library other than " +
-                               "Jackson 1 declares with a Jackson 1 type among its parameters or as its result, such as " +
-                               "Avro 1.7's `Schema.getJsonProp`. The migration to Jackson 2 moves the code around it and " +
-                               "not the library, so the call no longer compiles until the library is upgraded to a " +
-                               "version built on Jackson 2.";
+            "Jackson 1 declares with a Jackson 1 type among its parameters or as its result, such as " +
+            "Avro 1.7's `Schema.getJsonProp`. The migration to Jackson 2 moves the code around it and " +
+            "not the library, so the call no longer compiles until the library is upgraded to a " +
+            "version built on Jackson 2.";
 
     /**
      * The classes the sources declare, whose Jackson 1 types the migration moves with the rest of the code.
@@ -116,13 +116,13 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
      * that passes {@code null} for each Jackson 1 parameter names no Jackson 1 type, so it compiles either way.
      */
     private static @Nullable String message(JavaType.@Nullable Method method, @Nullable List<Expression> arguments,
-                                            Set<String> declared) {
+            Set<String> declared) {
         if (method == null) {
             return null;
         }
         JavaType.FullyQualified owner = TypeUtils.asFullyQualified(method.getDeclaringType());
         if (owner == null || owner.getFullyQualifiedName().startsWith(JACKSON1) ||
-            declared.contains(owner.getFullyQualifiedName())) {
+                declared.contains(owner.getFullyQualifiedName())) {
             return null;
         }
         // The type of a call gives a type argument of its receiver in place of a type variable, such as the E of a
@@ -139,16 +139,16 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
             if (parameter != null) {
                 jackson1 = jackson1 == null ? parameter : jackson1;
                 onlyNullArguments = onlyNullArguments && arguments.size() == signature.getParameterTypes().size() &&
-                                    J.Literal.isLiteralValue(arguments.get(i), null);
+                        J.Literal.isLiteralValue(arguments.get(i), null);
             }
         }
         if (jackson1 == null || onlyNullArguments) {
             return null;
         }
         return owner.getFullyQualifiedName() + "." + method.getName() + " is declared with the Jackson 1 type " + jackson1 +
-               ", which stays Jackson 1 while the code around it moves to Jackson 2, so this code no longer compiles " +
-               "after the migration: upgrade the library that declares it to a version built on Jackson 2, or convert " +
-               "between the Jackson 1 and Jackson 2 types here, such as through their JSON text";
+                ", which stays Jackson 1 while the code around it moves to Jackson 2, so this code no longer compiles " +
+                "after the migration: upgrade the library that declares it to a version built on Jackson 2, or convert " +
+                "between the Jackson 1 and Jackson 2 types here, such as through their JSON text";
     }
 
     /**
@@ -156,14 +156,14 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
      * where none of them does.
      */
     private static JavaType.@Nullable Method declaredSignature(JavaType.Method method, JavaType.@Nullable FullyQualified owner,
-                                                               Set<String> seen) {
+            Set<String> seen) {
         if (owner == null || !seen.add(owner.getFullyQualifiedName())) {
             return null;
         }
         for (JavaType.Method candidate : owner.getMethods()) {
             if (candidate.getName().equals(method.getName()) &&
-                candidate.getParameterTypes().size() == method.getParameterTypes().size() &&
-                erasuresMatch(candidate, method)) {
+                    candidate.getParameterTypes().size() == method.getParameterTypes().size() &&
+                    erasuresMatch(candidate, method)) {
                 return candidate;
             }
         }
@@ -227,7 +227,7 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
             return null;
         }
         if (type instanceof JavaType.FullyQualified &&
-            ((JavaType.FullyQualified) type).getFullyQualifiedName().startsWith(JACKSON1)) {
+                ((JavaType.FullyQualified) type).getFullyQualifiedName().startsWith(JACKSON1)) {
             return ((JavaType.FullyQualified) type).getFullyQualifiedName();
         }
         return null;

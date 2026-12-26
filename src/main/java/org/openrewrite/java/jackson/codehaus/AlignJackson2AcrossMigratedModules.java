@@ -54,12 +54,12 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
 
     @Getter
     final String description = "In a Maven module that declared Jackson 1 and no Jackson 2, where another dependency " +
-                               "brings an older `jackson-core` that Maven takes over the one of the swapped " +
-                               "`jackson-databind`, manages `jackson-core` at the version of that `jackson-databind`. " +
-                               "In a Maven module that depends, outside its tests, on another module of the build that moves to the " +
-                               "newest Jackson 2, upgrades the Jackson 2 artifacts it declares or manages, and the " +
-                               "`jackson-core`, `jackson-databind` and `jackson-annotations` that reach it, to that " +
-                               "Jackson 2 too, as Gradle would resolve them.";
+            "brings an older `jackson-core` that Maven takes over the one of the swapped " +
+            "`jackson-databind`, manages `jackson-core` at the version of that `jackson-databind`. " +
+            "In a Maven module that depends, outside its tests, on another module of the build that moves to the " +
+            "newest Jackson 2, upgrades the Jackson 2 artifacts it declares or manages, and the " +
+            "`jackson-core`, `jackson-databind` and `jackson-annotations` that reach it, to that " +
+            "Jackson 2 too, as Gradle would resolve them.";
 
     /**
      * The version that modules declaring Jackson 1 move to.
@@ -202,7 +202,7 @@ class AlignJackson2AcrossMigratedModules extends ScanningRecipe<AlignJackson2Acr
             }
             Matcher version = TWO_PART.matcher(t.getChildValue("version").orElse(""));
             if (!groupId.startsWith("com.fasterxml.jackson") || "jackson-annotations".equals(artifactId) ||
-                !version.matches() || Integer.parseInt(version.group(1)) < 20) {
+                    !version.matches() || Integer.parseInt(version.group(1)) < 20) {
                 return t;
             }
             String complete = version.group() + ".0";

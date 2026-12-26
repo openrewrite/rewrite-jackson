@@ -35,111 +35,111 @@ class MigrateFactorySettersToBuilderTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new MigrateFactorySettersToBuilder())
-          .parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(),
-              "jackson-annotations-2",
-              "jackson-core-2",
-              "jackson-databind-2",
-              "jackson-dataformat-avro-2",
-              "jackson-dataformat-cbor-2",
-              "jackson-dataformat-csv-2",
-              "jackson-dataformat-smile-2",
-              "jackson-dataformat-xml-2",
-              "jackson-dataformat-yaml-2"));
+                .parser(JavaParser.fromJavaVersion()
+                        .classpathFromResources(new InMemoryExecutionContext(),
+                                "jackson-annotations-2",
+                                "jackson-core-2",
+                                "jackson-databind-2",
+                                "jackson-dataformat-avro-2",
+                                "jackson-dataformat-cbor-2",
+                                "jackson-dataformat-csv-2",
+                                "jackson-dataformat-smile-2",
+                                "jackson-dataformat-xml-2",
+                                "jackson-dataformat-yaml-2"));
     }
 
     @DocumentExample
     @Test
     void bareConstructorMigratedToBuilder() {
         rewriteRun(
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonFactory;
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonFactory;
 
-              class A {
-                  JsonFactory factory = new JsonFactory();
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonFactory;
-              import com.fasterxml.jackson.core.JsonFactoryBuilder;
+                                class A {
+                                    JsonFactory factory = new JsonFactory();
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonFactory;
+                                import com.fasterxml.jackson.core.JsonFactoryBuilder;
 
-              class A {
-                  JsonFactory factory = new JsonFactoryBuilder()
-                          .build();
-              }
-              """
-          )
+                                class A {
+                                    JsonFactory factory = new JsonFactoryBuilder()
+                                            .build();
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void singleSetterMigratesToBuilder() {
         rewriteRun(
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonFactory;
-              import com.fasterxml.jackson.core.io.CharacterEscapes;
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonFactory;
+                                import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-              class A {
-                  JsonFactory create(CharacterEscapes escapes) {
-                      JsonFactory factory = new JsonFactory();
-                      factory.setCharacterEscapes(escapes);
-                      return factory;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonFactory;
-              import com.fasterxml.jackson.core.JsonFactoryBuilder;
-              import com.fasterxml.jackson.core.io.CharacterEscapes;
+                                class A {
+                                    JsonFactory create(CharacterEscapes escapes) {
+                                        JsonFactory factory = new JsonFactory();
+                                        factory.setCharacterEscapes(escapes);
+                                        return factory;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonFactory;
+                                import com.fasterxml.jackson.core.JsonFactoryBuilder;
+                                import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-              class A {
-                  JsonFactory create(CharacterEscapes escapes) {
-                      JsonFactory factory = new JsonFactoryBuilder()
-                              .characterEscapes(escapes)
-                              .build();
-                      return factory;
-                  }
-              }
-              """
-          )
+                                class A {
+                                    JsonFactory create(CharacterEscapes escapes) {
+                                        JsonFactory factory = new JsonFactoryBuilder()
+                                                .characterEscapes(escapes)
+                                                .build();
+                                        return factory;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void multipleSettersMigrateToBuilder() {
         rewriteRun(
-          java(
-            """
-              import com.fasterxml.jackson.core.JsonFactory;
-              import com.fasterxml.jackson.core.io.CharacterEscapes;
+                java(
+                        """
+                                import com.fasterxml.jackson.core.JsonFactory;
+                                import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-              class A {
-                  JsonFactory create(CharacterEscapes escapes) {
-                      JsonFactory factory = new JsonFactory();
-                      factory.setCharacterEscapes(escapes);
-                      factory.setRootValueSeparator(",");
-                      return factory;
-                  }
-              }
-              """,
-            """
-              import com.fasterxml.jackson.core.JsonFactory;
-              import com.fasterxml.jackson.core.JsonFactoryBuilder;
-              import com.fasterxml.jackson.core.io.CharacterEscapes;
+                                class A {
+                                    JsonFactory create(CharacterEscapes escapes) {
+                                        JsonFactory factory = new JsonFactory();
+                                        factory.setCharacterEscapes(escapes);
+                                        factory.setRootValueSeparator(",");
+                                        return factory;
+                                    }
+                                }
+                                """,
+                        """
+                                import com.fasterxml.jackson.core.JsonFactory;
+                                import com.fasterxml.jackson.core.JsonFactoryBuilder;
+                                import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-              class A {
-                  JsonFactory create(CharacterEscapes escapes) {
-                      JsonFactory factory = new JsonFactoryBuilder()
-                              .characterEscapes(escapes)
-                              .rootValueSeparator(",")
-                              .build();
-                      return factory;
-                  }
-              }
-              """
-          )
+                                class A {
+                                    JsonFactory create(CharacterEscapes escapes) {
+                                        JsonFactory factory = new JsonFactoryBuilder()
+                                                .characterEscapes(escapes)
+                                                .rootValueSeparator(",")
+                                                .build();
+                                        return factory;
+                                    }
+                                }
+                                """
+                )
         );
     }
 
@@ -149,32 +149,32 @@ class MigrateFactorySettersToBuilderTest implements RewriteTest {
         @Test
         void fluentChainOnConstructor() {
             rewriteRun(
-              java(
-                """
-                  import com.fasterxml.jackson.core.JsonFactory;
-                  import com.fasterxml.jackson.core.io.CharacterEscapes;
+                    java(
+                            """
+                                    import com.fasterxml.jackson.core.JsonFactory;
+                                    import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-                  class A {
-                      JsonFactory create(CharacterEscapes escapes) {
-                          return new JsonFactory()
-                                  .setCharacterEscapes(escapes);
-                      }
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.core.JsonFactory;
-                  import com.fasterxml.jackson.core.JsonFactoryBuilder;
-                  import com.fasterxml.jackson.core.io.CharacterEscapes;
+                                    class A {
+                                        JsonFactory create(CharacterEscapes escapes) {
+                                            return new JsonFactory()
+                                                    .setCharacterEscapes(escapes);
+                                        }
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.core.JsonFactory;
+                                    import com.fasterxml.jackson.core.JsonFactoryBuilder;
+                                    import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-                  class A {
-                      JsonFactory create(CharacterEscapes escapes) {
-                          return new JsonFactoryBuilder()
-                                  .characterEscapes(escapes)
-                                  .build();
-                      }
-                  }
-                  """
-              )
+                                    class A {
+                                        JsonFactory create(CharacterEscapes escapes) {
+                                            return new JsonFactoryBuilder()
+                                                    .characterEscapes(escapes)
+                                                    .build();
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
     }
@@ -185,128 +185,128 @@ class MigrateFactorySettersToBuilderTest implements RewriteTest {
         @Test
         void factoryFromParameter() {
             rewriteRun(
-              java(
-                """
-                  import com.fasterxml.jackson.core.JsonFactory;
-                  import com.fasterxml.jackson.core.io.CharacterEscapes;
+                    java(
+                            """
+                                    import com.fasterxml.jackson.core.JsonFactory;
+                                    import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-                  class A {
-                      void configure(JsonFactory factory, CharacterEscapes escapes) {
-                          factory.setCharacterEscapes(escapes);
-                      }
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.core.JsonFactory;
-                  import com.fasterxml.jackson.core.io.CharacterEscapes;
+                                    class A {
+                                        void configure(JsonFactory factory, CharacterEscapes escapes) {
+                                            factory.setCharacterEscapes(escapes);
+                                        }
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.core.JsonFactory;
+                                    import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-                  class A {
-                      void configure(JsonFactory factory, CharacterEscapes escapes) {
-                          // TODO setCharacterEscapes could not be folded to the builder of JsonFactory. Use factory.rebuild().characterEscapes(...).build() or move to the factory's instantiation site.
-                          factory.setCharacterEscapes(escapes);
-                      }
-                  }
-                  """
-              )
+                                    class A {
+                                        void configure(JsonFactory factory, CharacterEscapes escapes) {
+                                            // TODO setCharacterEscapes could not be folded to the builder of JsonFactory. Use factory.rebuild().characterEscapes(...).build() or move to the factory's instantiation site.
+                                            factory.setCharacterEscapes(escapes);
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void todoAfterTrailingCommentOfPreviousLine() {
             rewriteRun(
-              java(
-                """
-                  import com.fasterxml.jackson.core.JsonFactory;
-                  import com.fasterxml.jackson.core.io.CharacterEscapes;
+                    java(
+                            """
+                                    import com.fasterxml.jackson.core.JsonFactory;
+                                    import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-                  class A {
-                      void configure(JsonFactory factory, CharacterEscapes escapes) {
-                          factory.setCharacterEscapes(escapes);//c1
-                          factory.setCharacterEscapes(escapes);
-                      }
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.core.JsonFactory;
-                  import com.fasterxml.jackson.core.io.CharacterEscapes;
+                                    class A {
+                                        void configure(JsonFactory factory, CharacterEscapes escapes) {
+                                            factory.setCharacterEscapes(escapes);//c1
+                                            factory.setCharacterEscapes(escapes);
+                                        }
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.core.JsonFactory;
+                                    import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-                  class A {
-                      void configure(JsonFactory factory, CharacterEscapes escapes) {
-                          // TODO setCharacterEscapes could not be folded to the builder of JsonFactory. Use factory.rebuild().characterEscapes(...).build() or move to the factory's instantiation site.
-                          factory.setCharacterEscapes(escapes);//c1
-                          // TODO setCharacterEscapes could not be folded to the builder of JsonFactory. Use factory.rebuild().characterEscapes(...).build() or move to the factory's instantiation site.
-                          factory.setCharacterEscapes(escapes);
-                      }
-                  }
-                  """
-              )
+                                    class A {
+                                        void configure(JsonFactory factory, CharacterEscapes escapes) {
+                                            // TODO setCharacterEscapes could not be folded to the builder of JsonFactory. Use factory.rebuild().characterEscapes(...).build() or move to the factory's instantiation site.
+                                            factory.setCharacterEscapes(escapes);//c1
+                                            // TODO setCharacterEscapes could not be folded to the builder of JsonFactory. Use factory.rebuild().characterEscapes(...).build() or move to the factory's instantiation site.
+                                            factory.setCharacterEscapes(escapes);
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void todoOnSetterWhoseResultIsAssigned() {
             rewriteRun(
-              java(
-                """
-                  import com.fasterxml.jackson.core.JsonFactory;
-                  import com.fasterxml.jackson.core.io.CharacterEscapes;
+                    java(
+                            """
+                                    import com.fasterxml.jackson.core.JsonFactory;
+                                    import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-                  class A {
-                      JsonFactory configure(JsonFactory factory, CharacterEscapes escapes) {
-                          JsonFactory configured = factory.setCharacterEscapes(escapes);
-                          return configured;
-                      }
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.core.JsonFactory;
-                  import com.fasterxml.jackson.core.io.CharacterEscapes;
+                                    class A {
+                                        JsonFactory configure(JsonFactory factory, CharacterEscapes escapes) {
+                                            JsonFactory configured = factory.setCharacterEscapes(escapes);
+                                            return configured;
+                                        }
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.core.JsonFactory;
+                                    import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-                  class A {
-                      JsonFactory configure(JsonFactory factory, CharacterEscapes escapes) {
-                          JsonFactory configured = // TODO setCharacterEscapes could not be folded to the builder of JsonFactory. Use factory.rebuild().characterEscapes(...).build() or move to the factory's instantiation site.
-                                  factory.setCharacterEscapes(escapes);
-                          return configured;
-                      }
-                  }
-                  """
-              )
+                                    class A {
+                                        JsonFactory configure(JsonFactory factory, CharacterEscapes escapes) {
+                                            JsonFactory configured = // TODO setCharacterEscapes could not be folded to the builder of JsonFactory. Use factory.rebuild().characterEscapes(...).build() or move to the factory's instantiation site.
+                                                    factory.setCharacterEscapes(escapes);
+                                            return configured;
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void factoryPassedToOtherMethodStillFolded() {
             rewriteRun(
-              java(
-                """
-                  import com.fasterxml.jackson.core.JsonFactory;
-                  import com.fasterxml.jackson.core.io.CharacterEscapes;
+                    java(
+                            """
+                                    import com.fasterxml.jackson.core.JsonFactory;
+                                    import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-                  class A {
-                      void configure(CharacterEscapes escapes) {
-                          JsonFactory factory = new JsonFactory();
-                          factory.setCharacterEscapes(escapes);
-                          doSomething(factory);
-                      }
-                      void doSomething(JsonFactory factory) {}
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.core.JsonFactory;
-                  import com.fasterxml.jackson.core.JsonFactoryBuilder;
-                  import com.fasterxml.jackson.core.io.CharacterEscapes;
+                                    class A {
+                                        void configure(CharacterEscapes escapes) {
+                                            JsonFactory factory = new JsonFactory();
+                                            factory.setCharacterEscapes(escapes);
+                                            doSomething(factory);
+                                        }
+                                        void doSomething(JsonFactory factory) {}
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.core.JsonFactory;
+                                    import com.fasterxml.jackson.core.JsonFactoryBuilder;
+                                    import com.fasterxml.jackson.core.io.CharacterEscapes;
 
-                  class A {
-                      void configure(CharacterEscapes escapes) {
-                          JsonFactory factory = new JsonFactoryBuilder()
-                                  .characterEscapes(escapes)
-                                  .build();
-                          doSomething(factory);
-                      }
-                      void doSomething(JsonFactory factory) {}
-                  }
-                  """
-              )
+                                    class A {
+                                        void configure(CharacterEscapes escapes) {
+                                            JsonFactory factory = new JsonFactoryBuilder()
+                                                    .characterEscapes(escapes)
+                                                    .build();
+                                            doSomething(factory);
+                                        }
+                                        void doSomething(JsonFactory factory) {}
+                                    }
+                                    """
+                    )
             );
         }
     }
@@ -328,87 +328,87 @@ class MigrateFactorySettersToBuilderTest implements RewriteTest {
         @Test
         void yamlBareConstructorMigratedToBuilder() {
             rewriteRun(
-              java(
-                """
-                  import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+                    java(
+                            """
+                                    import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
-                  class A {
-                      YAMLFactory factory = new YAMLFactory();
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+                                    class A {
+                                        YAMLFactory factory = new YAMLFactory();
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
-                  class A {
-                      YAMLFactory factory = YAMLFactory.builder()
-                              .build();
-                  }
-                  """
-              )
+                                    class A {
+                                        YAMLFactory factory = YAMLFactory.builder()
+                                                .build();
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void cborStreamReadConstraintsMigrateToBuilder() {
             rewriteRun(
-              java(
-                """
-                  import com.fasterxml.jackson.core.StreamReadConstraints;
-                  import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
+                    java(
+                            """
+                                    import com.fasterxml.jackson.core.StreamReadConstraints;
+                                    import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
 
-                  class A {
-                      CBORFactory create(StreamReadConstraints c) {
-                          CBORFactory factory = new CBORFactory();
-                          factory.setStreamReadConstraints(c);
-                          return factory;
-                      }
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.core.StreamReadConstraints;
-                  import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
+                                    class A {
+                                        CBORFactory create(StreamReadConstraints c) {
+                                            CBORFactory factory = new CBORFactory();
+                                            factory.setStreamReadConstraints(c);
+                                            return factory;
+                                        }
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.core.StreamReadConstraints;
+                                    import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
 
-                  class A {
-                      CBORFactory create(StreamReadConstraints c) {
-                          CBORFactory factory = CBORFactory.builder()
-                                  .streamReadConstraints(c)
-                                  .build();
-                          return factory;
-                      }
-                  }
-                  """
-              )
+                                    class A {
+                                        CBORFactory create(StreamReadConstraints c) {
+                                            CBORFactory factory = CBORFactory.builder()
+                                                    .streamReadConstraints(c)
+                                                    .build();
+                                            return factory;
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
         @Test
         void xmlFluentChainOnConstructor() {
             rewriteRun(
-              java(
-                """
-                  import com.fasterxml.jackson.core.StreamReadConstraints;
-                  import com.fasterxml.jackson.dataformat.xml.XmlFactory;
+                    java(
+                            """
+                                    import com.fasterxml.jackson.core.StreamReadConstraints;
+                                    import com.fasterxml.jackson.dataformat.xml.XmlFactory;
 
-                  class A {
-                      XmlFactory create(StreamReadConstraints c) {
-                          return new XmlFactory()
-                                  .setStreamReadConstraints(c);
-                      }
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.core.StreamReadConstraints;
-                  import com.fasterxml.jackson.dataformat.xml.XmlFactory;
+                                    class A {
+                                        XmlFactory create(StreamReadConstraints c) {
+                                            return new XmlFactory()
+                                                    .setStreamReadConstraints(c);
+                                        }
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.core.StreamReadConstraints;
+                                    import com.fasterxml.jackson.dataformat.xml.XmlFactory;
 
-                  class A {
-                      XmlFactory create(StreamReadConstraints c) {
-                          return XmlFactory.builder()
-                                  .streamReadConstraints(c)
-                                  .build();
-                      }
-                  }
-                  """
-              )
+                                    class A {
+                                        XmlFactory create(StreamReadConstraints c) {
+                                            return XmlFactory.builder()
+                                                    .streamReadConstraints(c)
+                                                    .build();
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
 
@@ -417,34 +417,34 @@ class MigrateFactorySettersToBuilderTest implements RewriteTest {
             // characterEscapes() is concrete on JsonFactoryBuilder only — YAMLFactoryBuilder
             // doesn't expose it, so we leave the original setter call in place with a TODO.
             rewriteRun(
-              java(
-                """
-                  import com.fasterxml.jackson.core.io.CharacterEscapes;
-                  import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+                    java(
+                            """
+                                    import com.fasterxml.jackson.core.io.CharacterEscapes;
+                                    import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
-                  class A {
-                      YAMLFactory create(CharacterEscapes escapes) {
-                          YAMLFactory factory = new YAMLFactory();
-                          factory.setCharacterEscapes(escapes);
-                          return factory;
-                      }
-                  }
-                  """,
-                """
-                  import com.fasterxml.jackson.core.io.CharacterEscapes;
-                  import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+                                    class A {
+                                        YAMLFactory create(CharacterEscapes escapes) {
+                                            YAMLFactory factory = new YAMLFactory();
+                                            factory.setCharacterEscapes(escapes);
+                                            return factory;
+                                        }
+                                    }
+                                    """,
+                            """
+                                    import com.fasterxml.jackson.core.io.CharacterEscapes;
+                                    import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
-                  class A {
-                      YAMLFactory create(CharacterEscapes escapes) {
-                          YAMLFactory factory = YAMLFactory.builder()
-                                  .build();
-                          // TODO setCharacterEscapes could not be folded to the builder of YAMLFactory. Use factory.rebuild().characterEscapes(...).build() or move to the factory's instantiation site.
-                          factory.setCharacterEscapes(escapes);
-                          return factory;
-                      }
-                  }
-                  """
-              )
+                                    class A {
+                                        YAMLFactory create(CharacterEscapes escapes) {
+                                            YAMLFactory factory = YAMLFactory.builder()
+                                                    .build();
+                                            // TODO setCharacterEscapes could not be folded to the builder of YAMLFactory. Use factory.rebuild().characterEscapes(...).build() or move to the factory's instantiation site.
+                                            factory.setCharacterEscapes(escapes);
+                                            return factory;
+                                        }
+                                    }
+                                    """
+                    )
             );
         }
     }

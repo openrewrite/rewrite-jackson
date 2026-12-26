@@ -32,7 +32,7 @@ class UnderParentKeptOnJackson1 extends ScanningRecipe<WithoutOptionalJackson1.A
 
     @Getter
     final String description = "Finds the sources of the Maven modules whose parent manages Jackson 1 for a module " +
-                               "that declares it `<optional>`, and so stays on Jackson 1.";
+            "that declares it `<optional>`, and so stays on Jackson 1.";
 
     @Override
     public WithoutOptionalJackson1.Accumulator getInitialValue(ExecutionContext ctx) {

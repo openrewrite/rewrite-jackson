@@ -34,38 +34,38 @@ class TypeFactoryDefaultInstanceTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec
-          .parser(JavaParser.fromJavaVersion()
-            .classpath("jackson-annotations", "jackson-core", "jackson-databind"))
-          .recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3");
+                .parser(JavaParser.fromJavaVersion()
+                        .classpath("jackson-annotations", "jackson-core", "jackson-databind"))
+                .recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3");
     }
 
     @DocumentExample
     @Test
     void typeFactoryDefaultInstanceRenamed() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.JavaType;
-              import com.fasterxml.jackson.databind.type.TypeFactory;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.JavaType;
+                                import com.fasterxml.jackson.databind.type.TypeFactory;
 
-              class Test {
-                  JavaType getType() {
-                      return TypeFactory.defaultInstance().constructType(String.class);
-                  }
-              }
-              """,
-            """
-              import tools.jackson.databind.JavaType;
-              import tools.jackson.databind.type.TypeFactory;
+                                class Test {
+                                    JavaType getType() {
+                                        return TypeFactory.defaultInstance().constructType(String.class);
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.databind.JavaType;
+                                import tools.jackson.databind.type.TypeFactory;
 
-              class Test {
-                  JavaType getType() {
-                      return TypeFactory.createDefaultInstance().constructType(String.class);
-                  }
-              }
-              """
-          )
+                                class Test {
+                                    JavaType getType() {
+                                        return TypeFactory.createDefaultInstance().constructType(String.class);
+                                    }
+                                }
+                                """
+                )
         );
     }
 }

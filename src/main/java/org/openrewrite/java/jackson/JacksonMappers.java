@@ -83,23 +83,23 @@ final class JacksonMappers {
     // date defaults keeps the output the same
     static boolean registersTimeModule(J.MethodInvocation method) {
         return FIND_AND_REGISTER_MODULES.matches(method) || FIND_AND_ADD_MODULES.matches(method) ||
-               (REGISTER_MODULE.matches(method) || ADD_MODULE.matches(method)) &&
-               method.getArguments().stream().anyMatch(arg -> TypeUtils.isAssignableTo(JAVA_TIME_MODULE, arg.getType()) ||
-                                                         TypeUtils.isOfClassType(arg.getType(), JSR310_MODULE));
+                (REGISTER_MODULE.matches(method) || ADD_MODULE.matches(method)) &&
+                        method.getArguments().stream().anyMatch(arg -> TypeUtils.isAssignableTo(JAVA_TIME_MODULE, arg.getType()) ||
+                                TypeUtils.isOfClassType(arg.getType(), JSR310_MODULE));
     }
 
     // A mapper that comes from elsewhere, such as Spring Boot's, may already be configured differently
     static boolean isCreatedHere(Expression root, Cursor cursor) {
         return root instanceof J.MethodInvocation && MAPPER_BUILDER_FACTORY.matches((J.MethodInvocation) root) ||
-               createsJacksonMapper(root) ||
-               holdsJacksonMapper(root, cursor);
+                createsJacksonMapper(root) ||
+                holdsJacksonMapper(root, cursor);
     }
 
     // The mapper or builder a call chain starts from
     static Expression rootOf(Expression select) {
         Expression root = select;
         while (root instanceof J.MethodInvocation && ((J.MethodInvocation) root).getSelect() != null &&
-               !MAPPER_BUILDER_FACTORY.matches((J.MethodInvocation) root)) {
+                !MAPPER_BUILDER_FACTORY.matches((J.MethodInvocation) root)) {
             root = ((J.MethodInvocation) root).getSelect();
         }
         return root;
@@ -107,8 +107,8 @@ final class JacksonMappers {
 
     static boolean createsJacksonMapper(Expression value) {
         return value instanceof J.NewClass && ((J.NewClass) value).getBody() == null &&
-               (TypeUtils.isOfClassType(value.getType(), OBJECT_MAPPER) ||
-                ALL_MAPPERS.stream().anyMatch(m -> TypeUtils.isOfClassType(value.getType(), m)));
+                (TypeUtils.isOfClassType(value.getType(), OBJECT_MAPPER) ||
+                        ALL_MAPPERS.stream().anyMatch(m -> TypeUtils.isOfClassType(value.getType(), m)));
     }
 
     // Whether every assignment in this file gives the variable a Jackson mapper it creates or its own rebuild
@@ -130,9 +130,9 @@ final class JacksonMappers {
                     J.ClassDeclaration owner = getCursor().firstEnclosing(J.ClassDeclaration.class);
                     if (declaration != null && !declaration.getLeadingAnnotations().isEmpty() ||
                             variable.getOwner() instanceof JavaType.FullyQualified && owner != null &&
-                            owner.getLeadingAnnotations().stream().anyMatch(a -> a.getType() == null ||
-                                    TypeUtils.asFullyQualified(a.getType()) == null ||
-                                    TypeUtils.asFullyQualified(a.getType()).getPackageName().startsWith("lombok"))) {
+                                    owner.getLeadingAnnotations().stream().anyMatch(a -> a.getType() == null ||
+                                            TypeUtils.asFullyQualified(a.getType()) == null ||
+                                            TypeUtils.asFullyQualified(a.getType()).getPackageName().startsWith("lombok"))) {
                         unknown.set(true);
                     } else if (v.getInitializer() != null) {
                         given(v.getInitializer());
@@ -187,8 +187,8 @@ final class JacksonMappers {
 
     private static boolean setsFeature(J.MethodInvocation method) {
         return ENABLE.matches(method) || BUILDER_ENABLE.matches(method) ||
-               DISABLE.matches(method) || BUILDER_DISABLE.matches(method) ||
-               CONFIGURE.matches(method) || BUILDER_CONFIGURE.matches(method);
+                DISABLE.matches(method) || BUILDER_DISABLE.matches(method) ||
+                CONFIGURE.matches(method) || BUILDER_CONFIGURE.matches(method);
     }
 
     private static boolean keepsConfiguration(J.MethodInvocation method) {

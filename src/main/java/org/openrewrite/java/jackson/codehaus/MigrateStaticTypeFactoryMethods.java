@@ -68,12 +68,12 @@ public class MigrateStaticTypeFactoryMethods extends Recipe {
 
     @Getter
     final String description = "Jackson 2 removed the static methods of `TypeFactory` that Jackson 1.8 deprecated. " +
-                               "Rewrites `TypeFactory.collectionType(List.class, Foo.class)` to " +
-                               "`TypeFactory.defaultInstance().constructCollectionType(List.class, Foo.class)`, and the same " +
-                               "for `type`, `fromClass`, `fromType`, `fromTypeReference`, `arrayType`, `mapType`, " +
-                               "`parametricType`, `specialize` and `fromCanonical`. Marks `fastSimpleType`, " +
-                               "`findParameterTypes` and the two-argument `type`, which have no counterpart in Jackson 2 " +
-                               "that isn't deprecated.";
+            "Rewrites `TypeFactory.collectionType(List.class, Foo.class)` to " +
+            "`TypeFactory.defaultInstance().constructCollectionType(List.class, Foo.class)`, and the same " +
+            "for `type`, `fromClass`, `fromType`, `fromTypeReference`, `arrayType`, `mapType`, " +
+            "`parametricType`, `specialize` and `fromCanonical`. Marks `fastSimpleType`, " +
+            "`findParameterTypes` and the two-argument `type`, which have no counterpart in Jackson 2 " +
+            "that isn't deprecated.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -89,7 +89,7 @@ public class MigrateStaticTypeFactoryMethods extends Recipe {
                 if (instanceMethod == null || "type".equals(name) && m.getArguments().size() != 1) {
                     if ("fastSimpleType".equals(name) || "findParameterTypes".equals(name) || "type".equals(name)) {
                         return SearchResult.found(m, "Jackson 2 has no static TypeFactory." + name + ": construct the " +
-                                                     "type with TypeFactory.defaultInstance().constructType or constructParametricType");
+                                "type with TypeFactory.defaultInstance().constructType or constructParametricType");
                     }
                     return m;
                 }

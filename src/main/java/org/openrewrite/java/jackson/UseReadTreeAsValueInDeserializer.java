@@ -68,7 +68,7 @@ public class UseReadTreeAsValueInDeserializer extends Recipe {
                 }
                 return JavaTemplate.builder(
                         "#{any(com.fasterxml.jackson.databind.DeserializationContext)}" +
-                        ".readTreeAsValue(#{any(com.fasterxml.jackson.databind.JsonNode)}, #{any(java.lang.Class)})")
+                                ".readTreeAsValue(#{any(com.fasterxml.jackson.databind.JsonNode)}, #{any(java.lang.Class)})")
                         .javaParser(JavaParser.fromJavaVersion()
                                 .classpathFromResources(ctx,
                                         "jackson-annotations-2",

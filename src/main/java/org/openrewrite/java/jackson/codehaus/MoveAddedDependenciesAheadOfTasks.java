@@ -45,7 +45,7 @@ class MoveAddedDependenciesAheadOfTasks extends ScanningRecipe<Set<Path>> {
 
     @Getter
     final String description = "In a Gradle build file that had no `dependencies` block, moves the one that " +
-                               "`AddDependency` appended at its end ahead of the blocks that configure tasks.";
+            "`AddDependency` appended at its end ahead of the blocks that configure tasks.";
 
     @Override
     public Set<Path> getInitialValue(ExecutionContext ctx) {
@@ -58,7 +58,7 @@ class MoveAddedDependenciesAheadOfTasks extends ScanningRecipe<Set<Path>> {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 if (tree instanceof G.CompilationUnit && isBuildFile((G.CompilationUnit) tree) &&
-                    dependenciesIndex(((G.CompilationUnit) tree).getStatements()) < 0) {
+                        dependenciesIndex(((G.CompilationUnit) tree).getStatements()) < 0) {
                     withoutDependencies.add(((G.CompilationUnit) tree).getSourcePath());
                 }
                 return tree;

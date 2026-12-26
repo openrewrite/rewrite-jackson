@@ -40,9 +40,9 @@ public class CastDataStreamArgumentsOfJackson1Calls extends Recipe {
 
     @Getter
     final String description = "Jackson 2.8 added `DataInput` and `DataOutput` overloads beside the `InputStream` and " +
-                               "`OutputStream` ones, so a call such as `mapper.readValue(new DataInputStream(in), Foo.class)` " +
-                               "is ambiguous after the migration. Casts an argument of a Jackson 1 method that is both an " +
-                               "`InputStream` and a `DataInput`, or an `OutputStream` and a `DataOutput`, to its stream type.";
+            "`OutputStream` ones, so a call such as `mapper.readValue(new DataInputStream(in), Foo.class)` " +
+            "is ambiguous after the migration. Casts an argument of a Jackson 1 method that is both an " +
+            "`InputStream` and a `DataInput`, or an `OutputStream` and a `DataOutput`, to its stream type.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -52,7 +52,7 @@ public class CastDataStreamArgumentsOfJackson1Calls extends Recipe {
                 J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
                 JavaType.Method type = m.getMethodType();
                 if (type == null || !("org.codehaus.jackson".equals(packageOf(type)) ||
-                                      packageOf(type).startsWith("org.codehaus.jackson."))) {
+                        packageOf(type).startsWith("org.codehaus.jackson."))) {
                     return m;
                 }
                 return m.withArguments(ListUtils.map(m.getArguments(), argument -> {

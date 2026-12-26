@@ -35,7 +35,7 @@ public class CodehausDependencyToFasterXML extends Recipe {
 
     @Option(displayName = "Jackson 2 version",
             description = "The version of the FasterXML Jackson 2 artifacts that replace the Codehaus Jackson ones, " +
-                          "and of those added where nothing in the build manages them. Defaults to `2.x`.",
+                    "and of those added where nothing in the build manages them. Defaults to `2.x`.",
             example = "2.x",
             required = false)
     @Nullable
@@ -44,20 +44,20 @@ public class CodehausDependencyToFasterXML extends Recipe {
     String displayName = "Migrate dependencies from Jackson Codehaus (legacy) to FasterXML";
 
     String description = "Replace Codehaus Jackson dependencies, including the `-lgpl` artifacts and the `jackson-jaxrs`, " +
-                         "`jackson-xc`, `jackson-smile` and `jackson-mrbean` companion modules, with their FasterXML " +
-                         "Jackson 2 counterparts. Where a module uses Jackson 1 types that reach it transitively, or " +
-                         "from an artifact other than the one that declares them, adds the Jackson 2 artifact that " +
-                         "holds their counterparts, such as `jackson-datatype-joda` where the Jackson 1 Joda " +
-                         "serializers are used or Joda types meet a Jackson 1 `ObjectMapper`, at the version of the " +
-                         "Jackson 2 artifacts the build already has, if any. Raises Jackson 2 below 2.6 in the modules " +
-                         "that use Jackson 1 to 2.6.7, the oldest that has the API the migrated code calls, and aligns " +
-                         "the Jackson 2 artifacts of each Maven module with those of the modules it depends on, as " +
-                         "Gradle would resolve them. Leaves the version of what a Spring dependency management plugin " +
-                         "or a parent manages to it. Carries the swap into the `maven-shade-plugin` and " +
-                         "`maven-assembly-plugin` configuration of the modules it changes. Marks a " +
-                         "`maven-plugin-plugin` too old to read the Jackson 2 it brings, and a `jackson-datatype-joda` " +
-                         "that depends on a newer joda-time than the module resolves, where the build fails on such a " +
-                         "conflict of dependency versions.";
+            "`jackson-xc`, `jackson-smile` and `jackson-mrbean` companion modules, with their FasterXML " +
+            "Jackson 2 counterparts. Where a module uses Jackson 1 types that reach it transitively, or " +
+            "from an artifact other than the one that declares them, adds the Jackson 2 artifact that " +
+            "holds their counterparts, such as `jackson-datatype-joda` where the Jackson 1 Joda " +
+            "serializers are used or Joda types meet a Jackson 1 `ObjectMapper`, at the version of the " +
+            "Jackson 2 artifacts the build already has, if any. Raises Jackson 2 below 2.6 in the modules " +
+            "that use Jackson 1 to 2.6.7, the oldest that has the API the migrated code calls, and aligns " +
+            "the Jackson 2 artifacts of each Maven module with those of the modules it depends on, as " +
+            "Gradle would resolve them. Leaves the version of what a Spring dependency management plugin " +
+            "or a parent manages to it. Carries the swap into the `maven-shade-plugin` and " +
+            "`maven-assembly-plugin` configuration of the modules it changes. Marks a " +
+            "`maven-plugin-plugin` too old to read the Jackson 2 it brings, and a `jackson-datatype-joda` " +
+            "that depends on a newer joda-time than the module resolves, where the build fails on such a " +
+            "conflict of dependency versions.";
 
     static final String CODEHAUS = "org.codehaus.jackson";
 
@@ -146,19 +146,19 @@ public class CodehausDependencyToFasterXML extends Recipe {
         // Where Jackson 1 only arrives transitively beside an older jackson-databind, the adds above take that
         // jackson-databind rather than add their own, so it is raised to the minimum instead
         recipes.add(new InModulesWith(new UpgradeTransitiveDependencyVersion("com.fasterxml.jackson*", "*", MINIMUM,
-                null, null, null, null, null, null, null, null),
+                        null, null, null, null, null, null, null, null),
                 usesJackson1(), declaresNoJackson1(), databindBelowMinimum()));
         // MigrateJackson1MappersOfJodaModules registers JodaModule on the Jackson 1 mappers of these modules
         recipes.add(new InModulesWith(new AddDependency("com.fasterxml.jackson.datatype", "jackson-datatype-joda",
-                newVersion, null, "org.codehaus.jackson.map.ObjectMapper", null, "com.fasterxml.jackson*",
-                null, null, null, null, null, null, true),
+                        newVersion, null, "org.codehaus.jackson.map.ObjectMapper", null, "com.fasterxml.jackson*",
+                        null, null, null, null, null, null, true),
                 new ModuleHasDependency("joda-time", "joda-time", null, null, null, null)));
         // Raises what was added at the version of the older transitive Jackson 2, and the jackson-core that is
         // brought nearer than jackson-databind brings its own, which fails at runtime beside jackson-databind 2.6.7
         recipes.add(new InModulesWith(new UpgradeDependencyVersion("com.fasterxml.jackson*", "*", MINIMUM, null, null, null),
                 usesJackson1(), declaresNoJackson1(), databindBelowMinimum()));
         recipes.add(new InModulesWith(new UpgradeTransitiveDependencyVersion("com.fasterxml.jackson.core", "jackson-core",
-                MINIMUM, null, null, null, null, null, null, null, null),
+                        MINIMUM, null, null, null, null, null, null, null, null),
                 usesJackson1(), declaresNoJackson1(), databindBelowMinimum()));
         recipes.add(new AlignJackson2AcrossMigratedModules(newVersion));
         recipes.add(new LeaveJackson2VersionsToSpringDependencyManagement());

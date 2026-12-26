@@ -75,7 +75,7 @@ class MigratedJackson2Versions {
         if (source instanceof JavaSourceFile) {
             for (JavaType type : ((JavaSourceFile) source).getTypesInUse().getTypesInUse()) {
                 if (type instanceof JavaType.FullyQualified &&
-                    ((JavaType.FullyQualified) type).getFullyQualifiedName().startsWith(CODEHAUS + ".")) {
+                        ((JavaType.FullyQualified) type).getFullyQualifiedName().startsWith(CODEHAUS + ".")) {
                     jackson1Sources.add(source.getSourcePath());
                     break;
                 }
@@ -221,7 +221,7 @@ class MigratedJackson2Versions {
         for (Map.Entry<Path, Module> other : modules.entrySet()) {
             Module o = other.getValue();
             if (o != m && o.id != null && !o.id.equals(m.id) && m.mainDependencies.contains(o.id) &&
-                NEWEST.equals(decide(other.getKey(), o, false))) {
+                    NEWEST.equals(decide(other.getKey(), o, false))) {
                 return true;
             }
         }

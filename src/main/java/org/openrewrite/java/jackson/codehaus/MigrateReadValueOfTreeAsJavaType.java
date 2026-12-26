@@ -51,9 +51,9 @@ public class MigrateReadValueOfTreeAsJavaType extends Recipe {
 
     @Getter
     final String description = "Rewrites `mapper.readValue(node, javaType)` to `mapper.reader(javaType).readValue(node)`, " +
-                               "which becomes `readerFor(javaType)` in Jackson 2, rather than `treeToValue(node, javaType)`, " +
-                               "which Jackson 2 only has from 2.13. Rewrites `mapper.readValue(node, typeReference)` the " +
-                               "same way rather than to `convertValue(node, typeReference)`, which throws no `IOException`.";
+            "which becomes `readerFor(javaType)` in Jackson 2, rather than `treeToValue(node, javaType)`, " +
+            "which Jackson 2 only has from 2.13. Rewrites `mapper.readValue(node, typeReference)` the " +
+            "same way rather than to `convertValue(node, typeReference)`, which throws no `IOException`.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {

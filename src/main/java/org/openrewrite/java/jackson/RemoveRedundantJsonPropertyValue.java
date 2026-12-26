@@ -47,7 +47,7 @@ public class RemoveRedundantJsonPropertyValue extends Recipe {
     final String description = "Remove `@JsonProperty` annotation or value attribute when the value matches the argument name.";
 
     @Getter
-    final Set<String> tags = singleton( "jackson-2" );
+    final Set<String> tags = singleton("jackson-2");
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {

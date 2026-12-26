@@ -44,10 +44,10 @@ public class RegisterJodaModuleOnJackson1Mappers extends Recipe {
     String displayName = "Register `JodaModule` on Jackson Codehaus (legacy) mappers";
 
     String description = "Jackson 1 handled Joda types by itself, where Jackson 2 needs `JodaModule` of " +
-                         "`jackson-datatype-joda` registered on the mapper. Registers it on each Jackson 1 " +
-                         "`ObjectMapper` created in a file that registers no `JodaModule` and uses no Jackson 1 Joda " +
-                         "serializers, as `new ObjectMapper().registerModule(new JodaModule())`. Marks a subclass of " +
-                         "`ObjectMapper` instead.";
+            "`jackson-datatype-joda` registered on the mapper. Registers it on each Jackson 1 " +
+            "`ObjectMapper` created in a file that registers no `JodaModule` and uses no Jackson 1 Joda " +
+            "serializers, as `new ObjectMapper().registerModule(new JodaModule())`. Marks a subclass of " +
+            "`ObjectMapper` instead.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -70,9 +70,9 @@ public class RegisterJodaModuleOnJackson1Mappers extends Recipe {
                         }
                         if (!TypeUtils.isOfClassType(n.getType(), OBJECT_MAPPER)) {
                             return SearchResult.found(n, "Jackson 1 handled Joda types by itself, where Jackson 2 needs " +
-                                                         "com.fasterxml.jackson.datatype.joda.JodaModule of " +
-                                                         "com.fasterxml.jackson.datatype:jackson-datatype-joda: register it " +
-                                                         "on this mapper with registerModule, if it reads or writes Joda types");
+                                    "com.fasterxml.jackson.datatype.joda.JodaModule of " +
+                                    "com.fasterxml.jackson.datatype:jackson-datatype-joda: register it " +
+                                    "on this mapper with registerModule, if it reads or writes Joda types");
                         }
                         maybeAddImport(JODA_MODULE);
                         // The placeholder's type is Jackson 2's, whose registerModule returns the mapper, as the

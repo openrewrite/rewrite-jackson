@@ -52,7 +52,7 @@ class WithoutJackson1FromManagement extends ScanningRecipe<Set<Path>> {
     @Override
     public String getDescription() {
         return "Finds the sources of every module but the Maven modules that declare one of the Jackson 1 artifacts " +
-               "outside their tests without a version.";
+                "outside their tests without a version.";
     }
 
     @Override
@@ -72,9 +72,9 @@ class WithoutJackson1FromManagement extends ScanningRecipe<Set<Path>> {
                 ResolvedPom pom = mrr.getPom();
                 for (Dependency dependency : pom.getRequestedDependencies()) {
                     if (dependency.getVersion() == null &&
-                        CodehausDependencyToFasterXML.CODEHAUS.equals(pom.getValue(dependency.getGroupId())) &&
-                        artifactIds.contains(pom.getValue(dependency.getArtifactId())) &&
-                        !"test".equals(pom.getValue(dependency.getScope()))) {
+                            CodehausDependencyToFasterXML.CODEHAUS.equals(pom.getValue(dependency.getGroupId())) &&
+                            artifactIds.contains(pom.getValue(dependency.getArtifactId())) &&
+                            !"test".equals(pom.getValue(dependency.getScope()))) {
                         fromManagement.add(((SourceFile) tree).getSourcePath());
                     }
                 }

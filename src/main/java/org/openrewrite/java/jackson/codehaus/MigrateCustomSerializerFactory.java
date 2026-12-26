@@ -51,13 +51,13 @@ public class MigrateCustomSerializerFactory extends Recipe {
 
     @Getter
     final String description = "Jackson 2 removed `CustomSerializerFactory`. Rewrites a `CustomSerializerFactory` that is " +
-                               "created, given serializers with `addSpecificMapping` or `addGenericMapping`, and set on an " +
-                               "`ObjectMapper` with `setSerializerFactory` to a `SimpleModule` that is given the same " +
-                               "serializers with `addSerializer` and registered with `registerModule`, which works in " +
-                               "Jackson 1.7 and later as well as in Jackson 2. A specific mapping applies to its class " +
-                               "alone, where `addSerializer` also applies to subclasses, so a factory with a specific " +
-                               "mapping of a class that can have subclasses is left alone. Other uses of " +
-                               "`CustomSerializerFactory` are left for `FindJackson1TypesWithoutJackson2Equivalent` to mark.";
+            "created, given serializers with `addSpecificMapping` or `addGenericMapping`, and set on an " +
+            "`ObjectMapper` with `setSerializerFactory` to a `SimpleModule` that is given the same " +
+            "serializers with `addSerializer` and registered with `registerModule`, which works in " +
+            "Jackson 1.7 and later as well as in Jackson 2. A specific mapping applies to its class " +
+            "alone, where `addSerializer` also applies to subclasses, so a factory with a specific " +
+            "mapping of a class that can have subclasses is left alone. Other uses of " +
+            "`CustomSerializerFactory` are left for `FindJackson1TypesWithoutJackson2Equivalent` to mark.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -84,13 +84,13 @@ public class MigrateCustomSerializerFactory extends Recipe {
                 }
                 J.VariableDeclarations declaration = (J.VariableDeclarations) statements.get(index);
                 if (declaration.getVariables().size() != 1 ||
-                    !TypeUtils.isOfClassType(declaration.getType(), CUSTOM_SERIALIZER_FACTORY)) {
+                        !TypeUtils.isOfClassType(declaration.getType(), CUSTOM_SERIALIZER_FACTORY)) {
                     return null;
                 }
                 J.VariableDeclarations.NamedVariable variable = declaration.getVariables().get(0);
                 if (!(variable.getInitializer() instanceof J.NewClass) ||
-                    !NEW_FACTORY.matches(variable.getInitializer()) ||
-                    ((J.NewClass) variable.getInitializer()).getBody() != null) {
+                        !NEW_FACTORY.matches(variable.getInitializer()) ||
+                        ((J.NewClass) variable.getInitializer()).getBody() != null) {
                     return null;
                 }
 
@@ -138,7 +138,7 @@ public class MigrateCustomSerializerFactory extends Recipe {
                 J.ClassDeclaration enclosingClass = getCursor().firstEnclosing(J.ClassDeclaration.class);
                 String moduleName = enclosingClass == null ? name : enclosingClass.getSimpleName();
                 J.VariableDeclarations module = JavaTemplate.builder(
-                                "SimpleModule " + name + " = new SimpleModule(\"" + moduleName + "\", Version.unknownVersion());")
+                        "SimpleModule " + name + " = new SimpleModule(\"" + moduleName + "\", Version.unknownVersion());")
                         .imports(SIMPLE_MODULE, "org.codehaus.jackson.Version")
                         .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "jackson-core-asl", "jackson-mapper-asl"))
                         .build()
@@ -185,7 +185,7 @@ public class MigrateCustomSerializerFactory extends Recipe {
 
     private static boolean isRegistration(J.MethodInvocation method, String name) {
         return SET_SERIALIZER_FACTORY.matches(method) && method.getArguments().size() == 1 &&
-               isVariable(method.getArguments().get(0), name);
+                isVariable(method.getArguments().get(0), name);
     }
 
     /**
@@ -195,7 +195,7 @@ public class MigrateCustomSerializerFactory extends Recipe {
      */
     private static boolean hasNoSubclasses(Expression classLiteral) {
         if (!(classLiteral instanceof J.FieldAccess) ||
-            !"class".equals(((J.FieldAccess) classLiteral).getSimpleName())) {
+                !"class".equals(((J.FieldAccess) classLiteral).getSimpleName())) {
             return false;
         }
         JavaType type = ((J.FieldAccess) classLiteral).getTarget().getType();
@@ -208,9 +208,9 @@ public class MigrateCustomSerializerFactory extends Recipe {
 
     private static boolean isVariable(@Nullable Expression expression, String name) {
         return expression instanceof J.Identifier &&
-               name.equals(((J.Identifier) expression).getSimpleName()) &&
-               ((J.Identifier) expression).getFieldType() != null &&
-               TypeUtils.isOfClassType(expression.getType(), CUSTOM_SERIALIZER_FACTORY);
+                name.equals(((J.Identifier) expression).getSimpleName()) &&
+                ((J.Identifier) expression).getFieldType() != null &&
+                TypeUtils.isOfClassType(expression.getType(), CUSTOM_SERIALIZER_FACTORY);
     }
 
     private static J.Identifier retype(J.Identifier identifier, JavaType.FullyQualified type, JavaType.Variable variable) {

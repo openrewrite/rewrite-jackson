@@ -49,10 +49,10 @@ class MigratePropertyNamingStrategy extends ScanningRecipe<MigratePropertyNaming
 
     @Getter
     final String description = "Moves Jackson 1's `CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES`, " +
-                               "`LowerCaseWithUnderscoresStrategy` and `PropertyNamingStrategyBase` to " +
-                               "`PropertyNamingStrategies.SNAKE_CASE`, `SnakeCaseStrategy` and `NamingBase` where the " +
-                               "module gets Jackson 2.12 or newer, and to `PropertyNamingStrategy.SNAKE_CASE` and " +
-                               "`SnakeCaseStrategy` where it gets 2.7 to 2.11. Below 2.7 they keep their names.";
+            "`LowerCaseWithUnderscoresStrategy` and `PropertyNamingStrategyBase` to " +
+            "`PropertyNamingStrategies.SNAKE_CASE`, `SnakeCaseStrategy` and `NamingBase` where the " +
+            "module gets Jackson 2.12 or newer, and to `PropertyNamingStrategy.SNAKE_CASE` and " +
+            "`SnakeCaseStrategy` where it gets 2.7 to 2.11. Below 2.7 they keep their names.";
 
     /**
      * Public, though the class is not, so that the YAML recipe that lists it constructs it as it does a public recipe.

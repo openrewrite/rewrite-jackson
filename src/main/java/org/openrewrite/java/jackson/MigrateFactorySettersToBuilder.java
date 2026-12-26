@@ -395,9 +395,9 @@ public class MigrateFactorySettersToBuilder extends Recipe {
                      * {@code new XFactoryBuilder()} would emit uncompilable code.
                      */
                     private J applyBuilderTemplate(String factoryFqn, List<J.MethodInvocation> setters,
-                                                   List<SetterToBuilderMapping> resolvedMappings,
-                                                   List<J.MethodInvocation> suffixCalls,
-                                                   JavaCoordinates coordinates, ExecutionContext ctx) {
+                            List<SetterToBuilderMapping> resolvedMappings,
+                            List<J.MethodInvocation> suffixCalls,
+                            JavaCoordinates coordinates, ExecutionContext ctx) {
                         boolean useStaticBuilder = !JSON_FACTORY.equals(factoryFqn);
                         String simpleFactoryName = factoryFqn.substring(factoryFqn.lastIndexOf('.') + 1);
                         String chainEntry = useStaticBuilder ?
@@ -511,7 +511,7 @@ public class MigrateFactorySettersToBuilder extends Recipe {
      * happen in a separate pipeline pass before this recipe runs.
      */
     private static void appendBuilderCall(J.MethodInvocation mi, SetterToBuilderMapping mapping,
-                                          StringBuilder templateCode, List<Expression> templateArgs) {
+            StringBuilder templateCode, List<Expression> templateArgs) {
         appendCall(mapping.builderName, mi.getArguments(), templateCode, templateArgs);
     }
 
@@ -521,7 +521,7 @@ public class MigrateFactorySettersToBuilder extends Recipe {
      * into {@code templateArgs} for substitution.
      */
     private static void appendCall(String methodName, List<Expression> args,
-                                   StringBuilder templateCode, List<Expression> templateArgs) {
+            StringBuilder templateCode, List<Expression> templateArgs) {
         templateCode.append("\n.").append(methodName).append("(");
         boolean first = true;
         for (Expression arg : args) {

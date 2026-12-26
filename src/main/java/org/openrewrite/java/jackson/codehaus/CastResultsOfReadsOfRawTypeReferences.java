@@ -55,15 +55,15 @@ public class CastResultsOfReadsOfRawTypeReferences extends Recipe {
 
     @Getter
     final String description = "Jackson 2's `readValue` and `convertValue` take a `TypeReference<T>` and return its `T`, where " +
-                               "Jackson 1's take a raw `TypeReference` and return whatever the caller expects. So " +
-                               "`return mapper.readValue(json, typeRef)` with a raw or wildcard `typeRef` in a method " +
-                               "returning `T` no longer compiles after the migration. Casts such a call to the type it has " +
-                               "in Jackson 1, such as `(T) mapper.readValue(json, typeRef)`.";
+            "Jackson 1's take a raw `TypeReference` and return whatever the caller expects. So " +
+            "`return mapper.readValue(json, typeRef)` with a raw or wildcard `typeRef` in a method " +
+            "returning `T` no longer compiles after the migration. Casts such a call to the type it has " +
+            "in Jackson 1, such as `(T) mapper.readValue(json, typeRef)`.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return Preconditions.check(Preconditions.or(
-                new UsesMethod<>(READS[0]), new UsesMethod<>(READS[1]), new UsesMethod<>(READS[2])),
+                        new UsesMethod<>(READS[0]), new UsesMethod<>(READS[1]), new UsesMethod<>(READS[2])),
                 new JavaVisitor<ExecutionContext>() {
                     @Override
                     public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
@@ -73,8 +73,8 @@ public class CastResultsOfReadsOfRawTypeReferences extends Recipe {
                         }
                         J.MethodInvocation m = (J.MethodInvocation) j;
                         if (!isRead(m) || m.getPadding().getTypeParameters() != null ||
-                            getCursor().getParentTreeCursor().getValue() instanceof J.TypeCast ||
-                            !isRawOrWildcard(m.getArguments().get(m.getArguments().size() - 1).getType())) {
+                                getCursor().getParentTreeCursor().getValue() instanceof J.TypeCast ||
+                                !isRawOrWildcard(m.getArguments().get(m.getArguments().size() - 1).getType())) {
                             return m;
                         }
                         JavaType result = m.getType();
@@ -130,7 +130,7 @@ public class CastResultsOfReadsOfRawTypeReferences extends Recipe {
                 }
                 for (JavaType parameter : ((JavaType.Parameterized) fq).getTypeParameters()) {
                     if (parameter instanceof JavaType.GenericTypeVariable &&
-                        "?".equals(((JavaType.GenericTypeVariable) parameter).getName())) {
+                            "?".equals(((JavaType.GenericTypeVariable) parameter).getName())) {
                         return true;
                     }
                 }

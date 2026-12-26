@@ -28,101 +28,101 @@ class RestAssuredJackson3Test implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3")
-          .parser(JavaParser.fromJavaVersion()
-            .classpath("jackson-annotations", "jackson-core", "jackson-databind")
-            //language=java
-            .dependsOn(
-              """
-                package io.restassured.common.mapper.factory;
-                public interface ObjectMapperFactory<T> { T create(java.lang.reflect.Type cls, String charset); }
-                """,
-              """
-                package io.restassured.path.json.mapper.factory;
-                public interface Jackson2ObjectMapperFactory extends io.restassured.common.mapper.factory.ObjectMapperFactory<com.fasterxml.jackson.databind.ObjectMapper> {}
-                """,
-              """
-                package io.restassured.path.json.mapper.factory;
-                public interface Jackson3ObjectMapperFactory extends io.restassured.common.mapper.factory.ObjectMapperFactory<Object> {}
-                """,
-              """
-                package io.restassured.mapper;
-                public enum ObjectMapperType { JACKSON_3, JACKSON_2, JACKSON_1, GSON }
-                """,
-              """
-                package io.restassured.config;
-                import io.restassured.mapper.ObjectMapperType;
-                import io.restassured.path.json.mapper.factory.*;
-                public class ObjectMapperConfig {
-                    public ObjectMapperConfig defaultObjectMapperType(ObjectMapperType type) { return this; }
-                    public ObjectMapperConfig jackson2ObjectMapperFactory(Jackson2ObjectMapperFactory factory) { return this; }
-                    public ObjectMapperConfig jackson3ObjectMapperFactory(Jackson3ObjectMapperFactory factory) { return this; }
-                }
-                """
-            ));
+                .parser(JavaParser.fromJavaVersion()
+                        .classpath("jackson-annotations", "jackson-core", "jackson-databind")
+                        //language=java
+                        .dependsOn(
+                                """
+                                        package io.restassured.common.mapper.factory;
+                                        public interface ObjectMapperFactory<T> { T create(java.lang.reflect.Type cls, String charset); }
+                                        """,
+                                """
+                                        package io.restassured.path.json.mapper.factory;
+                                        public interface Jackson2ObjectMapperFactory extends io.restassured.common.mapper.factory.ObjectMapperFactory<com.fasterxml.jackson.databind.ObjectMapper> {}
+                                        """,
+                                """
+                                        package io.restassured.path.json.mapper.factory;
+                                        public interface Jackson3ObjectMapperFactory extends io.restassured.common.mapper.factory.ObjectMapperFactory<Object> {}
+                                        """,
+                                """
+                                        package io.restassured.mapper;
+                                        public enum ObjectMapperType { JACKSON_3, JACKSON_2, JACKSON_1, GSON }
+                                        """,
+                                """
+                                        package io.restassured.config;
+                                        import io.restassured.mapper.ObjectMapperType;
+                                        import io.restassured.path.json.mapper.factory.*;
+                                        public class ObjectMapperConfig {
+                                            public ObjectMapperConfig defaultObjectMapperType(ObjectMapperType type) { return this; }
+                                            public ObjectMapperConfig jackson2ObjectMapperFactory(Jackson2ObjectMapperFactory factory) { return this; }
+                                            public ObjectMapperConfig jackson3ObjectMapperFactory(Jackson3ObjectMapperFactory factory) { return this; }
+                                        }
+                                        """
+                        ));
     }
 
     @DocumentExample
     @Test
     void jackson3ObjectMapperFactory() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import io.restassured.config.ObjectMapperConfig;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import io.restassured.config.ObjectMapperConfig;
 
-              class PersonResourceTest {
-                  ObjectMapperConfig config() {
-                      return new ObjectMapperConfig().jackson2ObjectMapperFactory((type, s) -> new ObjectMapper());
-                  }
-              }
-              """,
-            """
-              import tools.jackson.databind.json.JsonMapper;
-              import io.restassured.config.ObjectMapperConfig;
+                                class PersonResourceTest {
+                                    ObjectMapperConfig config() {
+                                        return new ObjectMapperConfig().jackson2ObjectMapperFactory((type, s) -> new ObjectMapper());
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.databind.json.JsonMapper;
+                                import io.restassured.config.ObjectMapperConfig;
 
-              class PersonResourceTest {
-                  ObjectMapperConfig config() {
-                      return new ObjectMapperConfig().jackson3ObjectMapperFactory((type, s) -> new JsonMapper());
-                  }
-              }
-              """
-          )
+                                class PersonResourceTest {
+                                    ObjectMapperConfig config() {
+                                        return new ObjectMapperConfig().jackson3ObjectMapperFactory((type, s) -> new JsonMapper());
+                                    }
+                                }
+                                """
+                )
         );
     }
 
     @Test
     void jackson3ObjectMapperType() {
         rewriteRun(
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import io.restassured.config.ObjectMapperConfig;
-              import io.restassured.mapper.ObjectMapperType;
+                //language=java
+                java(
+                        """
+                                import com.fasterxml.jackson.databind.ObjectMapper;
+                                import io.restassured.config.ObjectMapperConfig;
+                                import io.restassured.mapper.ObjectMapperType;
 
-              class PersonResourceTest {
-                  ObjectMapper mapper;
+                                class PersonResourceTest {
+                                    ObjectMapper mapper;
 
-                  ObjectMapperConfig config() {
-                      return new ObjectMapperConfig().defaultObjectMapperType(ObjectMapperType.JACKSON_2);
-                  }
-              }
-              """,
-            """
-              import tools.jackson.databind.ObjectMapper;
-              import io.restassured.config.ObjectMapperConfig;
-              import io.restassured.mapper.ObjectMapperType;
+                                    ObjectMapperConfig config() {
+                                        return new ObjectMapperConfig().defaultObjectMapperType(ObjectMapperType.JACKSON_2);
+                                    }
+                                }
+                                """,
+                        """
+                                import tools.jackson.databind.ObjectMapper;
+                                import io.restassured.config.ObjectMapperConfig;
+                                import io.restassured.mapper.ObjectMapperType;
 
-              class PersonResourceTest {
-                  ObjectMapper mapper;
+                                class PersonResourceTest {
+                                    ObjectMapper mapper;
 
-                  ObjectMapperConfig config() {
-                      return new ObjectMapperConfig().defaultObjectMapperType(ObjectMapperType.JACKSON_3);
-                  }
-              }
-              """
-          )
+                                    ObjectMapperConfig config() {
+                                        return new ObjectMapperConfig().defaultObjectMapperType(ObjectMapperType.JACKSON_3);
+                                    }
+                                }
+                                """
+                )
         );
     }
 }

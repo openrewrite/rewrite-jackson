@@ -70,8 +70,8 @@ public class CommentMutatorsInObjectMapperSubclasses extends Recipe {
             private boolean isMutator(J.MethodInvocation m) {
                 String name = m.getSimpleName();
                 return (name.startsWith("set") || MUTATORS.contains(name)) &&
-                       m.getMethodType() != null &&
-                       TypeUtils.isOfClassType(m.getMethodType().getDeclaringType(), OBJECT_MAPPER);
+                        m.getMethodType() != null &&
+                        TypeUtils.isOfClassType(m.getMethodType().getDeclaringType(), OBJECT_MAPPER);
             }
 
             private boolean callsOnItself(J.MethodInvocation m) {

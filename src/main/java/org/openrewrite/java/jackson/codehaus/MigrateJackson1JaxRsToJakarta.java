@@ -92,11 +92,11 @@ public class MigrateJackson1JaxRsToJakarta extends ScanningRecipe<MigrateJackson
 
     @Getter
     final String description = "In a module whose JAX-RS API is on the `jakarta` namespace, replaces `org.codehaus.jackson:jackson-jaxrs` with " +
-                               "`jackson-jakarta-rs-json-provider` and `jackson-xc` with " +
-                               "`jackson-module-jakarta-xmlbind-annotations` where its JAXB API is, and moves their types " +
-                               "there, rather than to the `javax` based counterparts that the rest of the migration " +
-                               "chooses. Where the API doesn't reach the module, such as in a Spring Boot 3 " +
-                               "application, decides by whether the module is on Jakarta EE 9 or Spring 6.";
+            "`jackson-jakarta-rs-json-provider` and `jackson-xc` with " +
+            "`jackson-module-jakarta-xmlbind-annotations` where its JAXB API is, and moves their types " +
+            "there, rather than to the `javax` based counterparts that the rest of the migration " +
+            "chooses. Where the API doesn't reach the module, such as in a Spring Boot 3 " +
+            "application, decides by whether the module is on Jakarta EE 9 or Spring 6.";
 
     public static class Accumulator {
         final List<ChangeDependency> changes = new ArrayList<>();
@@ -219,7 +219,7 @@ public class MigrateJackson1JaxRsToJakarta extends ScanningRecipe<MigrateJackson
         for (ResolvedDependency dependency : dependencies) {
             for (String[] artifact : API_ARTIFACTS) {
                 if (api.equals(artifact[0]) && artifact[1].equals(dependency.getGroupId()) &&
-                    StringUtils.matchesGlob(dependency.getArtifactId(), artifact[2])) {
+                        StringUtils.matchesGlob(dependency.getArtifactId(), artifact[2])) {
                     if (artifact[3] != null && atLeast(dependency.getVersion(), artifact[3])) {
                         jakarta = true;
                     } else {
@@ -229,7 +229,7 @@ public class MigrateJackson1JaxRsToJakarta extends ScanningRecipe<MigrateJackson
             }
             for (String[] artifact : JAKARTA_PLATFORM_ARTIFACTS) {
                 if (artifact[0].equals(dependency.getGroupId()) && artifact[1].equals(dependency.getArtifactId()) &&
-                    atLeast(dependency.getVersion(), artifact[2])) {
+                        atLeast(dependency.getVersion(), artifact[2])) {
                     jakartaPlatform = true;
                 }
             }
