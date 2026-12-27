@@ -347,6 +347,11 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
                    "`LocalDate` or `DateTime` instead, and register `com.fasterxml.jackson.datatype.joda.JodaModule` on " +
                    "the `ObjectMapper`.";
         }
+        if (type.startsWith("org.codehaus.jackson.xc.DomElementJsonDeserializer")) {
+            return "Jackson 2 deprecated its version of this class in `jackson-module-jaxb-annotations`. Read the DOM " +
+                   "element with a deserializer of your own, or from XML text with a subclass of " +
+                   "`com.fasterxml.jackson.databind.ext.DOMDeserializer`, which expects different JSON.";
+        }
         if (type.startsWith("org.codehaus.jackson.xc.DomElementJson")) {
             return "Jackson 2 deprecated its version of this class in `jackson-module-jaxb-annotations`. Write the DOM " +
                    "element with a serializer of your own, or as XML text with " +
