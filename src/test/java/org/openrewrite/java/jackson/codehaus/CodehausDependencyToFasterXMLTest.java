@@ -2798,8 +2798,8 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
               </project>
               """,
             spec -> spec.after(actual -> assertThat(actual)
-                        .contains("<!--~~(Jackson 2 is Java 8 bytecode from 2.13 on, and this build's enforceBytecodeVersion " +
-                                "allows only Java 7: raise the build to Java 8, or exclude Jackson 2 from the rule)~~>--><dependency>")
+                        .contains("<!--~~(This version of Jackson is Java 8 bytecode, but the build's `enforceBytecodeVersion` rule " +
+                                "allows at most Java 7. Raise the build to Java 8, or exclude Jackson 2 from the rule.)~~>--><dependency>")
                         .contains("<artifactId>jackson-databind</artifactId>").actual())
           )
         );
@@ -2890,7 +2890,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
               """,
             spec -> spec.after(actual -> assertThat(actual)
                         .contains("<artifactId>jackson-databind</artifactId>")
-                        .contains("<!--~~(maven-plugin-plugin 3.3 can't read the Java 21 classes of the newest Jackson 2").actual())
+                        .contains("<!--~~(`maven-plugin-plugin` 3.3 can't read the Java 21 classes in the newest Jackson 2").actual())
           )
         );
     }
@@ -2957,7 +2957,7 @@ class CodehausDependencyToFasterXMLTest implements RewriteTest {
                 """,
               spec -> spec.after(actual -> assertThat(actual)
                           .contains("<artifactId>jackson-databind</artifactId>")
-                          .contains("<!--~~(maven-plugin-plugin 3.4 can't read the Java 21 classes of the newest Jackson 2").actual())
+                          .contains("<!--~~(`maven-plugin-plugin` 3.4 can't read the Java 21 classes in the newest Jackson 2").actual())
             )
           )
         );

@@ -62,8 +62,8 @@ class FindJackson1TypesWithoutJackson2EquivalentTest implements RewriteTest {
 
               class Test {
                   ObjectMapper mapper = new ObjectMapper();
-                  /*~~(Jackson 2 has no CustomSerializerFactory: add the serializers to a com.fasterxml.jackson.databind.module.SimpleModule with addSerializer and register it with ObjectMapper.registerModule; addSerializer also applies to subclasses, where addSpecificMapping did not, so override findSerializer of the module's SimpleSerializers to keep a mapping exact)~~>*/CustomSerializerFactory factory = new /*~~(Jackson 2 has no CustomSerializerFactory: add the serializers to a com.fasterxml.jackson.databind.module.SimpleModule with addSerializer and register it with ObjectMapper.registerModule; addSerializer also applies to subclasses, where addSpecificMapping did not, so override findSerializer of the module's SimpleSerializers to keep a mapping exact)~~>*/CustomSerializerFactory();
-                  Object serializers = new /*~~(Jackson 2 handles Joda types in jackson-datatype-joda: register com.fasterxml.jackson.datatype.joda.JodaModule with ObjectMapper.registerModule, or name its serializers in com.fasterxml.jackson.datatype.joda.ser and .deser)~~>*/JodaSerializers().provide();
+                  /*~~(Jackson 2 has no `CustomSerializerFactory`. Add the serializers to a `com.fasterxml.jackson.databind.module.SimpleModule` with `addSerializer`, and register the module on the `ObjectMapper`. Unlike `addSpecificMapping`, `addSerializer` also applies to subclasses, so override `findSerializer` of the module's `SimpleSerializers` to keep a mapping exact.)~~>*/CustomSerializerFactory factory = new /*~~(Jackson 2 has no `CustomSerializerFactory`. Add the serializers to a `com.fasterxml.jackson.databind.module.SimpleModule` with `addSerializer`, and register the module on the `ObjectMapper`. Unlike `addSpecificMapping`, `addSerializer` also applies to subclasses, so override `findSerializer` of the module's `SimpleSerializers` to keep a mapping exact.)~~>*/CustomSerializerFactory();
+                  Object serializers = new /*~~(Jackson 2 handles Joda types in `jackson-datatype-joda`. Register its `com.fasterxml.jackson.datatype.joda.JodaModule` on the `ObjectMapper`, or use the classes in its `ser` and `deser` packages directly.)~~>*/JodaSerializers().provide();
               }
               """
           )
@@ -151,7 +151,7 @@ class FindJackson1TypesWithoutJackson2EquivalentTest implements RewriteTest {
 
               class CruxSerializerFactory extends BeanSerializerFactory {
                   CruxSerializerFactory() {
-                      super(new /*~~(Jackson 2 has no BeanSerializerFactory.ConfigImpl, which the migration named after its Jackson 1 counterpart. Jackson 2 has no counterpart of this serializer factory API: customize serialization with a com.fasterxml.jackson.databind.Module, such as a SimpleModule or a BeanSerializerModifier)~~>*/BeanSerializerFactory.ConfigImpl());
+                      super(new /*~~(The migration renamed this type to `BeanSerializerFactory.ConfigImpl`, which doesn't exist. Jackson 2 has no counterpart for this Jackson 1 serialization type. Customize serialization with a `com.fasterxml.jackson.databind.Module` instead, such as a `SimpleModule` with a `BeanSerializerModifier`.)~~>*/BeanSerializerFactory.ConfigImpl());
                   }
               }
               """
@@ -224,7 +224,7 @@ class FindJackson1TypesWithoutJackson2EquivalentTest implements RewriteTest {
 
               class Test {
                   void configure(SimpleModule module) {
-                      module.addDeserializer(Route.class, /*~~(com.acme.lib.RouteDeserializer is built on Jackson 1 (it extends org.codehaus.jackson.map.JsonDeserializer), and Jackson 2 can't use it: upgrade the dependency that declares it to a version built on Jackson 2, or replace it with a class of your own)~~>*/new RouteDeserializer());
+                      module.addDeserializer(Route.class, /*~~(`com.acme.lib.RouteDeserializer` is built on Jackson 1's `org.codehaus.jackson.map.JsonDeserializer`, so Jackson 2 can't use it. Upgrade the library it comes from to a version built on Jackson 2, or replace it with a class of your own.)~~>*/new RouteDeserializer());
                   }
               }
               """

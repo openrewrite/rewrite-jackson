@@ -209,9 +209,9 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
                 if (ownerType != null && m.getMethodType() != null && !m.isConstructor() &&
                     TypeUtils.isAssignableTo(PARSER_DELEGATE, ownerType) &&
                     TypeUtils.findOverriddenMethod(m.getMethodType()).isPresent()) {
-                    return m.withName(SearchResult.found(m.getName(), "Jackson 2's deserializers read values " +
-                            "through other parser methods than Jackson 1's, such as getValueAsString() and " +
-                            "getIntValue(), so this override may no longer see every value it checks or changes"));
+                    return m.withName(SearchResult.found(m.getName(), "Jackson 2's deserializers call " +
+                            "different parser methods than Jackson 1's did, such as `getValueAsString()` and " +
+                            "`getIntValue()`. This override may no longer see every value it checks or changes."));
                 }
                 return m;
             }
@@ -252,9 +252,9 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
                 if ("class".equals(f.getSimpleName()) && TypeUtils.isOfClassType(f.getTarget().getType(), PARSE_EXCEPTION) &&
                     !(getCursor().getParentTreeCursor().getValue() instanceof J.MethodInvocation &&
                       isMock(getCursor().getParentTreeCursor().getValue()))) {
-                    return SearchResult.found(f, "Jackson 2 reports some input that Jackson 1 rejected with a " +
-                            "JsonParseException, such as truncated JSON, with a JsonMappingException such as " +
-                            "MismatchedInputException instead");
+                    return SearchResult.found(f, "For some malformed input, such as truncated JSON, Jackson 2 throws a " +
+                            "`JsonMappingException` such as `MismatchedInputException` instead of a " +
+                            "`JsonParseException`.");
                 }
                 return f;
             }
@@ -283,7 +283,7 @@ public class FindJackson1CodeThatBehavesDifferentlyOnJackson2 extends ScanningRe
     }
 
     private static String mockMessage(String type) {
-        return "Jackson 2's " + type + " is final, which EasyMock and Mockito before 5 can't mock: use a real " +
-               "instance, or Mockito's inline mock maker, the default from Mockito 5";
+        return "`" + type + "` is final in Jackson 2, so EasyMock and Mockito before version 5 can't mock it. Use a " +
+               "real instance, or Mockito's inline mock maker, which is the default from Mockito 5.";
     }
 }

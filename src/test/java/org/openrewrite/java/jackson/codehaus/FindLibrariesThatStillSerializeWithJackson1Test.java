@@ -64,12 +64,12 @@ class FindLibrariesThatStillSerializeWithJackson1Test implements RewriteTest {
                   <artifactId>my-app</artifactId>
                   <version>1</version>
                   <dependencies>
-                      <!--~~(Serializes with Jackson 1, so it ignores the Jackson 2 annotations the migration moves the code to: RESTEasy's Jackson provider; replace it with resteasy-jackson2-provider)~~>--><dependency>
+                      <!--~~(RESTEasy's Jackson provider serializes with Jackson 1 and ignores the Jackson 2 annotations the migration adds. Replace it with `resteasy-jackson2-provider`.)~~>--><dependency>
                           <groupId>org.jboss.resteasy</groupId>
                           <artifactId>resteasy-jackson-provider</artifactId>
                           <version>2.3.3.Final</version>
                       </dependency>
-                      <!--~~(Serializes with Jackson 1, so it ignores the Jackson 2 annotations the migration moves the code to: Spring HATEOAS before 0.4; upgrade it to a version built on Jackson 2)~~>--><dependency>
+                      <!--~~(Spring HATEOAS before 0.4 serializes with Jackson 1 and ignores the Jackson 2 annotations the migration adds. Upgrade it to a version built on Jackson 2.)~~>--><dependency>
                           <groupId>org.springframework.hateoas</groupId>
                           <artifactId>spring-hateoas</artifactId>
                           <version>0.3.0.RELEASE</version>
@@ -132,7 +132,7 @@ class FindLibrariesThatStillSerializeWithJackson1Test implements RewriteTest {
                   <artifactId>my-app</artifactId>
                   <version>1</version>
                   <dependencies>
-                      <!--~~(Brings in org.springframework.hateoas:spring-hateoas:0.3.0.RELEASE, which serializes with Jackson 1, so it ignores the Jackson 2 annotations the migration moves the code to: Spring HATEOAS before 0.4; upgrade it to a version built on Jackson 2)~~>--><dependency>
+                      <!--~~(This dependency brings in `org.springframework.hateoas:spring-hateoas:0.3.0.RELEASE`. Spring HATEOAS before 0.4 serializes with Jackson 1 and ignores the Jackson 2 annotations the migration adds. Upgrade it to a version built on Jackson 2.)~~>--><dependency>
                           <groupId>org.springframework.data</groupId>
                           <artifactId>spring-data-rest-repository</artifactId>
                           <version>1.0.0.RELEASE</version>
@@ -195,7 +195,7 @@ class FindLibrariesThatStillSerializeWithJackson1Test implements RewriteTest {
                   <artifactId>my-app</artifactId>
                   <version>1</version>
                   <dependencies>
-                      <!--~~(Serializes with Jackson 1, so it ignores the Jackson 2 annotations the migration moves the code to: Dubbo's REST protocol, through RESTEasy's Jackson provider; replace that with resteasy-jackson2-provider)~~>--><dependency>
+                      <!--~~(Dubbo's REST protocol uses RESTEasy's Jackson provider, which serializes with Jackson 1 and ignores the Jackson 2 annotations the migration adds. Replace that provider with `resteasy-jackson2-provider`.)~~>--><dependency>
                           <groupId>org.apache.dubbo</groupId>
                           <artifactId>dubbo-rpc-rest</artifactId>
                           <version>2.7.23</version>
@@ -247,7 +247,7 @@ class FindLibrariesThatStillSerializeWithJackson1Test implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(actual -> assertThat(actual).contains("<!--~~(Serializes with Jackson 1").contains("RESTEasy's Jackson provider").actual())
+              spec -> spec.after(actual -> assertThat(actual).contains("<!--~~(RESTEasy's Jackson provider serializes with Jackson 1").actual())
             )
           ),
           mavenProject("dubbo-all",

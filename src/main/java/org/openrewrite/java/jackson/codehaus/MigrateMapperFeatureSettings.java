@@ -105,9 +105,9 @@ public class MigrateMapperFeatureSettings extends Recipe {
                             if (features.size() == 1) {
                                 return setSerializationInclusion(m, state, ctx);
                             }
-                            return SearchResult.found(m, "Jackson 2 has no WRITE_NULL_PROPERTIES: call " +
-                                                         "ObjectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL) " +
-                                                         "to leave out null properties, or JsonInclude.Include.ALWAYS to write them");
+                            return SearchResult.found(m, "Jackson 2 has no `WRITE_NULL_PROPERTIES`. Call " +
+                                                         "`ObjectMapper.setSerializationInclusion` with `JsonInclude.Include.NON_NULL` " +
+                                                         "to leave out null properties, or with `JsonInclude.Include.ALWAYS` to write them.");
                         }
                         if (mapperFeatures == 0) {
                             return m;
@@ -116,11 +116,11 @@ public class MigrateMapperFeatureSettings extends Recipe {
                         if (mapperFeatures == features.size() && stable && (state != null || CONFIGURE.matches(m))) {
                             return onOneConfig(m, config, features, state, ctx);
                         }
-                        return SearchResult.found(m, "In Jackson 2 this is a MapperFeature, which ObjectMapper applies to " +
-                                                     "serialization and deserialization alike: to keep it to " +
+                        return SearchResult.found(m, "In Jackson 2 this is a `MapperFeature`, which `ObjectMapper` applies to " +
+                                                     "both serialization and deserialization. To set it only for " +
                                                      (serialization ? "serialization" : "deserialization") +
-                                                     ", call mapper.setConfig(mapper.get" + config +
-                                                     "().with(MapperFeature...)) or without(MapperFeature...)");
+                                                     ", pass `mapper.get" + config + "().with(feature)` or " +
+                                                     "`.without(feature)` to `mapper.setConfig`.");
                     }
 
                     /**
@@ -229,8 +229,8 @@ public class MigrateMapperFeatureSettings extends Recipe {
                     }
 
                     private <T extends J> T markWriteNullProperties(T tree) {
-                        return SearchResult.found(tree, "Jackson 2 has no WRITE_NULL_PROPERTIES: leave out null properties " +
-                                                        "with ObjectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL)");
+                        return SearchResult.found(tree, "Jackson 2 has no `WRITE_NULL_PROPERTIES`. To leave out null properties, " +
+                                                        "call `ObjectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL)`.");
                     }
                 });
     }

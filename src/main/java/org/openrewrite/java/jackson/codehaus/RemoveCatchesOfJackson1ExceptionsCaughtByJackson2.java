@@ -51,9 +51,9 @@ public class RemoveCatchesOfJackson1ExceptionsCaughtByJackson2 extends Recipe {
                                "catch as already caught. A catch whose handling differs from the earlier catch's is " +
                                "marked rather than removed, so no handling is lost.";
 
-    private static final String DIFFERENT_HANDLER = "An earlier catch of a Jackson 2 exception covers this once the " +
-                                                    "Jackson 1 exception moves to Jackson 2, but handles it differently; " +
-                                                    "merge this handling into that catch by hand";
+    private static final String DIFFERENT_HANDLER = "After the migration, an earlier `catch` already covers an exception " +
+                                                    "caught here, which doesn't compile. The two handle it differently, " +
+                                                    "so merge them by hand.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {

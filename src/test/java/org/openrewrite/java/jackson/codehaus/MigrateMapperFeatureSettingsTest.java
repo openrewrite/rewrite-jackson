@@ -136,10 +136,10 @@ class MigrateMapperFeatureSettingsTest implements RewriteTest {
                   }
 
                   boolean configure(ObjectMapper mapper, boolean nulls) {
-                      /*~~(In Jackson 2 this is a MapperFeature, which ObjectMapper applies to serialization and deserialization alike: to keep it to serialization, call mapper.setConfig(mapper.getSerializationConfig().with(MapperFeature...)) or without(MapperFeature...))~~>*/mapper().configure(SerializationConfig.Feature.AUTO_DETECT_FIELDS, false);
-                      /*~~(In Jackson 2 this is a MapperFeature, which ObjectMapper applies to serialization and deserialization alike: to keep it to serialization, call mapper.setConfig(mapper.getSerializationConfig().with(MapperFeature...)) or without(MapperFeature...))~~>*/mapper.enable(SerializationConfig.Feature.AUTO_DETECT_FIELDS, SerializationConfig.Feature.INDENT_OUTPUT);
+                      /*~~(In Jackson 2 this is a `MapperFeature`, which `ObjectMapper` applies to both serialization and deserialization. To set it only for serialization, pass `mapper.getSerializationConfig().with(feature)` or `.without(feature)` to `mapper.setConfig`.)~~>*/mapper().configure(SerializationConfig.Feature.AUTO_DETECT_FIELDS, false);
+                      /*~~(In Jackson 2 this is a `MapperFeature`, which `ObjectMapper` applies to both serialization and deserialization. To set it only for serialization, pass `mapper.getSerializationConfig().with(feature)` or `.without(feature)` to `mapper.setConfig`.)~~>*/mapper.enable(SerializationConfig.Feature.AUTO_DETECT_FIELDS, SerializationConfig.Feature.INDENT_OUTPUT);
                       mapper.setSerializationInclusion(nulls ? JsonSerialize.Inclusion.ALWAYS : JsonSerialize.Inclusion.NON_NULL);
-                      return mapper.getSerializationConfig().isEnabled(/*~~(Jackson 2 has no WRITE_NULL_PROPERTIES: leave out null properties with ObjectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL))~~>*/SerializationConfig.Feature.WRITE_NULL_PROPERTIES);
+                      return mapper.getSerializationConfig().isEnabled(/*~~(Jackson 2 has no `WRITE_NULL_PROPERTIES`. To leave out null properties, call `ObjectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL)`.)~~>*/SerializationConfig.Feature.WRITE_NULL_PROPERTIES);
                   }
               }
               """

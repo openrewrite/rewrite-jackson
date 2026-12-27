@@ -106,8 +106,8 @@ class FindBytecodeChecksThatRejectJackson2 extends Recipe {
         }
 
         String message() {
-            return "Jackson 2 is Java 8 bytecode from 2.13 on, and this build's enforceBytecodeVersion allows only " +
-                   allowed + ": raise the build to Java 8, or exclude Jackson 2 from the rule";
+            return "This version of Jackson is Java 8 bytecode, but the build's `enforceBytecodeVersion` rule allows " +
+                   "at most " + allowed + ". Raise the build to Java 8, or exclude Jackson 2 from the rule.";
         }
 
         /**

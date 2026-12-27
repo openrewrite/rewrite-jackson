@@ -31,8 +31,9 @@ import org.openrewrite.xml.tree.Xml;
  */
 class FindOptionalJackson1 extends ScanningRecipe<WithoutOptionalJackson1.Accumulator> {
 
-    private static final String LEFT_ON_JACKSON_1 = "Jackson 1 is optional in this module or one it depends on, most " +
-                                                    "likely one of several JSON libraries, so the migration leaves ";
+    private static final String BECAUSE_OPTIONAL = " because Jackson 1 is optional in this module or one it depends on, " +
+                                                   "probably as one of several JSON libraries. Decide whether to keep " +
+                                                   "Jackson 1 support or drop it.";
 
     @Getter
     final String displayName = "Find optional Jackson Codehaus (legacy)";
@@ -91,9 +92,9 @@ class FindOptionalJackson1 extends ScanningRecipe<WithoutOptionalJackson1.Accumu
                 if (isDependencyTag() &&
                     CodehausDependencyToFasterXML.CODEHAUS.equals(getResolutionResult().getPom().getValue(t.getChildValue("groupId").orElse(null))) &&
                     "true".equals(getResolutionResult().getPom().getValue(t.getChildValue("optional").orElse(null)))) {
-                    return SearchResult.found(t, "This library offers Jackson 1 as an optional choice, most likely " +
-                                                 "beside other JSON libraries, so the migration leaves this module and " +
-                                                 "its Jackson 1 adapter on Jackson 1: drop Jackson 1 support, or keep it");
+                    return SearchResult.found(t, "The migration left this module on Jackson 1 because the dependency is " +
+                                                 "optional here, probably as one of several JSON libraries. Decide " +
+                                                 "whether to keep Jackson 1 support or drop it.");
                 }
                 return t;
             }
@@ -106,14 +107,13 @@ class FindOptionalJackson1 extends ScanningRecipe<WithoutOptionalJackson1.Accumu
             public J.CompilationUnit visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
                 J.CompilationUnit c = super.visitCompilationUnit(cu, ctx);
                 return c.withImports(ListUtils.map(c.getImports(), i -> i.getPackageName().startsWith("org.codehaus.jackson") ?
-                        SearchResult.found(i, LEFT_ON_JACKSON_1 + "this file on Jackson 1: drop it, or keep it") : i));
+                        SearchResult.found(i, "The migration left this file on Jackson 1" + BECAUSE_OPTIONAL) : i));
             }
 
             @Override
             public J.Literal visitLiteral(J.Literal literal, ExecutionContext ctx) {
                 return MigrateJackson1ClassNamesInStrings.namesJackson1(literal, getCursor()) ?
-                        SearchResult.found(literal, LEFT_ON_JACKSON_1 + "the Jackson 1 adapter this loads in place: " +
-                                                    "drop it, or keep it") :
+                        SearchResult.found(literal, "The migration left this Jackson 1 name as it is" + BECAUSE_OPTIONAL) :
                         literal;
             }
         };

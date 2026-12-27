@@ -95,7 +95,7 @@ class FindJackson1CodeThatBehavesDifferentlyOnJackson2Test implements RewriteTes
                   }
 
                   @Override
-                  public String /*~~(Jackson 2's deserializers read values through other parser methods than Jackson 1's, such as getValueAsString() and getIntValue(), so this override may no longer see every value it checks or changes)~~>*/getText() throws IOException {
+                  public String /*~~(Jackson 2's deserializers call different parser methods than Jackson 1's did, such as `getValueAsString()` and `getIntValue()`. This override may no longer see every value it checks or changes.)~~>*/getText() throws IOException {
                       return check(super.getText());
                   }
 
@@ -140,7 +140,7 @@ class FindJackson1CodeThatBehavesDifferentlyOnJackson2Test implements RewriteTes
                   JsonParser wrap(JsonParser parser) {
                       return new JsonParserDelegate(parser) {
                           @Override
-                          public String /*~~(Jackson 2's deserializers read values through other parser methods than Jackson 1's, such as getValueAsString() and getIntValue(), so this override may no longer see every value it checks or changes)~~>*/getText() throws IOException {
+                          public String /*~~(Jackson 2's deserializers call different parser methods than Jackson 1's did, such as `getValueAsString()` and `getIntValue()`. This override may no longer see every value it checks or changes.)~~>*/getText() throws IOException {
                               return delegate.getText().trim();
                           }
                       };
@@ -176,10 +176,10 @@ class FindJackson1CodeThatBehavesDifferentlyOnJackson2Test implements RewriteTes
               import org.mockito.Mockito;
 
               class ConfigTest {
-                  /*~~(Jackson 2's DeserializationConfig is final, which EasyMock and Mockito before 5 can't mock: use a real instance, or Mockito's inline mock maker, the default from Mockito 5)~~>*/@Mock
+                  /*~~(`DeserializationConfig` is final in Jackson 2, so EasyMock and Mockito before version 5 can't mock it. Use a real instance, or Mockito's inline mock maker, which is the default from Mockito 5.)~~>*/@Mock
                   DeserializationConfig deserializationConfig;
 
-                  SerializationConfig serializationConfig = /*~~(Jackson 2's SerializationConfig is final, which EasyMock and Mockito before 5 can't mock: use a real instance, or Mockito's inline mock maker, the default from Mockito 5)~~>*/Mockito.mock(SerializationConfig.class);
+                  SerializationConfig serializationConfig = /*~~(`SerializationConfig` is final in Jackson 2, so EasyMock and Mockito before version 5 can't mock it. Use a real instance, or Mockito's inline mock maker, which is the default from Mockito 5.)~~>*/Mockito.mock(SerializationConfig.class);
               }
               """
           )
@@ -208,7 +208,7 @@ class FindJackson1CodeThatBehavesDifferentlyOnJackson2Test implements RewriteTes
               import org.codehaus.jackson.map.ObjectMapper;
 
               class ReadTest {
-                  Class<? extends Exception> expected = /*~~(Jackson 2 reports some input that Jackson 1 rejected with a JsonParseException, such as truncated JSON, with a JsonMappingException such as MismatchedInputException instead)~~>*/JsonParseException.class;
+                  Class<? extends Exception> expected = /*~~(For some malformed input, such as truncated JSON, Jackson 2 throws a `JsonMappingException` such as `MismatchedInputException` instead of a `JsonParseException`.)~~>*/JsonParseException.class;
 
                   void read() throws Exception {
                       new ObjectMapper().readTree("{");

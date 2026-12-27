@@ -115,7 +115,7 @@ class MigrateGetValueAsTextNullChecksTest implements RewriteTest {
 
               class Test {
                   String text(JsonNode node) {
-                      String text = /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, which the null check of this variable relies on)~~>*/node.get("id").getValueAsText();
+                      String text = /*~~(Jackson 2's `asText()` returns `""` for an object or array node, where `getValueAsText()` returned `null`. The null check on this variable won't catch that case anymore.)~~>*/node.get("id").getValueAsText();
                       return text == null ? "none" : text;
                   }
               }
@@ -172,11 +172,11 @@ class MigrateGetValueAsTextNullChecksTest implements RewriteTest {
                   String id = null;
 
                   String text(JsonNode node) {
-                      return /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, and this value is returned or kept in a field, where other code may check it for null)~~>*/node.get("id").getValueAsText();
+                      return /*~~(Jackson 2's `asText()` returns `""` for an object or array node, where `getValueAsText()` returned `null`. This value is returned or stored in a field, so other code may still check it for `null`.)~~>*/node.get("id").getValueAsText();
                   }
                   void keep(JsonNode node) {
-                      name = /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, and this value is returned or kept in a field, where other code may check it for null)~~>*/node.get("name").getValueAsText();
-                      this.id = /*~~(Jackson 2's `asText()` returns "" where `getValueAsText()` returned null for an object or array node, and this value is returned or kept in a field, where other code may check it for null)~~>*/node.get("id").getValueAsText();
+                      name = /*~~(Jackson 2's `asText()` returns `""` for an object or array node, where `getValueAsText()` returned `null`. This value is returned or stored in a field, so other code may still check it for `null`.)~~>*/node.get("name").getValueAsText();
+                      this.id = /*~~(Jackson 2's `asText()` returns `""` for an object or array node, where `getValueAsText()` returned `null`. This value is returned or stored in a field, so other code may still check it for `null`.)~~>*/node.get("id").getValueAsText();
                   }
               }
               """

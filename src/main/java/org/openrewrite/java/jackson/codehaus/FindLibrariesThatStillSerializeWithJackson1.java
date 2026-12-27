@@ -39,8 +39,8 @@ import static java.util.Collections.emptySet;
  */
 public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
 
-    private static final String SERIALIZES = "Serializes with Jackson 1, so it ignores the Jackson 2 annotations the " +
-                                             "migration moves the code to: ";
+    private static final String SERIALIZES = " serializes with Jackson 1 and ignores the Jackson 2 annotations the " +
+                                             "migration adds. ";
 
     @Getter
     final String displayName = "Find libraries that still serialize with Jackson Codehaus (legacy)";
@@ -121,8 +121,8 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
                 message = dubboRestMessage(library, modules);
             }
             if (message != null) {
-                return "Brings in " + library.getGroupId() + ":" + library.getArtifactId() + ":" + library.getVersion() +
-                       ", which s" + message.substring(1);
+                return "This dependency brings in `" + library.getGroupId() + ":" + library.getArtifactId() + ":" +
+                       library.getVersion() + "`. " + message;
             }
         }
         return null;
@@ -132,25 +132,25 @@ public class FindLibrariesThatStillSerializeWithJackson1 extends Recipe {
         if ("dubbo-rpc-rest".equals(dependency.getArtifactId()) &&
             !modules.contains(dependency.getGroupId() + ":" + dependency.getArtifactId()) &&
             dependency.findDependency("org.jboss.resteasy", "resteasy-jackson-provider") != null) {
-            return SERIALIZES + "Dubbo's REST protocol, through RESTEasy's Jackson provider; replace that with " +
-                   "resteasy-jackson2-provider";
+            return "Dubbo's REST protocol uses RESTEasy's Jackson provider, which" + SERIALIZES + "Replace that " +
+                   "provider with `resteasy-jackson2-provider`.";
         }
         return null;
     }
 
     private static @Nullable String message(@Nullable String groupId, String artifactId, @Nullable String version) {
-        String library;
         if ("org.jboss.resteasy".equals(groupId) && "resteasy-jackson-provider".equals(artifactId)) {
-            library = "RESTEasy's Jackson provider; replace it with resteasy-jackson2-provider";
-        } else if ("com.sun.jersey".equals(groupId) && "jersey-json".equals(artifactId)) {
-            library = "Jersey 1's JSON support; register Jackson 2's JacksonJsonProvider from jackson-jaxrs-json-provider instead";
-        } else if ("org.springframework.hateoas".equals(groupId) && "spring-hateoas".equals(artifactId) &&
-                   version != null && version.startsWith("0.") && minor(version) < 4) {
-            library = "Spring HATEOAS before 0.4; upgrade it to a version built on Jackson 2";
-        } else {
-            return null;
+            return "RESTEasy's Jackson provider" + SERIALIZES + "Replace it with `resteasy-jackson2-provider`.";
         }
-        return SERIALIZES + library;
+        if ("com.sun.jersey".equals(groupId) && "jersey-json".equals(artifactId)) {
+            return "Jersey 1's JSON support" + SERIALIZES + "Register Jackson 2's `JacksonJsonProvider` from " +
+                   "`jackson-jaxrs-json-provider` instead.";
+        }
+        if ("org.springframework.hateoas".equals(groupId) && "spring-hateoas".equals(artifactId) &&
+            version != null && version.startsWith("0.") && minor(version) < 4) {
+            return "Spring HATEOAS before 0.4" + SERIALIZES + "Upgrade it to a version built on Jackson 2.";
+        }
+        return null;
     }
 
     private static int minor(String version) {

@@ -108,7 +108,9 @@ public class FindJsonSetterNullsAsEmptyCollections extends Recipe {
                         }
 
                         if (!Boolean.TRUE.equals(addJsonIgnore)) {
-                            return SearchResult.found(vd, "Verify this field should be serialized; `@JsonIgnore` may have been removed here");
+                            return SearchResult.found(vd, "Versions 1.17.0 to 1.28.0 of rewrite-jackson replaced `@JsonIgnore` with " +
+                                                          "this annotation on fields like this one. Put `@JsonIgnore` back if the " +
+                                                          "field should stay out of the JSON.");
                         }
                         return restoreJsonIgnore(vd, nullsAsEmpty, ctx);
                     }

@@ -465,7 +465,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   }
                   """,
                 """
-                  /*~~(Jackson 1 is optional in this module or one it depends on, most likely one of several JSON libraries, so the migration leaves this file on Jackson 1: drop it, or keep it)~~>*/import org.codehaus.jackson.map.ObjectMapper;
+                  /*~~(The migration left this file on Jackson 1 because Jackson 1 is optional in this module or one it depends on, probably as one of several JSON libraries. Decide whether to keep Jackson 1 support or drop it.)~~>*/import org.codehaus.jackson.map.ObjectMapper;
 
                   class Jackson1Parser {
                       Object parse(String json) throws Exception {
@@ -491,7 +491,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   class Parsers {
                       static boolean jackson1() {
                           try {
-                              Class.forName(/*~~(Jackson 1 is optional in this module or one it depends on, most likely one of several JSON libraries, so the migration leaves the Jackson 1 adapter this loads in place: drop it, or keep it)~~>*/"org.codehaus.jackson.map.ObjectMapper");
+                              Class.forName(/*~~(The migration left this Jackson 1 name as it is because Jackson 1 is optional in this module or one it depends on, probably as one of several JSON libraries. Decide whether to keep Jackson 1 support or drop it.)~~>*/"org.codehaus.jackson.map.ObjectMapper");
                               return true;
                           } catch (ClassNotFoundException e) {
                               return false;
@@ -538,7 +538,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                             <version>2.10.1</version>
                             <optional>true</optional>
                         </dependency>
-                        <!--~~(This library offers Jackson 1 as an optional choice, most likely beside other JSON libraries, so the migration leaves this module and its Jackson 1 adapter on Jackson 1: drop Jackson 1 support, or keep it)~~>--><dependency>
+                        <!--~~(The migration left this module on Jackson 1 because the dependency is optional here, probably as one of several JSON libraries. Decide whether to keep Jackson 1 support or drop it.)~~>--><dependency>
                             <groupId>org.codehaus.jackson</groupId>
                             <artifactId>jackson-mapper-asl</artifactId>
                             <version>1.9.13</version>
@@ -598,7 +598,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                 }
                 """,
               """
-                /*~~(Jackson 1 is optional in this module or one it depends on, most likely one of several JSON libraries, so the migration leaves this file on Jackson 1: drop it, or keep it)~~>*/import org.codehaus.jackson.map.ObjectMapper;
+                /*~~(The migration left this file on Jackson 1 because Jackson 1 is optional in this module or one it depends on, probably as one of several JSON libraries. Decide whether to keep Jackson 1 support or drop it.)~~>*/import org.codehaus.jackson.map.ObjectMapper;
 
                 class Jackson1Parser {
                     Object parse(String json) throws Exception {
@@ -637,7 +637,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                     </parent>
                     <artifactId>my-lib</artifactId>
                     <dependencies>
-                        <!--~~(This library offers Jackson 1 as an optional choice, most likely beside other JSON libraries, so the migration leaves this module and its Jackson 1 adapter on Jackson 1: drop Jackson 1 support, or keep it)~~>--><dependency>
+                        <!--~~(The migration left this module on Jackson 1 because the dependency is optional here, probably as one of several JSON libraries. Decide whether to keep Jackson 1 support or drop it.)~~>--><dependency>
                             <groupId>org.codehaus.jackson</groupId>
                             <artifactId>jackson-mapper-asl</artifactId>
                             <optional>true</optional>
@@ -835,8 +835,8 @@ class CodehausToFasterXMLTest implements RewriteTest {
                     </dependencies>
                 </project>
                 """,
-              spec -> spec.after(pom -> assertThat(pom).containsPattern("<!--~~\\(jackson-datatype-joda 2\\.\\d+\\.\\d+ depends on joda-time [\\d.]+, " +
-                          "but this module resolves joda-time 2\\.0, [^)]*\\)~~>--><dependency>\\s*" +
+              spec -> spec.after(pom -> assertThat(pom).containsPattern("<!--~~\\(`jackson-datatype-joda` 2\\.\\d+\\.\\d+ depends on `joda-time` [\\d.]+, " +
+                          "but this module resolves 2\\.0, [^)]*\\)~~>--><dependency>\\s*" +
                           "<groupId>com\\.fasterxml\\.jackson\\.datatype</groupId>\\s*" +
                           "<artifactId>jackson-datatype-joda</artifactId>").actual())
             )
@@ -923,7 +923,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                 }
               }
               """,
-            spec -> spec.after(actual -> assertThat(actual).containsPattern("/\\*~~\\(Scala reserves `with` as a keyword[^)]*\\)~~>\\*/m\\.getSerializationConfig\\.with\\(").actual())
+            spec -> spec.after(actual -> assertThat(actual).containsPattern("/\\*~~\\(`with` is a keyword in Scala, so this call doesn't compile\\. Put backticks around the method name\\.\\)~~>\\*/m\\.getSerializationConfig\\.with\\(").actual())
           )
         );
     }
@@ -965,7 +965,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
                           return objectMapper;
                       }
                   }
-                  """.formatted("/*~~(Jackson 1 is optional in this module or one it depends on, most likely one of several JSON libraries, so the migration leaves this file on Jackson 1: drop it, or keep it)~~>*/")
+                  """.formatted("/*~~(The migration left this file on Jackson 1 because Jackson 1 is optional in this module or one it depends on, probably as one of several JSON libraries. Decide whether to keep Jackson 1 support or drop it.)~~>*/")
               )
             ),
             //language=xml
@@ -1212,7 +1212,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
               }
               """,
             """
-              /*~~(This is a copy of Jackson 1's own source, which the migration leaves in place, though it no longer compiles where it needs the Jackson 1 artifacts the migration removes: remove it, or port what it changes to Jackson 2 by hand)~~>*/package org.codehaus.jackson.util;
+              /*~~(The migration left this copy of Jackson 1's own source in place. It won't compile where it needs the Jackson 1 dependencies the migration removed. Remove the copy, or port what it changes to Jackson 2 by hand.)~~>*/package org.codehaus.jackson.util;
 
               import org.codehaus.jackson.JsonParser;
 
@@ -1243,8 +1243,8 @@ class CodehausToFasterXMLTest implements RewriteTest {
             """
               package gov.nasa.json;
 
-              /*~~(This file uses a copy of Jackson 1's own source, which the migration leaves in place, so it leaves this file on Jackson 1 too)~~>*/import org.codehaus.jackson.JsonParser;
-              /*~~(This file uses a copy of Jackson 1's own source, which the migration leaves in place, so it leaves this file on Jackson 1 too)~~>*/import org.codehaus.jackson.util.JsonParserDelegate;
+              /*~~(The migration left this file on Jackson 1 because it uses a copy of Jackson 1's own source in this repository.)~~>*/import org.codehaus.jackson.JsonParser;
+              /*~~(The migration left this file on Jackson 1 because it uses a copy of Jackson 1's own source in this repository.)~~>*/import org.codehaus.jackson.util.JsonParserDelegate;
 
               class Lenient extends JsonParserDelegate {
                   Lenient(JsonParser d) {
@@ -2106,10 +2106,10 @@ class CodehausToFasterXMLTest implements RewriteTest {
               import org.joda.time.DateMidnight;
 
               class Test {
-                  @JsonSerialize(using = /*~~(Joda deprecated DateMidnight, and jackson-datatype-joda its serializers with it: hold the value in a LocalDate or DateTime, and register com.fasterxml.jackson.datatype.joda.JodaModule with ObjectMapper.registerModule)~~>*/JodaSerializers.DateMidnightSerializer.class)
+                  @JsonSerialize(using = /*~~(Joda deprecated `DateMidnight`, and `jackson-datatype-joda` deprecated its serializers for it. Use a `LocalDate` or `DateTime` instead, and register `com.fasterxml.jackson.datatype.joda.JodaModule` on the `ObjectMapper`.)~~>*/JodaSerializers.DateMidnightSerializer.class)
                   DateMidnight day;
 
-                  /*~~(Jackson 2 deprecated its counterpart in jackson-module-jaxb-annotations: write the DOM element with a serializer of your own, or as XML text with com.fasterxml.jackson.databind.ext.DOMSerializer, which changes the JSON)~~>*/DomElementJsonSerializer serializer = new /*~~(Jackson 2 deprecated its counterpart in jackson-module-jaxb-annotations: write the DOM element with a serializer of your own, or as XML text with com.fasterxml.jackson.databind.ext.DOMSerializer, which changes the JSON)~~>*/DomElementJsonSerializer();
+                  /*~~(Jackson 2 deprecated its version of this class in `jackson-module-jaxb-annotations`. Write the DOM element with a serializer of your own, or as XML text with `com.fasterxml.jackson.databind.ext.DOMSerializer`, which changes the JSON.)~~>*/DomElementJsonSerializer serializer = new /*~~(Jackson 2 deprecated its version of this class in `jackson-module-jaxb-annotations`. Write the DOM element with a serializer of your own, or as XML text with `com.fasterxml.jackson.databind.ext.DOMSerializer`, which changes the JSON.)~~>*/DomElementJsonSerializer();
               }
               """
           )
@@ -2156,7 +2156,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
 
               class Props {
                   JsonNode prop(Schema schema) {
-                      return /*~~(org.apache.avro.Schema.getJsonProp is declared with the Jackson 1 type org.codehaus.jackson.JsonNode, which stays Jackson 1 while the code around it moves to Jackson 2, so this code no longer compiles after the migration: upgrade the library that declares it to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here, such as through their JSON text)~~>*/schema.getJsonProp("x");
+                      return /*~~(`org.apache.avro.Schema.getJsonProp` is declared with Jackson 1's `org.codehaus.jackson.JsonNode`, so this code won't compile after the migration to Jackson 2. Upgrade the library to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here, for instance through their JSON text.)~~>*/schema.getJsonProp("x");
                   }
               }
               """
@@ -2261,7 +2261,7 @@ class CodehausToFasterXMLTest implements RewriteTest {
               class Endpoints {
                   void configure(ObjectMapper objectMapper) {
                       SimpleModule module = new SimpleModule("RouteDeserializer", Version.unknownVersion());
-                      module.addDeserializer(Route.class, /*~~(com.acme.lib.RouteDeserializer is built on Jackson 1 (it extends org.codehaus.jackson.map.JsonDeserializer), and Jackson 2 can't use it: upgrade the dependency that declares it to a version built on Jackson 2, or replace it with a class of your own)~~>*/new RouteDeserializer());
+                      module.addDeserializer(Route.class, /*~~(`com.acme.lib.RouteDeserializer` is built on Jackson 1's `org.codehaus.jackson.map.JsonDeserializer`, so Jackson 2 can't use it. Upgrade the library it comes from to a version built on Jackson 2, or replace it with a class of your own.)~~>*/new RouteDeserializer());
                       objectMapper.registerModule(module);
                   }
               }
@@ -2404,8 +2404,8 @@ class CodehausToFasterXMLTest implements RewriteTest {
                   private final ObjectMapper objectMapper = new ObjectMapper();
 
                   JsonMetadataParser() {
-                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addMixInAnnotations: Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper)~~>*/objectMapper.getDeserializationConfig().addMixInAnnotations(MetadataType.class, MetadataTypeMixin.class);
-                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addMixInAnnotations: Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper)~~>*/objectMapper.getDeserializationConfig().addMixInAnnotations(ListMetadataType.class, ListMetadataTypeMixin.class);
+                      /*~~(Jackson 2's `DeserializationConfig` is immutable and has no `addMixInAnnotations` method. Jackson 2 applies a mapper's mix-ins to both serialization and deserialization. If that's fine here, call `ObjectMapper.addMixIn(Class<?>, Class<?>)` instead.)~~>*/objectMapper.getDeserializationConfig().addMixInAnnotations(MetadataType.class, MetadataTypeMixin.class);
+                      /*~~(Jackson 2's `DeserializationConfig` is immutable and has no `addMixInAnnotations` method. Jackson 2 applies a mapper's mix-ins to both serialization and deserialization. If that's fine here, call `ObjectMapper.addMixIn(Class<?>, Class<?>)` instead.)~~>*/objectMapper.getDeserializationConfig().addMixInAnnotations(ListMetadataType.class, ListMetadataTypeMixin.class);
                   }
 
                   static class MetadataType {}
@@ -2697,8 +2697,8 @@ class CodehausToFasterXMLTest implements RewriteTest {
 
               class Test {
                   ObjectMapper mapper = new ObjectMapper();
-                  /*~~(Jackson 2 has no CustomSerializerFactory: add the serializers to a com.fasterxml.jackson.databind.module.SimpleModule with addSerializer and register it with ObjectMapper.registerModule; addSerializer also applies to subclasses, where addSpecificMapping did not, so override findSerializer of the module's SimpleSerializers to keep a mapping exact)~~>*/CustomSerializerFactory factory = new /*~~(Jackson 2 has no CustomSerializerFactory: add the serializers to a com.fasterxml.jackson.databind.module.SimpleModule with addSerializer and register it with ObjectMapper.registerModule; addSerializer also applies to subclasses, where addSpecificMapping did not, so override findSerializer of the module's SimpleSerializers to keep a mapping exact)~~>*/CustomSerializerFactory();
-                  Class<?> serializers = /*~~(Jackson 2 handles Joda types in jackson-datatype-joda: register com.fasterxml.jackson.datatype.joda.JodaModule with ObjectMapper.registerModule, or name its serializers in com.fasterxml.jackson.datatype.joda.ser and .deser)~~>*/JodaSerializers.class;
+                  /*~~(Jackson 2 has no `CustomSerializerFactory`. Add the serializers to a `com.fasterxml.jackson.databind.module.SimpleModule` with `addSerializer`, and register the module on the `ObjectMapper`. Unlike `addSpecificMapping`, `addSerializer` also applies to subclasses, so override `findSerializer` of the module's `SimpleSerializers` to keep a mapping exact.)~~>*/CustomSerializerFactory factory = new /*~~(Jackson 2 has no `CustomSerializerFactory`. Add the serializers to a `com.fasterxml.jackson.databind.module.SimpleModule` with `addSerializer`, and register the module on the `ObjectMapper`. Unlike `addSpecificMapping`, `addSerializer` also applies to subclasses, so override `findSerializer` of the module's `SimpleSerializers` to keep a mapping exact.)~~>*/CustomSerializerFactory();
+                  Class<?> serializers = /*~~(Jackson 2 handles Joda types in `jackson-datatype-joda`. Register its `com.fasterxml.jackson.datatype.joda.JodaModule` on the `ObjectMapper`, or use the classes in its `ser` and `deser` packages directly.)~~>*/JodaSerializers.class;
               }
               """
           )

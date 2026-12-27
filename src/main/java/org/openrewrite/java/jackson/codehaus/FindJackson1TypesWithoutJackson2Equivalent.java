@@ -125,14 +125,14 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
                 if (cu.getPackageDeclaration() != null &&
                     (cu.getPackageDeclaration().getPackageName() + ".").startsWith("org.codehaus.jackson.")) {
                     return cu.withPackageDeclaration(SearchResult.found(cu.getPackageDeclaration(),
-                            "This is a copy of Jackson 1's own source, which the migration leaves in place, though " +
-                            "it no longer compiles where it needs the Jackson 1 artifacts the migration removes: " +
-                            "remove it, or port what it changes to Jackson 2 by hand"));
+                            "The migration left this copy of Jackson 1's own source in place. It won't compile " +
+                            "where it needs the Jackson 1 dependencies the migration removed. Remove the copy, or " +
+                            "port what it changes to Jackson 2 by hand."));
                 }
                 if (usesCopyOfJackson1(cu, acc.declared)) {
                     return cu.withImports(ListUtils.map(cu.getImports(), i -> i.getPackageName().startsWith("org.codehaus.jackson") ?
-                            SearchResult.found(i, "This file uses a copy of Jackson 1's own source, which the " +
-                                                  "migration leaves in place, so it leaves this file on Jackson 1 too") : i));
+                            SearchResult.found(i, "The migration left this file on Jackson 1 because it uses a copy " +
+                                                  "of Jackson 1's own source in this repository.") : i));
                 }
                 return super.visitCompilationUnit(cu, ctx);
             }
@@ -149,9 +149,9 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
                     }
                 }
                 if (jackson1 != null && n.getBody() == null) {
-                    return SearchResult.found(n, type.getFullyQualifiedName() + " is built on Jackson 1 (it extends " + jackson1 +
-                                                 "), and Jackson 2 can't use it: upgrade the dependency that declares it to a " +
-                                                 "version built on Jackson 2, or replace it with a class of your own");
+                    return SearchResult.found(n, "`" + type.getFullyQualifiedName() + "` is built on Jackson 1's `" + jackson1 +
+                                                 "`, so Jackson 2 can't use it. Upgrade the library it comes from to a " +
+                                                 "version built on Jackson 2, or replace it with a class of your own.");
                 }
                 return n;
             }
@@ -291,8 +291,8 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
             return advice(name);
         }
         if (isMissingJackson2NestedType(name, ctx)) {
-            return "Jackson 2 has no " + name.substring(name.lastIndexOf('.') + 1).replace('$', '.') +
-                   ", which the migration named after its Jackson 1 counterpart. " + advice(name);
+            return "The migration renamed this type to `" + name.substring(name.lastIndexOf('.') + 1).replace('$', '.') +
+                   "`, which doesn't exist. " + advice(name);
         }
         return null;
     }
@@ -343,43 +343,48 @@ public class FindJackson1TypesWithoutJackson2Equivalent extends ScanningRecipe<F
 
     static String advice(String type) {
         if (type.startsWith("org.codehaus.jackson.map.ext.Joda") && type.contains("DateMidnight")) {
-            return "Joda deprecated DateMidnight, and jackson-datatype-joda its serializers with it: hold the value in a " +
-                   "LocalDate or DateTime, and register com.fasterxml.jackson.datatype.joda.JodaModule with ObjectMapper.registerModule";
+            return "Joda deprecated `DateMidnight`, and `jackson-datatype-joda` deprecated its serializers for it. Use a " +
+                   "`LocalDate` or `DateTime` instead, and register `com.fasterxml.jackson.datatype.joda.JodaModule` on " +
+                   "the `ObjectMapper`.";
         }
         if (type.startsWith("org.codehaus.jackson.xc.DomElementJson")) {
-            return "Jackson 2 deprecated its counterpart in jackson-module-jaxb-annotations: write the DOM element with a " +
-                   "serializer of your own, or as XML text with com.fasterxml.jackson.databind.ext.DOMSerializer, which changes the JSON";
+            return "Jackson 2 deprecated its version of this class in `jackson-module-jaxb-annotations`. Write the DOM " +
+                   "element with a serializer of your own, or as XML text with " +
+                   "`com.fasterxml.jackson.databind.ext.DOMSerializer`, which changes the JSON.";
         }
         if (type.startsWith("org.codehaus.jackson.map.ext.Joda")) {
-            return "Jackson 2 handles Joda types in jackson-datatype-joda: register com.fasterxml.jackson.datatype.joda.JodaModule " +
-                   "with ObjectMapper.registerModule, or name its serializers in com.fasterxml.jackson.datatype.joda.ser and .deser";
+            return "Jackson 2 handles Joda types in `jackson-datatype-joda`. Register its " +
+                   "`com.fasterxml.jackson.datatype.joda.JodaModule` on the `ObjectMapper`, or use the classes in its " +
+                   "`ser` and `deser` packages directly.";
         }
         if ("org.codehaus.jackson.map.ser.CustomSerializerFactory".equals(type)) {
-            return "Jackson 2 has no CustomSerializerFactory: add the serializers to a com.fasterxml.jackson.databind.module.SimpleModule " +
-                   "with addSerializer and register it with ObjectMapper.registerModule; addSerializer also applies to subclasses, " +
-                   "where addSpecificMapping did not, so override findSerializer of the module's SimpleSerializers to keep a mapping exact";
+            return "Jackson 2 has no `CustomSerializerFactory`. Add the serializers to a " +
+                   "`com.fasterxml.jackson.databind.module.SimpleModule` with `addSerializer`, and register the module on the " +
+                   "`ObjectMapper`. Unlike `addSpecificMapping`, `addSerializer` also applies to subclasses, so override " +
+                   "`findSerializer` of the module's `SimpleSerializers` to keep a mapping exact.";
         }
         if ("org.codehaus.jackson.map.deser.CustomDeserializerFactory".equals(type)) {
-            return "Jackson 2 has no CustomDeserializerFactory: add the deserializers to a com.fasterxml.jackson.databind.module.SimpleModule " +
-                   "with addDeserializer and register it with ObjectMapper.registerModule";
+            return "Jackson 2 has no `CustomDeserializerFactory`. Add the deserializers to a " +
+                   "`com.fasterxml.jackson.databind.module.SimpleModule` with `addDeserializer`, and register the module on " +
+                   "the `ObjectMapper`.";
         }
         if (type.startsWith("org.codehaus.jackson.xc.XmlAdapterJson")) {
-            return "Jackson 2 applies @XmlJavaTypeAdapter through com.fasterxml.jackson.module.jaxb.JaxbAnnotationModule; register it, " +
-                   "or wrap the XmlAdapter in com.fasterxml.jackson.module.jaxb.AdapterConverter";
+            return "Jackson 2 applies `@XmlJavaTypeAdapter` through `com.fasterxml.jackson.module.jaxb.JaxbAnnotationModule`. " +
+                   "Register that module, or wrap the `XmlAdapter` in `com.fasterxml.jackson.module.jaxb.AdapterConverter`.";
         }
         if (type.endsWith("SerializerFactory") || type.contains("SerializerFactory$") || type.contains(".map.ser.")) {
-            return "Jackson 2 has no counterpart of this serializer factory API: customize serialization with a " +
-                   "com.fasterxml.jackson.databind.Module, such as a SimpleModule or a BeanSerializerModifier";
+            return "Jackson 2 has no counterpart for this Jackson 1 serialization type. Customize serialization with a " +
+                   "`com.fasterxml.jackson.databind.Module` instead, such as a `SimpleModule` with a `BeanSerializerModifier`.";
         }
         if (type.endsWith("DeserializerFactory") || type.contains("DeserializerFactory$") || type.contains(".map.deser.")) {
-            return "Jackson 2 has no counterpart of this deserializer factory API: customize deserialization with a " +
-                   "com.fasterxml.jackson.databind.Module, such as a SimpleModule or a BeanDeserializerModifier";
+            return "Jackson 2 has no counterpart for this Jackson 1 deserialization type. Customize deserialization with a " +
+                   "`com.fasterxml.jackson.databind.Module` instead, such as a `SimpleModule` with a `BeanDeserializerModifier`.";
         }
         if (type.contains("Config$Feature") || type.contains("Config")) {
-            return "Jackson 2 has no counterpart of this configuration type: configure the ObjectMapper with " +
-                   "com.fasterxml.jackson.databind.SerializationFeature, DeserializationFeature or MapperFeature";
+            return "Jackson 2 has no counterpart for this configuration type. Configure the `ObjectMapper` with " +
+                   "`SerializationFeature`, `DeserializationFeature` or `MapperFeature` from `com.fasterxml.jackson.databind`.";
         }
-        return "Jackson 2 has no counterpart of this Jackson 1 type: replace it with the Jackson 2 mechanism for the same purpose, " +
-               "usually a com.fasterxml.jackson.databind.Module";
+        return "Jackson 2 has no counterpart for this Jackson 1 type. Replace it with what Jackson 2 uses for the same purpose, " +
+               "usually a `com.fasterxml.jackson.databind.Module`.";
     }
 }

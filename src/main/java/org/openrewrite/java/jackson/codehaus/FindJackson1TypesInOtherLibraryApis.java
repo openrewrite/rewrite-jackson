@@ -145,10 +145,12 @@ public class FindJackson1TypesInOtherLibraryApis extends ScanningRecipe<Set<Stri
         if (jackson1 == null || onlyNullArguments) {
             return null;
         }
-        return owner.getFullyQualifiedName() + "." + method.getName() + " is declared with the Jackson 1 type " + jackson1 +
-               ", which stays Jackson 1 while the code around it moves to Jackson 2, so this code no longer compiles " +
-               "after the migration: upgrade the library that declares it to a version built on Jackson 2, or convert " +
-               "between the Jackson 1 and Jackson 2 types here, such as through their JSON text";
+        String declaration = "<constructor>".equals(method.getName()) ?
+                "This constructor of `" + owner.getFullyQualifiedName() + "`" :
+                "`" + owner.getFullyQualifiedName() + "." + method.getName() + "`";
+        return declaration + " is declared with Jackson 1's `" + jackson1 + "`, so this code won't compile after the " +
+               "migration to Jackson 2. Upgrade the library to a version built on Jackson 2, or convert between the " +
+               "Jackson 1 and Jackson 2 types here, for instance through their JSON text.";
     }
 
     /**

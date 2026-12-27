@@ -139,14 +139,14 @@ class FindJackson1TypesInOtherLibraryApisTest implements RewriteTest {
 
               class Props extends PropVisitor {
                   void copy(Schema schema) {
-                      JsonNode value = /*~~(org.apache.avro.Schema.getJsonProp is declared with the Jackson 1 type org.codehaus.jackson.JsonNode, which stays Jackson 1 while the code around it moves to Jackson 2, so this code no longer compiles after the migration: upgrade the library that declares it to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here, such as through their JSON text)~~>*/schema.getJsonProp("x");
-                      /*~~(org.apache.avro.Schema.addProp is declared with the Jackson 1 type org.codehaus.jackson.JsonNode, which stays Jackson 1 while the code around it moves to Jackson 2, so this code no longer compiles after the migration: upgrade the library that declares it to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here, such as through their JSON text)~~>*/schema.addProp("y", TextNode.valueOf("z"));
+                      JsonNode value = /*~~(`org.apache.avro.Schema.getJsonProp` is declared with Jackson 1's `org.codehaus.jackson.JsonNode`, so this code won't compile after the migration to Jackson 2. Upgrade the library to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here, for instance through their JSON text.)~~>*/schema.getJsonProp("x");
+                      /*~~(`org.apache.avro.Schema.addProp` is declared with Jackson 1's `org.codehaus.jackson.JsonNode`, so this code won't compile after the migration to Jackson 2. Upgrade the library to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here, for instance through their JSON text.)~~>*/schema.addProp("y", TextNode.valueOf("z"));
                       schema.addProp("y", "z");
                       schema.getName();
                   }
 
                   @Override
-                  public void /*~~(org.apache.avro.PropVisitor.visit is declared with the Jackson 1 type org.codehaus.jackson.JsonNode, which stays Jackson 1 while the code around it moves to Jackson 2, so this code no longer compiles after the migration: upgrade the library that declares it to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here, such as through their JSON text)~~>*/visit(JsonNode value) {
+                  public void /*~~(`org.apache.avro.PropVisitor.visit` is declared with Jackson 1's `org.codehaus.jackson.JsonNode`, so this code won't compile after the migration to Jackson 2. Upgrade the library to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here, for instance through their JSON text.)~~>*/visit(JsonNode value) {
                   }
               }
               """
@@ -181,11 +181,11 @@ class FindJackson1TypesInOtherLibraryApisTest implements RewriteTest {
 
               class Fields {
                   RecordSchema.Field field(RecordSchema schema) {
-                      return /*~~(org.apache.avro.seventeen.RecordSchema$Field.<constructor> is declared with the Jackson 1 type org.codehaus.jackson.JsonNode, which stays Jackson 1 while the code around it moves to Jackson 2, so this code no longer compiles after the migration: upgrade the library that declares it to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here, such as through their JSON text)~~>*/new RecordSchema.Field("count", schema, "a count", IntNode.valueOf(0));
+                      return /*~~(This constructor of `org.apache.avro.seventeen.RecordSchema$Field` is declared with Jackson 1's `org.codehaus.jackson.JsonNode`, so this code won't compile after the migration to Jackson 2. Upgrade the library to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here, for instance through their JSON text.)~~>*/new RecordSchema.Field("count", schema, "a count", IntNode.valueOf(0));
                   }
 
                   JsonNode defaultOf(RecordSchema.Field field) {
-                      return /*~~(org.apache.avro.seventeen.JsonProperties.getJsonProp is declared with the Jackson 1 type org.codehaus.jackson.JsonNode, which stays Jackson 1 while the code around it moves to Jackson 2, so this code no longer compiles after the migration: upgrade the library that declares it to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here, such as through their JSON text)~~>*/field.getJsonProp("default");
+                      return /*~~(`org.apache.avro.seventeen.JsonProperties.getJsonProp` is declared with Jackson 1's `org.codehaus.jackson.JsonNode`, so this code won't compile after the migration to Jackson 2. Upgrade the library to a version built on Jackson 2, or convert between the Jackson 1 and Jackson 2 types here, for instance through their JSON text.)~~>*/field.getJsonProp("default");
                   }
               }
               """
