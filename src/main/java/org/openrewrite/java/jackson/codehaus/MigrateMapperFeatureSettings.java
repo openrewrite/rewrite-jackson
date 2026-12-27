@@ -84,7 +84,7 @@ public class MigrateMapperFeatureSettings extends Recipe {
                         boolean serialization = TypeUtils.isOfClassType(m.getArguments().get(0).getType(), SERIALIZATION_FEATURE);
                         List<Expression> features = CONFIGURE.matches(m) ?
                                 m.getArguments().subList(0, 1) : m.getArguments();
-                        int mapperFeatures = 0;
+                        List<String> mapperFeatures = new ArrayList<>();
                         boolean writeNullProperties = false;
                         for (Expression feature : features) {
                             String name = constantName(feature);
@@ -92,7 +92,7 @@ public class MigrateMapperFeatureSettings extends Recipe {
                                 return m;
                             }
                             if (MAPPER_FEATURES.contains(name)) {
-                                mapperFeatures++;
+                                mapperFeatures.add("`" + name + "`");
                             } else if (serialization && WRITE_NULL_PROPERTIES.equals(name)) {
                                 writeNullProperties = true;
                             }
@@ -109,17 +109,23 @@ public class MigrateMapperFeatureSettings extends Recipe {
                                                          "`ObjectMapper.setSerializationInclusion` with `JsonInclude.Include.NON_NULL` " +
                                                          "to leave out null properties, or with `JsonInclude.Include.ALWAYS` to write them.");
                         }
-                        if (mapperFeatures == 0) {
+                        if (mapperFeatures.isEmpty()) {
                             return m;
                         }
                         String config = serialization ? "SerializationConfig" : "DeserializationConfig";
-                        if (mapperFeatures == features.size() && stable && (state != null || CONFIGURE.matches(m))) {
+                        boolean onlyMapperFeatures = mapperFeatures.size() == features.size();
+                        if (onlyMapperFeatures && stable && (state != null || CONFIGURE.matches(m))) {
                             return onOneConfig(m, config, features, state, ctx);
                         }
-                        return SearchResult.found(m, "In Jackson 2 this is a `MapperFeature`, which `ObjectMapper` applies to " +
-                                                     "both serialization and deserialization. To set it only for " +
-                                                     (serialization ? "serialization" : "deserialization") +
-                                                     ", pass `mapper.get" + config + "().with(feature)` or " +
+                        boolean one = mapperFeatures.size() == 1;
+                        String them = one ? "it" : "them";
+                        return SearchResult.found(m, "In Jackson 2 " + String.join(" and ", mapperFeatures) +
+                                                     (one ? " is a `MapperFeature`" : " are `MapperFeature` constants") +
+                                                     ", which `ObjectMapper` applies to " +
+                                                     "both serialization and deserialization. To set " + them + " only for " +
+                                                     (serialization ? "serialization" : "deserialization") + "," +
+                                                     (onlyMapperFeatures ? "" : " take " + them + " out of this call and") +
+                                                     " pass `mapper.get" + config + "().with(feature)` or " +
                                                      "`.without(feature)` to `mapper.setConfig`.");
                     }
 

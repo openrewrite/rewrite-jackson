@@ -120,6 +120,7 @@ class MigrateMapperFeatureSettingsTest implements RewriteTest {
                   boolean configure(ObjectMapper mapper, boolean nulls) {
                       mapper().configure(SerializationConfig.Feature.AUTO_DETECT_FIELDS, false);
                       mapper.enable(SerializationConfig.Feature.AUTO_DETECT_FIELDS, SerializationConfig.Feature.INDENT_OUTPUT);
+                      mapper().disable(SerializationConfig.Feature.AUTO_DETECT_FIELDS, SerializationConfig.Feature.AUTO_DETECT_GETTERS);
                       mapper.configure(SerializationConfig.Feature.WRITE_NULL_PROPERTIES, nulls);
                       return mapper.getSerializationConfig().isEnabled(SerializationConfig.Feature.WRITE_NULL_PROPERTIES);
                   }
@@ -136,8 +137,9 @@ class MigrateMapperFeatureSettingsTest implements RewriteTest {
                   }
 
                   boolean configure(ObjectMapper mapper, boolean nulls) {
-                      /*~~(In Jackson 2 this is a `MapperFeature`, which `ObjectMapper` applies to both serialization and deserialization. To set it only for serialization, pass `mapper.getSerializationConfig().with(feature)` or `.without(feature)` to `mapper.setConfig`.)~~>*/mapper().configure(SerializationConfig.Feature.AUTO_DETECT_FIELDS, false);
-                      /*~~(In Jackson 2 this is a `MapperFeature`, which `ObjectMapper` applies to both serialization and deserialization. To set it only for serialization, pass `mapper.getSerializationConfig().with(feature)` or `.without(feature)` to `mapper.setConfig`.)~~>*/mapper.enable(SerializationConfig.Feature.AUTO_DETECT_FIELDS, SerializationConfig.Feature.INDENT_OUTPUT);
+                      /*~~(In Jackson 2 `AUTO_DETECT_FIELDS` is a `MapperFeature`, which `ObjectMapper` applies to both serialization and deserialization. To set it only for serialization, pass `mapper.getSerializationConfig().with(feature)` or `.without(feature)` to `mapper.setConfig`.)~~>*/mapper().configure(SerializationConfig.Feature.AUTO_DETECT_FIELDS, false);
+                      /*~~(In Jackson 2 `AUTO_DETECT_FIELDS` is a `MapperFeature`, which `ObjectMapper` applies to both serialization and deserialization. To set it only for serialization, take it out of this call and pass `mapper.getSerializationConfig().with(feature)` or `.without(feature)` to `mapper.setConfig`.)~~>*/mapper.enable(SerializationConfig.Feature.AUTO_DETECT_FIELDS, SerializationConfig.Feature.INDENT_OUTPUT);
+                      /*~~(In Jackson 2 `AUTO_DETECT_FIELDS` and `AUTO_DETECT_GETTERS` are `MapperFeature` constants, which `ObjectMapper` applies to both serialization and deserialization. To set them only for serialization, pass `mapper.getSerializationConfig().with(feature)` or `.without(feature)` to `mapper.setConfig`.)~~>*/mapper().disable(SerializationConfig.Feature.AUTO_DETECT_FIELDS, SerializationConfig.Feature.AUTO_DETECT_GETTERS);
                       mapper.setSerializationInclusion(nulls ? JsonSerialize.Inclusion.ALWAYS : JsonSerialize.Inclusion.NON_NULL);
                       return mapper.getSerializationConfig().isEnabled(/*~~(Jackson 2 has no `WRITE_NULL_PROPERTIES`. To leave out null properties, call `ObjectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL)`.)~~>*/SerializationConfig.Feature.WRITE_NULL_PROPERTIES);
                   }
