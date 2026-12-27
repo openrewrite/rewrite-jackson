@@ -101,9 +101,9 @@ public class MigrateSerializationInclusion extends Recipe {
                                     .apply(getCursor(), m.getCoordinates().replace(), mapper, inclusion);
                         }
                         if ((WITH_INCLUSION.matches(m) || SET_INCLUSION.matches(m)) && !isArgumentOfRewrittenSetConfig()) {
-                            return SearchResult.found(m, "Jackson 2's SerializationConfig has no " + m.getSimpleName() +
-                                                         ": call ObjectMapper.setSerializationInclusion(JsonInclude.Include) " +
-                                                         "on the mapper, or ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value)");
+                            return SearchResult.found(m, "Jackson 2's `SerializationConfig` has no `" + m.getSimpleName() +
+                                                         "` method. Call `ObjectMapper.setSerializationInclusion(JsonInclude.Include)` " +
+                                                         "or `ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value)` instead.");
                         }
                         return m;
                     }

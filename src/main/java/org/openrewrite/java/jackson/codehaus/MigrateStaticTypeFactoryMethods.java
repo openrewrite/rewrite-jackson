@@ -88,8 +88,8 @@ public class MigrateStaticTypeFactoryMethods extends Recipe {
                 String instanceMethod = INSTANCE_METHODS.get(name);
                 if (instanceMethod == null || "type".equals(name) && m.getArguments().size() != 1) {
                     if ("fastSimpleType".equals(name) || "findParameterTypes".equals(name) || "type".equals(name)) {
-                        return SearchResult.found(m, "Jackson 2 has no static TypeFactory." + name + ": construct the " +
-                                                     "type with TypeFactory.defaultInstance().constructType or constructParametricType");
+                        return SearchResult.found(m, "Jackson 2 has no static `TypeFactory." + name + "` method. Build the " +
+                                                     "type with `constructType` or `constructParametricType` on `TypeFactory.defaultInstance()`.");
                     }
                     return m;
                 }

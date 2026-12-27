@@ -132,7 +132,7 @@ class RemoveCatchesOfJackson1ExceptionsCaughtByJackson2Test implements RewriteTe
                           new org.codehaus.jackson.map.ObjectMapper().writeValueAsString(value);
                       } catch (JsonProcessingException e) {
                           e.printStackTrace();
-                      } /*~~(An earlier catch of a Jackson 2 exception covers this once the Jackson 1 exception moves to Jackson 2, but handles it differently; merge this handling into that catch by hand)~~>*/catch (JsonMappingException e) {
+                      } /*~~(After the migration, an earlier `catch` already covers an exception caught here, which doesn't compile. The two handle it differently, so merge them by hand.)~~>*/catch (JsonMappingException e) {
                           throw new IllegalArgumentException(e);
                       } catch (IOException e) {
                           e.printStackTrace();

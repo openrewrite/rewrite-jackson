@@ -129,8 +129,8 @@ class MigrateStaticTypeFactoryMethodsTest implements RewriteTest {
               import org.codehaus.jackson.type.JavaType;
 
               class Types {
-                  JavaType simple = /*~~(Jackson 2 has no static TypeFactory.fastSimpleType: construct the type with TypeFactory.defaultInstance().constructType or constructParametricType)~~>*/TypeFactory.fastSimpleType(String.class);
-                  JavaType withContext = /*~~(Jackson 2 has no static TypeFactory.type: construct the type with TypeFactory.defaultInstance().constructType or constructParametricType)~~>*/TypeFactory.type(String.class, Types.class);
+                  JavaType simple = /*~~(Jackson 2 has no static `TypeFactory.fastSimpleType` method. Build the type with `constructType` or `constructParametricType` on `TypeFactory.defaultInstance()`.)~~>*/TypeFactory.fastSimpleType(String.class);
+                  JavaType withContext = /*~~(Jackson 2 has no static `TypeFactory.type` method. Build the type with `constructType` or `constructParametricType` on `TypeFactory.defaultInstance()`.)~~>*/TypeFactory.type(String.class, Types.class);
               }
               """
           )

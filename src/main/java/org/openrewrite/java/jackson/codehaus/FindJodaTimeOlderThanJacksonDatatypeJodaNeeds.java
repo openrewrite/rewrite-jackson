@@ -68,10 +68,10 @@ class FindJodaTimeOlderThanJacksonDatatypeJodaNeeds extends Recipe {
                 if (resolved == null || needed == null || new LatestRelease(null).compare(null, resolved, needed) >= 0) {
                     return t;
                 }
-                return SearchResult.found(t, "jackson-datatype-joda " + datatype.getVersion() + " depends on joda-time " +
-                                             needed + ", but this module resolves joda-time " + resolved + ", which a " +
-                                             "check of dependency versions in this build fails: raise joda-time to " + needed +
-                                             ", or make sure this jackson-datatype-joda works with joda-time " + resolved);
+                return SearchResult.found(t, "`jackson-datatype-joda` " + datatype.getVersion() + " depends on " +
+                                             "`joda-time` " + needed + ", but this module resolves " + resolved + ", so " +
+                                             "the build's dependency version check fails. Raise `joda-time` to " + needed +
+                                             ", or allow the older version in that check if it works here.");
             }
 
             /**

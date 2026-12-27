@@ -127,9 +127,9 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
                 if (declared.isEmpty() || declared.contains(type.getName() + "/" + parameters)) {
                     return m;
                 }
-                return SearchResult.found(m, "Jackson 2's " + jackson2.getClassName() + " has no " + type.getName() +
-                                             " taking " + parameters + " arguments to override: override the Jackson 2 " +
-                                             "method that took over this purpose");
+                return SearchResult.found(m, "Jackson 2's `" + jackson2.getClassName() + "` has no `" + type.getName() +
+                                             "` method with " + count(parameters, "parameter") + " for this to " +
+                                             "override. Override the Jackson 2 method that took its place.");
             }
 
             @Override
@@ -227,10 +227,15 @@ public class FindJackson1MethodsWithoutJackson2Equivalent extends ScanningRecipe
         }
         String type = owner.getClassName();
         return "<constructor>".equals(method.getName()) ?
-                "Jackson 2's " + type + " has no constructor taking " + arguments + " arguments: construct it, or " +
-                "the Jackson 2 type that took over this purpose, as Jackson 2 does" :
-                "Jackson 2's " + type + " has no " + method.getName() + " taking " + arguments + " arguments: call " +
-                "the Jackson 2 method that took over this purpose, or replace it with a com.fasterxml.jackson.databind.Module";
+                "Jackson 2's `" + type + "` has no constructor that takes " + count(arguments, "argument") + ". Create " +
+                "it the way Jackson 2 does, or use the Jackson 2 type that took its place." :
+                "Jackson 2's `" + type + "` has no `" + method.getName() + "` method that takes " +
+                count(arguments, "argument") + ". Call the Jackson 2 method that took its place, or use a " +
+                "`com.fasterxml.jackson.databind.Module` instead.";
+    }
+
+    private static String count(int n, String noun) {
+        return n + " " + noun + (n == 1 ? "" : "s");
     }
 
     private static boolean hasVarargs(Set<String> declared, String name, int arguments) {

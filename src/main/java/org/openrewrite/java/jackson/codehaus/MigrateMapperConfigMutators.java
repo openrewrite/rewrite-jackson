@@ -136,21 +136,21 @@ public class MigrateMapperConfigMutators extends Recipe {
             // Jackson 1 kept the mix-ins of each config apart, where Jackson 2 applies a mapper's mix-ins to
             // serialization and deserialization alike, and has no mix-ins of one config, so these are only marked
             new Mutator(MAPPER_CONFIG, "addMixInAnnotations", "addMixIn", null, false, false,
-                    "Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, " +
-                    "call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper"),
+                    "Jackson 2 applies a mapper's mix-ins to both serialization and deserialization. If that's fine here, call " +
+                    "`ObjectMapper.addMixIn(Class<?>, Class<?>)` instead."),
             new Mutator(MAPPER_CONFIG, "setMixInAnnotations", "setMixIns", null, false, false,
-                    "Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, " +
-                    "call ObjectMapper.setMixIns(Map<Class<?>, Class<?>>) on the mapper"),
+                    "Jackson 2 applies a mapper's mix-ins to both serialization and deserialization. If that's fine here, call " +
+                    "`ObjectMapper.setMixIns(Map<Class<?>, Class<?>>)` instead."),
             new Mutator(MAPPER_CONFIG, "fromAnnotations", "setVisibility", null, false, false,
-                    "configure what the mapper detects with ObjectMapper.setVisibility, or annotate a mix-in with @JsonAutoDetect"),
+                    "Set what the mapper detects with `ObjectMapper.setVisibility`, or annotate a mix-in with `@JsonAutoDetect`."),
             new Mutator(MAPPER_CONFIG, "insertAnnotationIntrospector", "setAnnotationIntrospector", null, false, false,
-                    "call ObjectMapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(introspector, " +
-                    "mapper.getSerializationConfig().getAnnotationIntrospector())) on the mapper, or setAnnotationIntrospectors to keep the configs apart"),
+                    "Call `mapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(introspector, " +
+                    "mapper.getSerializationConfig().getAnnotationIntrospector()))` instead, or `setAnnotationIntrospectors` to keep the two configs apart."),
             new Mutator(MAPPER_CONFIG, "appendAnnotationIntrospector", "setAnnotationIntrospector", null, false, false,
-                    "call ObjectMapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(" +
-                    "mapper.getSerializationConfig().getAnnotationIntrospector(), introspector)) on the mapper, or setAnnotationIntrospectors to keep the configs apart"),
+                    "Call `mapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(" +
+                    "mapper.getSerializationConfig().getAnnotationIntrospector(), introspector))` instead, or `setAnnotationIntrospectors` to keep the two configs apart."),
             new Mutator(SERIALIZATION_CONFIG, "setSerializationView", "setConfig", null, false, false,
-                    "call ObjectMapper.setConfig(mapper.getSerializationConfig().withView(view)) on the mapper, or write with mapper.writerWithView(view)")
+                    "Call `mapper.setConfig(mapper.getSerializationConfig().withView(view))` instead, or write with `mapper.writerWithView(view)`.")
     );
 
     @Getter
@@ -223,11 +223,11 @@ public class MigrateMapperConfigMutators extends Recipe {
                 String configName = configName(m, mutator);
                 String instead = mutator.instead != null ? mutator.instead :
                         mutator.withMethod != null ?
-                                "call ObjectMapper.setConfig(mapper.get" + configName + "().with(" + mapperArguments(mutator) +
-                                ")) on the mapper, which changes the " + configName + " alone" :
-                                "call ObjectMapper." + mutator.mapperMethod + "(" + mapperArguments(mutator) + ") on the mapper";
-                return SearchResult.found(m, "Jackson 2's " + configName + " is immutable and has no " +
-                                             m.getSimpleName() + ": " + instead);
+                                "Call `mapper.setConfig(mapper.get" + configName + "().with(" + mapperArguments(mutator) +
+                                "))` instead, which changes only the `" + configName + "`." :
+                                "Call `ObjectMapper." + mutator.mapperMethod + "(" + mapperArguments(mutator) + ")` instead.";
+                return SearchResult.found(m, "Jackson 2's `" + configName + "` is immutable and has no `" +
+                                             m.getSimpleName() + "` method. " + instead);
             }
 
             private boolean isJava() {

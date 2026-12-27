@@ -246,7 +246,7 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
               class Sink {
                   SerializationConfig configure(ObjectMapper mapper) {
                       SerializationConfig config = mapper.getSerializationConfig();
-                      /*~~(Jackson 2's SerializationConfig is immutable and has no enable: call ObjectMapper.enable(SerializationFeature) on the mapper)~~>*/config.enable(SerializationConfig.Feature.INDENT_OUTPUT);
+                      /*~~(Jackson 2's `SerializationConfig` is immutable and has no `enable` method. Call `ObjectMapper.enable(SerializationFeature)` instead.)~~>*/config.enable(SerializationConfig.Feature.INDENT_OUTPUT);
                       return config;
                   }
               }
@@ -277,8 +277,8 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
 
               class Sink {
                   void configure(DeserializationConfig config, DeserializationProblemHandler handler) {
-                      /*~~(Jackson 2's DeserializationConfig is immutable and has no set: call ObjectMapper.configure(DeserializationFeature, boolean) on the mapper)~~>*/config.set(DeserializationConfig.Feature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addHandler: call ObjectMapper.addHandler(DeserializationProblemHandler) on the mapper)~~>*/config.addHandler(handler);
+                      /*~~(Jackson 2's `DeserializationConfig` is immutable and has no `set` method. Call `ObjectMapper.configure(DeserializationFeature, boolean)` instead.)~~>*/config.set(DeserializationConfig.Feature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                      /*~~(Jackson 2's `DeserializationConfig` is immutable and has no `addHandler` method. Call `ObjectMapper.addHandler(DeserializationProblemHandler)` instead.)~~>*/config.addHandler(handler);
                   }
               }
               """
@@ -307,7 +307,7 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
 
               class Sink {
                   void configure(ObjectMapper mapper, DeserializationProblemHandler handler) {
-                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addHandler: call ObjectMapper.addHandler(DeserializationProblemHandler) on the mapper)~~>*/mapper.getDeserializationConfig().addHandler(handler);
+                      /*~~(Jackson 2's `DeserializationConfig` is immutable and has no `addHandler` method. Call `ObjectMapper.addHandler(DeserializationProblemHandler)` instead.)~~>*/mapper.getDeserializationConfig().addHandler(handler);
                   }
               }
               """
@@ -349,9 +349,9 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
                   private final ObjectMapper objectMapper = new ObjectMapper();
 
                   JsonMetadataParser() {
-                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addMixInAnnotations: Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper)~~>*/objectMapper.getDeserializationConfig().addMixInAnnotations(MetadataType.class, MetadataTypeMixin.class);
+                      /*~~(Jackson 2's `DeserializationConfig` is immutable and has no `addMixInAnnotations` method. Jackson 2 applies a mapper's mix-ins to both serialization and deserialization. If that's fine here, call `ObjectMapper.addMixIn(Class<?>, Class<?>)` instead.)~~>*/objectMapper.getDeserializationConfig().addMixInAnnotations(MetadataType.class, MetadataTypeMixin.class);
                       Map<Class<?>, Class<?>> mixIns = new HashMap<>();
-                      /*~~(Jackson 2's SerializationConfig is immutable and has no setMixInAnnotations: Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, call ObjectMapper.setMixIns(Map<Class<?>, Class<?>>) on the mapper)~~>*/objectMapper.getSerializationConfig().setMixInAnnotations(mixIns);
+                      /*~~(Jackson 2's `SerializationConfig` is immutable and has no `setMixInAnnotations` method. Jackson 2 applies a mapper's mix-ins to both serialization and deserialization. If that's fine here, call `ObjectMapper.setMixIns(Map<Class<?>, Class<?>>)` instead.)~~>*/objectMapper.getSerializationConfig().setMixInAnnotations(mixIns);
                   }
 
                   static class MetadataType {}
@@ -474,7 +474,7 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
                   }
 
                   void configure(DateFormat df) {
-                      /*~~(Jackson 2's DeserializationConfig is immutable and has no setDateFormat: call ObjectMapper.setConfig(mapper.getDeserializationConfig().with(DateFormat)) on the mapper, which changes the DeserializationConfig alone)~~>*/mapper().getDeserializationConfig().setDateFormat(df);
+                      /*~~(Jackson 2's `DeserializationConfig` is immutable and has no `setDateFormat` method. Call `mapper.setConfig(mapper.getDeserializationConfig().with(DateFormat))` instead, which changes only the `DeserializationConfig`.)~~>*/mapper().getDeserializationConfig().setDateFormat(df);
                   }
               }
               """
@@ -507,8 +507,8 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
               class Sink {
                   void configure(ObjectMapper m) {
                       DeserializationConfig dc = m.getDeserializationConfig();
-                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addMixInAnnotations: Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper)~~>*/dc.addMixInAnnotations(String.class, Object.class);
-                      /*~~(Jackson 2's DeserializationConfig is immutable and has no disable: call ObjectMapper.disable(DeserializationFeature) on the mapper)~~>*/dc.disable(DeserializationConfig.Feature.FAIL_ON_UNKNOWN_PROPERTIES);
+                      /*~~(Jackson 2's `DeserializationConfig` is immutable and has no `addMixInAnnotations` method. Jackson 2 applies a mapper's mix-ins to both serialization and deserialization. If that's fine here, call `ObjectMapper.addMixIn(Class<?>, Class<?>)` instead.)~~>*/dc.addMixInAnnotations(String.class, Object.class);
+                      /*~~(Jackson 2's `DeserializationConfig` is immutable and has no `disable` method. Call `ObjectMapper.disable(DeserializationFeature)` instead.)~~>*/dc.disable(DeserializationConfig.Feature.FAIL_ON_UNKNOWN_PROPERTIES);
                       m.setDeserializationConfig(dc);
                   }
               }
@@ -543,10 +543,10 @@ class MigrateMapperConfigMutatorsTest implements RewriteTest {
 
               class Sink {
                   void configure(ObjectMapper mapper, DeserializationConfig config, AnnotationIntrospector introspector) {
-                      /*~~(Jackson 2's SerializationConfig is immutable and has no insertAnnotationIntrospector: call ObjectMapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(introspector, mapper.getSerializationConfig().getAnnotationIntrospector())) on the mapper, or setAnnotationIntrospectors to keep the configs apart)~~>*/mapper.getSerializationConfig().insertAnnotationIntrospector(introspector);
-                      /*~~(Jackson 2's DeserializationConfig is immutable and has no appendAnnotationIntrospector: call ObjectMapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(mapper.getSerializationConfig().getAnnotationIntrospector(), introspector)) on the mapper, or setAnnotationIntrospectors to keep the configs apart)~~>*/mapper.getDeserializationConfig().appendAnnotationIntrospector(introspector);
-                      /*~~(Jackson 2's SerializationConfig is immutable and has no setSerializationView: call ObjectMapper.setConfig(mapper.getSerializationConfig().withView(view)) on the mapper, or write with mapper.writerWithView(view))~~>*/mapper.getSerializationConfig().setSerializationView(String.class);
-                      /*~~(Jackson 2's DeserializationConfig is immutable and has no addMixInAnnotations: Jackson 2's mix-ins apply to serialization and deserialization alike, so where that is meant, call ObjectMapper.addMixIn(Class<?>, Class<?>) on the mapper)~~>*/config.addMixInAnnotations(String.class, Object.class);
+                      /*~~(Jackson 2's `SerializationConfig` is immutable and has no `insertAnnotationIntrospector` method. Call `mapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(introspector, mapper.getSerializationConfig().getAnnotationIntrospector()))` instead, or `setAnnotationIntrospectors` to keep the two configs apart.)~~>*/mapper.getSerializationConfig().insertAnnotationIntrospector(introspector);
+                      /*~~(Jackson 2's `DeserializationConfig` is immutable and has no `appendAnnotationIntrospector` method. Call `mapper.setAnnotationIntrospector(AnnotationIntrospectorPair.pair(mapper.getSerializationConfig().getAnnotationIntrospector(), introspector))` instead, or `setAnnotationIntrospectors` to keep the two configs apart.)~~>*/mapper.getDeserializationConfig().appendAnnotationIntrospector(introspector);
+                      /*~~(Jackson 2's `SerializationConfig` is immutable and has no `setSerializationView` method. Call `mapper.setConfig(mapper.getSerializationConfig().withView(view))` instead, or write with `mapper.writerWithView(view)`.)~~>*/mapper.getSerializationConfig().setSerializationView(String.class);
+                      /*~~(Jackson 2's `DeserializationConfig` is immutable and has no `addMixInAnnotations` method. Jackson 2 applies a mapper's mix-ins to both serialization and deserialization. If that's fine here, call `ObjectMapper.addMixIn(Class<?>, Class<?>)` instead.)~~>*/config.addMixInAnnotations(String.class, Object.class);
                   }
               }
               """

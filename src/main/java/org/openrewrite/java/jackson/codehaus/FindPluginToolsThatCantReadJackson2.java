@@ -85,9 +85,9 @@ class FindPluginToolsThatCantReadJackson2 extends ScanningRecipe<MigratedJackson
                 if (version == null || new LatestRelease(null).compare(null, version, READS_JAVA_21) >= 0) {
                     return t;
                 }
-                return SearchResult.found(t, "maven-plugin-plugin " + version + " can't read the Java 21 classes of " +
-                                             "the newest Jackson 2 and fails the build; upgrade it to " +
-                                             READS_JAVA_21 + " or newer");
+                return SearchResult.found(t, "`maven-plugin-plugin` " + version + " can't read the Java 21 classes in " +
+                                             "the newest Jackson 2, which fails the build. Upgrade it to " +
+                                             READS_JAVA_21 + " or newer.");
             }
         };
     }

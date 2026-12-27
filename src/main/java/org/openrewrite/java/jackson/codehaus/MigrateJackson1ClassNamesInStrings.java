@@ -73,10 +73,10 @@ public class MigrateJackson1ClassNamesInStrings extends Recipe {
                     return literal.withValue(binaryName).withValueSource("\"" + binaryName + "\"");
                 }
                 String jackson2Package = Jackson2Counterparts.packageOfTree(name);
-                String counterpart = jackson2Package != null ? "the Jackson 2 package " + jackson2Package :
-                        "the Jackson 2 class or package the code needs";
-                return SearchResult.found(literal, name + " names Jackson 1, which the migration takes off the classpath: " +
-                                                   "name " + counterpart + " here");
+                String counterpart = jackson2Package != null ? "the Jackson 2 package `" + jackson2Package + "`" :
+                        "the Jackson 2 class or package that this code needs";
+                return SearchResult.found(literal, "This name refers to Jackson 1, which the migration removes from the " +
+                                                   "classpath. Use " + counterpart + " instead.");
             }
         };
     }

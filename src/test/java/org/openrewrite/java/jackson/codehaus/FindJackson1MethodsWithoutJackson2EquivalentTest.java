@@ -77,7 +77,7 @@ class FindJackson1MethodsWithoutJackson2EquivalentTest implements RewriteTest {
                   boolean isBean(Class<?> beanClass) throws Exception {
                       SerializationConfig config = MAPPER.getSerializationConfig();
                       JavaType type = MAPPER.constructType(beanClass);
-                      JsonSerializer<?> serializer = /*~~(Jackson 2's BeanSerializerFactory has no createSerializer taking 3 arguments: call the Jackson 2 method that took over this purpose, or replace it with a com.fasterxml.jackson.databind.Module)~~>*/BeanSerializerFactory.instance.createSerializer(config, type, null);
+                      JsonSerializer<?> serializer = /*~~(Jackson 2's `BeanSerializerFactory` has no `createSerializer` method that takes 3 arguments. Call the Jackson 2 method that took its place, or use a `com.fasterxml.jackson.databind.Module` instead.)~~>*/BeanSerializerFactory.instance.createSerializer(config, type, null);
                       return serializer != null;
                   }
               }
@@ -253,8 +253,8 @@ class FindJackson1MethodsWithoutJackson2EquivalentTest implements RewriteTest {
               """,
             spec -> spec.after(actual -> assertThat(actual)
                         .contains("import com.fasterxml.jackson.core.JsonFactory;")
-                        .contains("/*~~(Jackson 2's JsonFactory has no _createUTF8JsonGenerator taking 2 arguments to " +
-                                "override: override the Jackson 2 method that took over this purpose)~~>*/@Override").actual())
+                        .contains("/*~~(Jackson 2's `JsonFactory` has no `_createUTF8JsonGenerator` method with 2 parameters for " +
+                                "this to override. Override the Jackson 2 method that took its place.)~~>*/@Override").actual())
           )
         );
     }

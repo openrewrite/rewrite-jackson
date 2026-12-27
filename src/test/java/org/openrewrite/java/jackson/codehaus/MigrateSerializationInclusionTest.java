@@ -123,7 +123,7 @@ class MigrateSerializationInclusionTest implements RewriteTest {
                   }
 
                   void configure() {
-                      /*~~(Jackson 2's SerializationConfig has no withSerializationInclusion: call ObjectMapper.setSerializationInclusion(JsonInclude.Include) on the mapper, or ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value))~~>*/mapper().getSerializationConfig().withSerializationInclusion(JsonSerialize.Inclusion.NON_NULL);
+                      /*~~(Jackson 2's `SerializationConfig` has no `withSerializationInclusion` method. Call `ObjectMapper.setSerializationInclusion(JsonInclude.Include)` or `ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value)` instead.)~~>*/mapper().getSerializationConfig().withSerializationInclusion(JsonSerialize.Inclusion.NON_NULL);
                   }
               }
               """
@@ -187,7 +187,7 @@ class MigrateSerializationInclusionTest implements RewriteTest {
 
               class Sink {
                   SerializationConfig configure(ObjectMapper mapper) {
-                      return /*~~(Jackson 2's SerializationConfig has no withSerializationInclusion: call ObjectMapper.setSerializationInclusion(JsonInclude.Include) on the mapper, or ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value))~~>*/mapper.getSerializationConfig().withSerializationInclusion(JsonSerialize.Inclusion.NON_NULL);
+                      return /*~~(Jackson 2's `SerializationConfig` has no `withSerializationInclusion` method. Call `ObjectMapper.setSerializationInclusion(JsonInclude.Include)` or `ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value)` instead.)~~>*/mapper.getSerializationConfig().withSerializationInclusion(JsonSerialize.Inclusion.NON_NULL);
                   }
               }
               """
@@ -216,7 +216,7 @@ class MigrateSerializationInclusionTest implements RewriteTest {
 
               class Sink {
                   void configure(ObjectMapper first, ObjectMapper second) {
-                      second.setSerializationConfig(/*~~(Jackson 2's SerializationConfig has no withSerializationInclusion: call ObjectMapper.setSerializationInclusion(JsonInclude.Include) on the mapper, or ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value))~~>*/first.getSerializationConfig().withSerializationInclusion(JsonSerialize.Inclusion.NON_NULL));
+                      second.setSerializationConfig(/*~~(Jackson 2's `SerializationConfig` has no `withSerializationInclusion` method. Call `ObjectMapper.setSerializationInclusion(JsonInclude.Include)` or `ObjectMapper.setDefaultPropertyInclusion(JsonInclude.Value)` instead.)~~>*/first.getSerializationConfig().withSerializationInclusion(JsonSerialize.Inclusion.NON_NULL));
                   }
               }
               """

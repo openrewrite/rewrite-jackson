@@ -82,18 +82,18 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
                     return m;
                 }
                 if (escapes(getCursor()) && !containerCheckedBefore(m.getSelect())) {
-                    return SearchResult.found(m, "Jackson 2's `asText()` returns \"\" where `getValueAsText()` " +
-                                                 "returned null for an object or array node, and this value is " +
-                                                 "returned or kept in a field, where other code may check it for null");
+                    return SearchResult.found(m, "Jackson 2's `asText()` returns `\"\"` for an object or array node, " +
+                                                 "where `getValueAsText()` returned `null`. This value is returned or " +
+                                                 "stored in a field, so other code may still check it for `null`.");
                 }
                 JavaType.Variable variable = assignedLocal(getCursor());
                 if (variable == null || !checkedForNull(variable)) {
                     return m;
                 }
                 if (!evaluatesTheSameTwice(m.getSelect())) {
-                    return SearchResult.found(m, "Jackson 2's `asText()` returns \"\" where `getValueAsText()` " +
-                                                 "returned null for an object or array node, which the null check " +
-                                                 "of this variable relies on");
+                    return SearchResult.found(m, "Jackson 2's `asText()` returns `\"\"` for an object or array node, " +
+                                                 "where `getValueAsText()` returned `null`. The null check on this " +
+                                                 "variable won't catch that case anymore.");
                 }
                 return template("#{any(" + JSON_NODE + ")}.isContainerNode() ? null : #{any(" + JSON_NODE + ")}.asText()", ctx)
                         .apply(getCursor(), m.getCoordinates().replace(), m.getSelect(), m.getSelect())

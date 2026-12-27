@@ -61,8 +61,8 @@ class FindJackson2WithCallsInScala extends Recipe {
                     !type.getDeclaringType().getFullyQualifiedName().startsWith("com.fasterxml.jackson.")) {
                     return m;
                 }
-                return SearchResult.found(m, "Scala reserves `with` as a keyword, so this call doesn't compile: " +
-                                             "write the method name in backticks, as `with`");
+                return SearchResult.found(m, "`with` is a keyword in Scala, so this call doesn't compile. Put " +
+                                             "backticks around the method name.");
             }
         };
     }

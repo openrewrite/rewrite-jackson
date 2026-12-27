@@ -262,10 +262,10 @@ class MigrateJackson1ClassNamesInStringsTest implements RewriteTest {
             """
               class Names {
                   static final String MAPPER = "com.fasterxml.jackson.databind.ObjectMapper";
-                  static final String PACKAGE = /*~~(org.codehaus.jackson names Jackson 1, which the migration takes off the classpath: name the Jackson 2 package com.fasterxml.jackson here)~~>*/"org.codehaus.jackson";
+                  static final String PACKAGE = /*~~(This name refers to Jackson 1, which the migration removes from the classpath. Use the Jackson 2 package `com.fasterxml.jackson` instead.)~~>*/"org.codehaus.jackson";
 
                   Class<?> factory() throws ClassNotFoundException {
-                      return Class.forName(/*~~(org.codehaus.jackson.map.ser.CustomSerializerFactory names Jackson 1, which the migration takes off the classpath: name the Jackson 2 class or package the code needs here)~~>*/"org.codehaus.jackson.map.ser.CustomSerializerFactory");
+                      return Class.forName(/*~~(This name refers to Jackson 1, which the migration removes from the classpath. Use the Jackson 2 class or package that this code needs instead.)~~>*/"org.codehaus.jackson.map.ser.CustomSerializerFactory");
                   }
 
                   boolean unrelated(String name) {

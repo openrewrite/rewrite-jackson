@@ -167,7 +167,7 @@ class MigrateJackson1MappersOfJodaModulesTest implements RewriteTest {
                   static class Custom extends ObjectMapper {
                   }
 
-                  Custom mapper = /*~~(Jackson 1 handled Joda types by itself, where Jackson 2 needs com.fasterxml.jackson.datatype.joda.JodaModule of com.fasterxml.jackson.datatype:jackson-datatype-joda: register it on this mapper with registerModule, if it reads or writes Joda types)~~>*/new Custom();
+                  Custom mapper = /*~~(Jackson 1 handled Joda types by itself, but Jackson 2 needs the `JodaModule` from `com.fasterxml.jackson.datatype:jackson-datatype-joda`. Register it with `registerModule` if this mapper reads or writes Joda types.)~~>*/new Custom();
               }
               """
           )

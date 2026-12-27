@@ -60,7 +60,7 @@ class FindJsonSetterNullsAsEmptyCollectionsTest implements RewriteTest {
               import java.util.Map;
 
               class Model {
-                  /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
+                  /*~~(Versions 1.17.0 to 1.28.0 of rewrite-jackson replaced `@JsonIgnore` with this annotation on fields like this one. Put `@JsonIgnore` back if the field should stay out of the JSON.)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
                   private Map<String, Object> additionalProperties = new LinkedHashMap<>();
 
                   public Map<String, Object> getAdditionalProperties() {
@@ -99,7 +99,7 @@ class FindJsonSetterNullsAsEmptyCollectionsTest implements RewriteTest {
               class Rule {}
 
               class Model {
-                  /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
+                  /*~~(Versions 1.17.0 to 1.28.0 of rewrite-jackson replaced `@JsonIgnore` with this annotation on fields like this one. Put `@JsonIgnore` back if the field should stay out of the JSON.)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
                   private Set<Rule> rules = new HashSet<>();
               }
               """
@@ -130,7 +130,7 @@ class FindJsonSetterNullsAsEmptyCollectionsTest implements RewriteTest {
               import java.util.Map;
 
               class Model {
-                  /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(value = "extras", nulls = Nulls.AS_EMPTY)
+                  /*~~(Versions 1.17.0 to 1.28.0 of rewrite-jackson replaced `@JsonIgnore` with this annotation on fields like this one. Put `@JsonIgnore` back if the field should stay out of the JSON.)~~>*/@JsonSetter(value = "extras", nulls = Nulls.AS_EMPTY)
                   private Map<String, Object> additionalProperties = new LinkedHashMap<>();
               }
               """
@@ -163,7 +163,7 @@ class FindJsonSetterNullsAsEmptyCollectionsTest implements RewriteTest {
               import static com.fasterxml.jackson.annotation.Nulls.AS_EMPTY;
 
               class Model {
-                  /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = AS_EMPTY)
+                  /*~~(Versions 1.17.0 to 1.28.0 of rewrite-jackson replaced `@JsonIgnore` with this annotation on fields like this one. Put `@JsonIgnore` back if the field should stay out of the JSON.)~~>*/@JsonSetter(nulls = AS_EMPTY)
                   private Map<String, Object> additionalProperties = new LinkedHashMap<>();
               }
               """
@@ -194,7 +194,7 @@ class FindJsonSetterNullsAsEmptyCollectionsTest implements RewriteTest {
               import java.util.Map;
 
               class Model {
-                  /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
+                  /*~~(Versions 1.17.0 to 1.28.0 of rewrite-jackson replaced `@JsonIgnore` with this annotation on fields like this one. Put `@JsonIgnore` back if the field should stay out of the JSON.)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
                   private Map<String, Object> a = new HashMap<>(16), b = new HashMap<>();
               }
               """
@@ -232,7 +232,7 @@ class FindJsonSetterNullsAsEmptyCollectionsTest implements RewriteTest {
               import java.util.Map;
 
               class Model {
-                  /*~~(Verify this field should be serialized; `@JsonIgnore` may have been removed here)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
+                  /*~~(Versions 1.17.0 to 1.28.0 of rewrite-jackson replaced `@JsonIgnore` with this annotation on fields like this one. Put `@JsonIgnore` back if the field should stay out of the JSON.)~~>*/@JsonSetter(nulls = Nulls.AS_EMPTY)
                   private Map<String, Object> extras = new LinkedHashMap<>();
 
                   @JsonIgnore(false)
