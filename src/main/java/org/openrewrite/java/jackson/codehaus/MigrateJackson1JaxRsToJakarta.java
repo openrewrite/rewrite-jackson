@@ -144,8 +144,10 @@ public class MigrateJackson1JaxRsToJakarta extends ScanningRecipe<MigrateJackson
                 if (tree instanceof JavaSourceFile) {
                     Tree t = tree;
                     for (String[] type : TYPES) {
-                        if (onJakartaClasspath((JavaSourceFile) tree, type[2])) {
-                            t = new ChangeType(type[0], type[1], true).getVisitor().visit(t, ctx);
+                        // Few files use these types, so look through the whole classpath only for those that do
+                        Tree changed = new ChangeType(type[0], type[1], true).getVisitor().visit(t, ctx);
+                        if (changed != t && onJakartaClasspath((JavaSourceFile) tree, type[2])) {
+                            t = changed;
                         }
                     }
                     return t;
