@@ -478,6 +478,84 @@ class UpgradeJackson_2_3Test implements RewriteTest {
         );
     }
 
+    @Issue("https://github.com/openrewrite/rewrite-spring/issues/1395")
+    @Test
+    void javaTimeModuleOnlyReferencedFromJavadoc() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              /**
+               * Json utilities.
+               *
+               * @author guqing
+               * @see JavaTimeModule
+               * @since 2.0.0
+               */
+              class JsonUtils {
+                  ObjectMapper mapper;
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+
+              /**
+               * Json utilities.
+               *
+               * @author guqing
+               * @since 2.0.0
+               */
+              class JsonUtils {
+                  ObjectMapper mapper;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void javaTimeModuleRegisteredAndReferencedFromJavadoc() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              /**
+               * Registers the {@link JavaTimeModule}.
+               */
+              class Test {
+                  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+                  static {
+                      OBJECT_MAPPER.registerModule(new JavaTimeModule());
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
+              import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS;
+
+              /**
+               * Registers the {@code JavaTimeModule}.
+               */
+              class Test {
+                  private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder()
+                          .enable(WRITE_DATES_AS_TIMESTAMPS, WRITE_DURATIONS_AS_TIMESTAMPS)
+                          .build();
+              }
+              """
+          )
+        );
+    }
+
     @Test
     void datesStayTimestampsOnBuilder() {
         rewriteRun(
