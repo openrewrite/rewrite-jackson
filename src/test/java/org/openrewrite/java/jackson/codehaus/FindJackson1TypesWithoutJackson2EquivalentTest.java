@@ -71,6 +71,35 @@ class FindJackson1TypesWithoutJackson2EquivalentTest implements RewriteTest {
     }
 
     @Test
+    void domDeserializerGetsAdviceForReading() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion()
+            .classpathFromResources(new InMemoryExecutionContext(), "jackson-core-asl", "jackson-mapper-asl", "jackson-xc")),
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.xc.DomElementJsonDeserializer;
+              import org.codehaus.jackson.xc.DomElementJsonSerializer;
+
+              abstract class Test {
+                  abstract DomElementJsonDeserializer deserializer();
+                  abstract DomElementJsonSerializer serializer();
+              }
+              """,
+            """
+              import org.codehaus.jackson.xc.DomElementJsonDeserializer;
+              import org.codehaus.jackson.xc.DomElementJsonSerializer;
+
+              abstract class Test {
+                  abstract /*~~(Jackson 2 deprecated its version of this class in `jackson-module-jaxb-annotations`. Read the DOM element with a deserializer of your own, or from XML text with a subclass of `com.fasterxml.jackson.databind.ext.DOMDeserializer`, which expects different JSON.)~~>*/DomElementJsonDeserializer deserializer();
+                  abstract /*~~(Jackson 2 deprecated its version of this class in `jackson-module-jaxb-annotations`. Write the DOM element with a serializer of your own, or as XML text with `com.fasterxml.jackson.databind.ext.DOMSerializer`, which changes the JSON.)~~>*/DomElementJsonSerializer serializer();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void noDependencyAdviceForClassDeclaredInSourcesAfterItsSuperclassMoves() {
         rewriteRun(
           // the migration, which ends with this recipe
