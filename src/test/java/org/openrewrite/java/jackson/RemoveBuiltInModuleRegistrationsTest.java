@@ -700,4 +700,189 @@ class RemoveBuiltInModuleRegistrationsTest implements RewriteTest {
           )
         );
     }
+
+    @Nested
+    class EmptiedBlocks {
+
+        @Test
+        void removeStaticInitializerThatOnlyRegisteredModules() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+                  class Test {
+                      private static final ObjectMapper MAPPER = new ObjectMapper();
+
+                      static {
+                          MAPPER.registerModule(new JavaTimeModule());
+                      }
+                  }
+                  """,
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+
+                  class Test {
+                      private static final ObjectMapper MAPPER = new ObjectMapper();
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void removeInstanceInitializerThatOnlyRegisteredModules() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
+
+                  class Test {
+                      private final ObjectMapper mapper = new ObjectMapper();
+
+                      {
+                          mapper.registerModule(new Jdk8Module());
+                      }
+                  }
+                  """,
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+
+                  class Test {
+                      private final ObjectMapper mapper = new ObjectMapper();
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void keepInitializerWithOtherStatements() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.databind.SerializationFeature;
+                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+                  class Test {
+                      private static final ObjectMapper MAPPER = new ObjectMapper();
+
+                      static {
+                          MAPPER.registerModule(new JavaTimeModule());
+                          MAPPER.enable(SerializationFeature.INDENT_OUTPUT);
+                      }
+                  }
+                  """,
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.databind.SerializationFeature;
+
+                  class Test {
+                      private static final ObjectMapper MAPPER = new ObjectMapper();
+
+                      static {
+                          MAPPER.enable(SerializationFeature.INDENT_OUTPUT);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void keepInitializerEndingWithComment() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+                  class Test {
+                      private static final ObjectMapper MAPPER = new ObjectMapper();
+
+                      static {
+                          MAPPER.registerModule(new JavaTimeModule());
+                          // more modules once Jackson 3 supports them
+                      }
+                  }
+                  """,
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+
+                  class Test {
+                      private static final ObjectMapper MAPPER = new ObjectMapper();
+
+                      static {
+                          // more modules once Jackson 3 supports them
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void keepMethodBodyThatOnlyRegisteredModules() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+                  class Test {
+                      void configure(ObjectMapper mapper) {
+                          mapper.registerModule(new JavaTimeModule());
+                      }
+                  }
+                  """,
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+
+                  class Test {
+                      void configure(ObjectMapper mapper) {
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void keepInitializerThatWasAlreadyEmpty() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+                  class Test {
+                      private static final ObjectMapper MAPPER = new ObjectMapper().registerModule(new JavaTimeModule());
+
+                      static {
+                      }
+                  }
+                  """,
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+
+                  class Test {
+                      private static final ObjectMapper MAPPER = new ObjectMapper();
+
+                      static {
+                      }
+                  }
+                  """
+              )
+            );
+        }
+    }
 }
