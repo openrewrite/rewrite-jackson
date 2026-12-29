@@ -1,0 +1,144 @@
+/*
+ * Copyright 2026 the original author or authors.
+ * <p>
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * <p>
+ * https://www.apache.org/licenses/LICENSE-2.0
+ * <p>
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.openrewrite.java.jackson;
+
+import org.junit.jupiter.api.Test;
+import org.openrewrite.DocumentExample;
+import org.openrewrite.java.JavaParser;
+import org.openrewrite.test.RecipeSpec;
+import org.openrewrite.test.RewriteTest;
+
+import static org.openrewrite.java.Assertions.java;
+
+class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
+
+    @Override
+    public void defaults(RecipeSpec spec) {
+        spec
+          .parser(JavaParser.fromJavaVersion().classpath(
+            "jackson-annotations",
+            "jackson-core",
+            "jackson-databind",
+            "jackson-datatype-jsr310"))
+          .recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3_KeepJackson2Defaults");
+    }
+
+    @DocumentExample
+    @Test
+    void keepFeaturesThatMatchJackson3Defaults() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.MapperFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  JsonMapper create() {
+                      return JsonMapper.builder()
+                              .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                              .build();
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.DeserializationFeature;
+              import tools.jackson.databind.MapperFeature;
+              import tools.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  JsonMapper create() {
+                      return JsonMapper.builder()
+                              .configureForJackson2()
+                              .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+                              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                              .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void configureBuilderTheSettersAreFoldedInto() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.SerializationFeature;
+
+              class Test {
+                  ObjectMapper create() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.disable(SerializationFeature.INDENT_OUTPUT);
+                      return mapper;
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.SerializationFeature;
+              import tools.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  ObjectMapper create() {
+                      return JsonMapper.builder()
+                              .configureForJackson2()
+                              .disable(SerializationFeature.INDENT_OUTPUT)
+                              .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void datesStayTimestampsThroughJackson2Defaults() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+              class Test {
+                  ObjectMapper create() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.registerModule(new JavaTimeModule());
+                      return mapper;
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  ObjectMapper create() {
+                      ObjectMapper mapper = JsonMapper.builder().configureForJackson2().build();
+                      return mapper;
+                  }
+              }
+              """
+          )
+        );
+    }
+}

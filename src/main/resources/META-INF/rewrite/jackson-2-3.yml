@@ -28,6 +28,43 @@ description: >-
 tags:
   - jackson-3
 recipeList:
+  - org.openrewrite.java.jackson.UpgradeJackson_2_3_BeforeDefaults
+  # Before the redundant flags are removed, which hides a `disable` of the feature, before the module registrations
+  # it looks for are removed, and before its `enable` is folded into a builder
+  - org.openrewrite.java.jackson.KeepDatesAsTimestamps
+  - org.openrewrite.java.jackson.UpgradeJackson_2_3_RemoveRedundantFeatureFlags
+  - org.openrewrite.java.jackson.UpgradeJackson_2_3_AfterDefaults
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.UpgradeJackson_2_3_KeepJackson2Defaults
+displayName: Migrates from Jackson 2.x to Jackson 3.x, keeping the Jackson 2 defaults
+description: >-
+  Migrate applications to the latest Jackson 3.x release like `UpgradeJackson_2_3`, but keep the defaults that Jackson 3
+  changed, such as sorting properties alphabetically, writing enums with `toString()`, writing dates as timestamps and
+  failing on unknown properties, at their Jackson 2 values. Each mapper builder the code creates calls
+  `configureForJackson2()`, and features the code configures explicitly are kept, even where they match the Jackson 3
+  defaults, so they still take precedence. Use this when the JSON a mapper reads or writes must not change; adopt the
+  Jackson 3 defaults later by removing `configureForJackson2()`.
+tags:
+  - jackson-3
+recipeList:
+  - org.openrewrite.java.jackson.UpgradeJackson_2_3_BeforeDefaults
+  # Neither `KeepDatesAsTimestamps` nor removing the flags that match the Jackson 3 defaults: `configureForJackson2()`
+  # keeps dates as timestamps, and resets those flags to their Jackson 2 values unless the code still configures them
+  - org.openrewrite.java.jackson.UpgradeJackson_2_3_AfterDefaults
+  - org.openrewrite.java.jackson.UseJackson2Defaults  # Last, on the Jackson 3 builders the steps above create
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.UpgradeJackson_2_3_BeforeDefaults
+displayName: Migrate the Jackson 2.x code that the handling of changed defaults depends on
+description: >-
+  The steps of the migration to Jackson 3.x that run before the defaults that Jackson 3 changed are handled:
+  exceptions, deserializers, `ObjectCodec`, Lombok and the format-aligned mappers.
+tags:
+  - jackson-3
+recipeList:
   - org.openrewrite.java.jackson.CodehausToFasterXML  # First, so any codehaus stragglers are on the fasterxml side
   - org.openrewrite.java.jackson.IOExceptionToJacksonException  # Before any type changes, to ensure we update catches
   - org.openrewrite.java.jackson.ReplaceIOExceptionThrowInJacksonOverrides  # Also removes `throws IOException` from the serde overrides
@@ -37,10 +74,17 @@ recipeList:
   - org.openrewrite.java.jackson.LombokJacksonizedConfig
   - org.openrewrite.java.jackson.UseFormatAlignedObjectMappers
   - org.openrewrite.java.jackson.UpgradeJackson_2_3_ModernizeJacksonCoreFeatures
-  # Before the redundant flags are removed, which hides a `disable` of the feature, before the module registrations
-  # it looks for are removed, and before its `enable` is folded into a builder
-  - org.openrewrite.java.jackson.KeepDatesAsTimestamps
-  - org.openrewrite.java.jackson.UpgradeJackson_2_3_RemoveRedundantFeatureFlags
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.jackson.UpgradeJackson_2_3_AfterDefaults
+displayName: Migrate the rest of the Jackson 2.x code to 3.x
+description: >-
+  The steps of the migration to Jackson 3.x that run after the defaults that Jackson 3 changed are handled: built-in
+  modules, mapper builders, dependencies, and type, package and method renames.
+tags:
+  - jackson-3
+recipeList:
   - org.openrewrite.java.jackson.RemoveBuiltInModuleBeans
   - org.openrewrite.java.jackson.RemoveBuiltInModuleRegistrations
   - org.openrewrite.java.jackson.RemoveUnusedBuiltInModuleImports  # After the code that used them is removed
