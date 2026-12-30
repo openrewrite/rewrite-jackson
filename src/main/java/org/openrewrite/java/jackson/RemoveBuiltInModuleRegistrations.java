@@ -51,7 +51,8 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
     final String description = "In Jackson 3, `ParameterNamesModule`, `Jdk8Module`, and `JavaTimeModule` (or its predecessor `JSR310Module`) are built into `jackson-databind` " +
             "and no longer need to be registered manually. This recipe removes `ObjectMapper.registerModule()` and `MapperBuilder.addModule()` calls " +
             "for these modules. A `ParameterNamesModule` created with `JsonCreator.Mode.PROPERTIES` or `DELEGATING` is replaced " +
-            "with the matching `ConstructorDetector` instead, as that mode is not the Jackson 3 default.";
+            "with the matching `ConstructorDetector` instead, as that mode is not the Jackson 3 default. An initializer block that " +
+            "held only such registrations is removed with them.";
 
     @Getter
     final Set<String> tags = singleton( "jackson-3" );
@@ -117,9 +118,23 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
                     }
 
                     @Override
+                    public @Nullable J visitBlock(J.Block block, ExecutionContext ctx) {
+                        J b = super.visitBlock(block, ctx);
+                        if (b != block && b instanceof J.Block && ((J.Block) b).getStatements().isEmpty() &&
+                            ((J.Block) b).getEnd().getComments().isEmpty() && isInitializerOrNestedBlock()) {
+                            return null;
+                        }
+                        return b;
+                    }
+
+                    @Override
                     public @Nullable J visitAssignment(J.Assignment assignment, ExecutionContext ctx) {
                         J a = super.visitAssignment(assignment, ctx);
                         return getCursor().pollMessage(REMOVE_STATEMENT) != null ? null : a;
+                    }
+
+                    private boolean isInitializerOrNestedBlock() {
+                        return getCursor().getParentTreeCursor().getValue() instanceof J.Block;
                     }
 
                     private boolean isSelfAssignment(Cursor parent, Expression select) {
