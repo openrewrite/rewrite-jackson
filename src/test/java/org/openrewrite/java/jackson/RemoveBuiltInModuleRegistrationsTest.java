@@ -793,6 +793,40 @@ class RemoveBuiltInModuleRegistrationsTest implements RewriteTest {
         }
 
         @Test
+        void removeNestedBlockThatOnlyRegisteredModules() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+                  class Test {
+                      void configure(ObjectMapper mapper) {
+                          {
+                              mapper.registerModule(new JavaTimeModule());
+                          }
+                          if (mapper != null) {
+                              mapper.registerModule(new JavaTimeModule());
+                          }
+                      }
+                  }
+                  """,
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+
+                  class Test {
+                      void configure(ObjectMapper mapper) {
+                          if (mapper != null) {
+                          }
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
         void removeKotlinInitializerThatOnlyRegisteredModules() {
             rewriteRun(
               spec -> spec.parser(KotlinParser.builder().classpath(

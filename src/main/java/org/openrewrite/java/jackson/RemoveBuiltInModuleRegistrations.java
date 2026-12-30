@@ -120,11 +120,8 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
                     @Override
                     public @Nullable J visitBlock(J.Block block, ExecutionContext ctx) {
                         J b = super.visitBlock(block, ctx);
-                        // An initializer, or a nested block, that held only registrations goes with them; a method or
-                        // lambda body, or a block that ends with a comment, stays
-                        if (b instanceof J.Block && ((J.Block) b).getStatements().isEmpty() &&
-                            !block.getStatements().isEmpty() && ((J.Block) b).getEnd().getComments().isEmpty() &&
-                            getCursor().getParentTreeCursor().getValue() instanceof J.Block) {
+                        if (b != block && b instanceof J.Block && ((J.Block) b).getStatements().isEmpty() &&
+                            ((J.Block) b).getEnd().getComments().isEmpty() && isInitializerOrNestedBlock()) {
                             return null;
                         }
                         return b;
@@ -134,6 +131,10 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
                     public @Nullable J visitAssignment(J.Assignment assignment, ExecutionContext ctx) {
                         J a = super.visitAssignment(assignment, ctx);
                         return getCursor().pollMessage(REMOVE_STATEMENT) != null ? null : a;
+                    }
+
+                    private boolean isInitializerOrNestedBlock() {
+                        return getCursor().getParentTreeCursor().getValue() instanceof J.Block;
                     }
 
                     private boolean isSelfAssignment(Cursor parent, Expression select) {
