@@ -18,10 +18,10 @@ package org.openrewrite.java.jackson;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
-import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.java.JavaTemplate;
+import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.*;
 import org.openrewrite.marker.Markers;
@@ -101,8 +101,8 @@ public class UseJackson2Defaults extends Recipe {
                 }
                 String fqn = mapper.getFullyQualifiedName();
                 if (OBJECT_MAPPER.equals(fqn) || JSON_MAPPER.equals(fqn)) {
-                    maybeAddImport(JSON_MAPPER);
                     maybeRemoveImport(OBJECT_MAPPER);
+                    maybeAddImport(JSON_MAPPER);
                     return JavaTemplate.builder("JsonMapper.builder()." + CONFIGURE_FOR_JACKSON_2 + "().build()")
                             .imports(JSON_MAPPER)
                             .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "jackson-core-3", "jackson-databind-3"))
@@ -171,8 +171,8 @@ public class UseJackson2Defaults extends Recipe {
     private static boolean isMapper(JavaType.FullyQualified type) {
         String fqn = type.getFullyQualifiedName();
         return fqn.startsWith("tools.jackson.") &&
-               (TypeUtils.isAssignableTo(OBJECT_MAPPER, type) || OBJECT_MAPPER.equals(fqn) ||
-                JSON_MAPPER.equals(fqn) || fqn.startsWith("tools.jackson.dataformat.") && fqn.endsWith("Mapper"));
+               (TypeUtils.isAssignableTo(OBJECT_MAPPER, type) || JSON_MAPPER.equals(fqn) ||
+                fqn.startsWith("tools.jackson.dataformat.") && fqn.endsWith("Mapper"));
     }
 
     private static boolean isBuilderOf(JavaType.FullyQualified builder, JavaType.FullyQualified mapper) {

@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.jackson;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -240,85 +241,89 @@ class UseJackson2DefaultsTest implements RewriteTest {
         );
     }
 
-    @Test
-    void keepBuilderAlreadyConfiguredForJackson2() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import tools.jackson.databind.json.JsonMapper;
+    @Nested
+    class NoChange {
 
-              class Test {
-                  JsonMapper first = JsonMapper.builder().configureForJackson2().build();
-                  JsonMapper second = JsonMapper.builderWithJackson2Defaults().build();
-              }
-              """
-          )
-        );
-    }
+        @Test
+        void keepBuilderAlreadyConfiguredForJackson2() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import tools.jackson.databind.json.JsonMapper;
 
-    @Test
-    void keepMappersNotCreatedFromScratch() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import tools.jackson.core.json.JsonFactory;
-              import tools.jackson.databind.ObjectMapper;
-              import tools.jackson.databind.json.JsonMapper;
-
-              class Test {
-                  ObjectMapper withFactory = new ObjectMapper(new JsonFactory());
-                  ObjectMapper anonymous = new ObjectMapper() {
-                  };
-
-                  JsonMapper rebuilt(JsonMapper mapper) {
-                      return mapper.rebuild().build();
+                  class Test {
+                      JsonMapper first = JsonMapper.builder().configureForJackson2().build();
+                      JsonMapper second = JsonMapper.builderWithJackson2Defaults().build();
                   }
+                  """
+              )
+            );
+        }
 
-                  JsonMapper customized(JsonMapper.Builder builder) {
-                      return builder.build();
+        @Test
+        void keepMappersNotCreatedFromScratch() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import tools.jackson.core.json.JsonFactory;
+                  import tools.jackson.databind.ObjectMapper;
+                  import tools.jackson.databind.json.JsonMapper;
+
+                  class Test {
+                      ObjectMapper withFactory = new ObjectMapper(new JsonFactory());
+                      ObjectMapper anonymous = new ObjectMapper() {
+                      };
+
+                      JsonMapper rebuilt(JsonMapper mapper) {
+                          return mapper.rebuild().build();
+                      }
+
+                      JsonMapper customized(JsonMapper.Builder builder) {
+                          return builder.build();
+                      }
                   }
-              }
-              """
-          )
-        );
-    }
+                  """
+              )
+            );
+        }
 
-    @Test
-    void keepMapperSubclass() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import tools.jackson.databind.json.JsonMapper;
+        @Test
+        void keepMapperSubclass() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import tools.jackson.databind.json.JsonMapper;
 
-              class CustomMapper extends JsonMapper {
-                  CustomMapper() {
-                      super();
+                  class CustomMapper extends JsonMapper {
+                      CustomMapper() {
+                          super();
+                      }
                   }
-              }
-              """
-          )
-        );
-    }
+                  """
+              )
+            );
+        }
 
-    @Test
-    void keepJackson2Mappers() {
-        rewriteRun(
-          spec -> spec.parser(JavaParser.fromJavaVersion().classpath("jackson-core", "jackson-databind")),
-          //language=java
-          java(
-            """
-              import com.fasterxml.jackson.databind.ObjectMapper;
-              import com.fasterxml.jackson.databind.json.JsonMapper;
+        @Test
+        void keepJackson2Mappers() {
+            rewriteRun(
+              spec -> spec.parser(JavaParser.fromJavaVersion().classpath("jackson-core", "jackson-databind")),
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+                  import com.fasterxml.jackson.databind.json.JsonMapper;
 
-              class Test {
-                  ObjectMapper first = new ObjectMapper();
-                  JsonMapper second = JsonMapper.builder().build();
-              }
-              """
-          )
-        );
+                  class Test {
+                      ObjectMapper first = new ObjectMapper();
+                      JsonMapper second = JsonMapper.builder().build();
+                  }
+                  """
+              )
+            );
+        }
     }
 }
