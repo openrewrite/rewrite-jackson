@@ -58,8 +58,7 @@ class UseJackson2DefaultsTest implements RewriteTest {
 
               class Test {
                   JsonMapper create() {
-                      return JsonMapper.builder()
-                              .configureForJackson2()
+                      return JsonMapper.builderWithJackson2Defaults()
                               .disable(SerializationFeature.INDENT_OUTPUT)
                               .build();
                   }
@@ -85,7 +84,7 @@ class UseJackson2DefaultsTest implements RewriteTest {
               import tools.jackson.databind.json.JsonMapper;
 
               class Test {
-                  JsonMapper mapper = JsonMapper.builder().configureForJackson2().build();
+                  JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
               }
               """
           )
@@ -112,7 +111,7 @@ class UseJackson2DefaultsTest implements RewriteTest {
 
               class Test {
                   JsonMapper create() {
-                      JsonMapper.Builder builder = JsonMapper.builder().configureForJackson2();
+                      JsonMapper.Builder builder = JsonMapper.builderWithJackson2Defaults();
                       return builder.build();
                   }
               }
@@ -161,7 +160,7 @@ class UseJackson2DefaultsTest implements RewriteTest {
               import tools.jackson.databind.json.JsonMapper;
 
               class Test {
-                  private static final ObjectMapper MAPPER = JsonMapper.builder().configureForJackson2().build();
+                  private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
               }
               """
           )
@@ -187,7 +186,7 @@ class UseJackson2DefaultsTest implements RewriteTest {
 
               class Test {
                   String write(Object value) {
-                      return JsonMapper.builder().configureForJackson2().build().writeValueAsString(value);
+                      return JsonMapper.builderWithJackson2Defaults().build().writeValueAsString(value);
                   }
               }
               """
@@ -211,7 +210,7 @@ class UseJackson2DefaultsTest implements RewriteTest {
               import tools.jackson.databind.json.JsonMapper;
 
               class Test {
-                  JsonMapper mapper = JsonMapper.builder().configureForJackson2().build();
+                  JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
               }
               """
           )
@@ -241,6 +240,67 @@ class UseJackson2DefaultsTest implements RewriteTest {
         );
     }
 
+    @Test
+    void keepCommentBetweenCallsOnce() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import tools.jackson.databind.SerializationFeature;
+              import tools.jackson.dataformat.cbor.CBORMapper;
+
+              class Test {
+                  CBORMapper mapper = CBORMapper.builder()
+                          // Readable while debugging
+                          .enable(SerializationFeature.INDENT_OUTPUT)
+                          .build();
+              }
+              """,
+            """
+              import tools.jackson.databind.SerializationFeature;
+              import tools.jackson.dataformat.cbor.CBORMapper;
+
+              class Test {
+                  CBORMapper mapper = CBORMapper.builder()
+                          .configureForJackson2()
+                          // Readable while debugging
+                          .enable(SerializationFeature.INDENT_OUTPUT)
+                          .build();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void configureBuilderWithFactory() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import tools.jackson.core.json.JsonFactory;
+              import tools.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  JsonMapper create(JsonFactory factory) {
+                      return JsonMapper.builder(factory).build();
+                  }
+              }
+              """,
+            """
+              import tools.jackson.core.json.JsonFactory;
+              import tools.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  JsonMapper create(JsonFactory factory) {
+                      return JsonMapper.builder(factory).configureForJackson2().build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 
@@ -255,6 +315,26 @@ class UseJackson2DefaultsTest implements RewriteTest {
                   class Test {
                       JsonMapper first = JsonMapper.builder().configureForJackson2().build();
                       JsonMapper second = JsonMapper.builderWithJackson2Defaults().build();
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void keepBuilderConfiguredForJackson2LaterInChain() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import tools.jackson.databind.SerializationFeature;
+                  import tools.jackson.databind.json.JsonMapper;
+
+                  class Test {
+                      JsonMapper mapper = JsonMapper.builder()
+                              .enable(SerializationFeature.INDENT_OUTPUT)
+                              .configureForJackson2()
+                              .build();
                   }
                   """
               )

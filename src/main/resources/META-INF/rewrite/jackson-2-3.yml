@@ -42,16 +42,16 @@ displayName: Migrates from Jackson 2.x to Jackson 3.x, keeping the Jackson 2 def
 description: >-
   Migrate applications to the latest Jackson 3.x release like `UpgradeJackson_2_3`, but keep the defaults that Jackson 3
   changed, such as sorting properties alphabetically, writing enums with `toString()`, writing dates as timestamps and
-  failing on unknown properties, at their Jackson 2 values. Each mapper builder the code creates calls
-  `configureForJackson2()`, and features the code configures explicitly are kept, even where they match the Jackson 3
-  defaults, so they still take precedence. Use this when the JSON a mapper reads or writes must not change; adopt the
-  Jackson 3 defaults later by removing `configureForJackson2()`.
+  failing on unknown properties, at their Jackson 2 values. Mappers the code creates are built with
+  `builderWithJackson2Defaults()` or `configureForJackson2()`, and features the code configures explicitly are kept, even
+  where they match the Jackson 3 defaults, so they still take precedence. Use this when the JSON a mapper reads or writes
+  must not change; adopt the Jackson 3 defaults later by removing those calls.
 tags:
   - jackson-3
 recipeList:
   - org.openrewrite.java.jackson.UpgradeJackson_2_3_BeforeDefaults
-  # Neither `KeepDatesAsTimestamps` nor removing the flags that match the Jackson 3 defaults: `configureForJackson2()`
-  # keeps dates as timestamps, and resets those flags to their Jackson 2 values unless the code still configures them
+  # Neither `KeepDatesAsTimestamps` nor removing the flags that match the Jackson 3 defaults: the Jackson 2 defaults
+  # keep dates as timestamps, and reset those flags to their Jackson 2 values unless the code still configures them
   - org.openrewrite.java.jackson.UpgradeJackson_2_3_AfterDefaults
   - org.openrewrite.java.jackson.UseJackson2Defaults  # Last, on the Jackson 3 builders the steps above create
 

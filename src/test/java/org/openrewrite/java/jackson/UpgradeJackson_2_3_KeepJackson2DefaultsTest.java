@@ -17,6 +17,7 @@ package org.openrewrite.java.jackson;
 
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
+import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
@@ -63,8 +64,7 @@ class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
 
               class Test {
                   JsonMapper create() {
-                      return JsonMapper.builder()
-                              .configureForJackson2()
+                      return JsonMapper.builderWithJackson2Defaults()
                               .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
                               .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                               .build();
@@ -99,8 +99,7 @@ class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
 
               class Test {
                   ObjectMapper create() {
-                      return JsonMapper.builder()
-                              .configureForJackson2()
+                      return JsonMapper.builderWithJackson2Defaults()
                               .disable(SerializationFeature.INDENT_OUTPUT)
                               .build();
                   }
@@ -133,9 +132,61 @@ class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
 
               class Test {
                   ObjectMapper create() {
-                      ObjectMapper mapper = JsonMapper.builder().configureForJackson2().build();
+                      ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
                       return mapper;
                   }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void buildMapperOfOtherFormat() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+            "jackson-annotations-2", "jackson-core-2", "jackson-databind-2", "jackson-dataformat-cbor-2")),
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
+
+              class Test {
+                  CBORMapper mapper = new CBORMapper();
+              }
+              """,
+            """
+              import tools.jackson.dataformat.cbor.CBORMapper;
+
+              class Test {
+                  CBORMapper mapper = CBORMapper.builder().configureForJackson2().build();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void buildXmlMapper() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+            "jackson-annotations-2", "jackson-core-2", "jackson-databind-2", "jackson-dataformat-xml-2")),
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.dataformat.xml.XmlMapper;
+
+              class Test {
+                  XmlMapper created = new XmlMapper();
+                  XmlMapper built = XmlMapper.builder().build();
+              }
+              """,
+            """
+              import tools.jackson.dataformat.xml.XmlMapper;
+
+              class Test {
+                  XmlMapper created = XmlMapper.builderWithJackson2Defaults().build();
+                  XmlMapper built = XmlMapper.builderWithJackson2Defaults().build();
               }
               """
           )
