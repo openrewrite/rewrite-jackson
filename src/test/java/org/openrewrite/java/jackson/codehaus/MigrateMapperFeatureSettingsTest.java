@@ -73,6 +73,39 @@ class MigrateMapperFeatureSettingsTest implements RewriteTest {
     }
 
     @Test
+    void keepLineBreakAndCommentBeforeCall() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.SerializationConfig;
+
+              class Test {
+                  void configure(ObjectMapper mapper) {
+                      mapper
+                          // fail on unknown types
+                          .enable(SerializationConfig.Feature.USE_STATIC_TYPING);
+                  }
+              }
+              """,
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+              import org.codehaus.jackson.map.SerializationConfig;
+
+              class Test {
+                  void configure(ObjectMapper mapper) {
+                      mapper
+                          // fail on unknown types
+                          .setSerializationConfig(mapper.getSerializationConfig().with(SerializationConfig.Feature.USE_STATIC_TYPING));
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void writeNullPropertiesBecomesInclusion() {
         rewriteRun(
           //language=java

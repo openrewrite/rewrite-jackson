@@ -138,25 +138,19 @@ public class MigrateMapperFeatureSettings extends Recipe {
                                 "#{any(boolean)} ? JsonSerialize.Inclusion.ALWAYS : JsonSerialize.Inclusion.NON_NULL" :
                                 "JsonSerialize.Inclusion." + (state ? "ALWAYS" : "NON_NULL");
                         String call = "setSerializationInclusion(" + inclusion + ")";
-                        JavaTemplate.Builder template = m.getSelect() == null ?
-                                JavaTemplate.builder(call).contextSensitive() :
-                                JavaTemplate.builder("#{any(" + OBJECT_MAPPER + ")}." + call);
                         List<Object> arguments = new ArrayList<>();
-                        if (m.getSelect() != null) {
-                            arguments.add(m.getSelect());
-                        }
                         if (state == null) {
                             arguments.add(m.getArguments().get(1));
                         }
                         maybeRemoveImport("org.codehaus.jackson.map.SerializationConfig");
                         maybeRemoveImport("org.codehaus.jackson.map.SerializationConfig.Feature");
                         maybeAddImport("org.codehaus.jackson.map.annotate.JsonSerialize");
-                        J.MethodInvocation set = template
+                        return JavaTemplate.builder(call)
+                                .contextSensitive()
                                 .imports("org.codehaus.jackson.map.annotate.JsonSerialize")
                                 .javaParser(jackson1(ctx))
                                 .build()
-                                .apply(getCursor(), m.getCoordinates().replace(), arguments.toArray());
-                        return set.withPrefix(m.getPrefix());
+                                .apply(getCursor(), m.getCoordinates().replaceMethod(), arguments.toArray());
                     }
 
                     private J.MethodInvocation onOneConfig(J.MethodInvocation m, String config, List<Expression> features,
@@ -169,9 +163,6 @@ public class MigrateMapperFeatureSettings extends Recipe {
                         String receiver = m.getSelect() == null ? "" : "#{any(" + OBJECT_MAPPER + ")}.";
                         String change;
                         List<Object> arguments = new ArrayList<>();
-                        if (m.getSelect() != null) {
-                            arguments.add(m.getSelect());
-                        }
                         if (state != null) {
                             change = receiver + "get" + config + "()." + (state ? "with" : "without") + "(" + placeholders + ")";
                             if (m.getSelect() != null) {
@@ -194,15 +185,11 @@ public class MigrateMapperFeatureSettings extends Recipe {
                                 arguments.add(feature.withId(Tree.randomId()));
                             }
                         }
-                        JavaTemplate.Builder template = JavaTemplate.builder(receiver + "set" + config + "(" + change + ")");
-                        if (m.getSelect() == null) {
-                            template = template.contextSensitive();
-                        }
-                        J.MethodInvocation set = template
+                        return JavaTemplate.builder("set" + config + "(" + change + ")")
+                                .contextSensitive()
                                 .javaParser(jackson1(ctx))
                                 .build()
-                                .apply(getCursor(), m.getCoordinates().replace(), arguments.toArray());
-                        return set.withPrefix(m.getPrefix());
+                                .apply(getCursor(), m.getCoordinates().replaceMethod(), arguments.toArray());
                     }
 
                     @Override
