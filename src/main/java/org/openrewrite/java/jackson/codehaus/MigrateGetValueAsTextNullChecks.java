@@ -71,8 +71,7 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
                 }
                 String negation = b.getOperator() == J.Binary.Type.Equal ? "" : "!";
                 return template(negation + "#{any(" + JSON_NODE + ")}.isContainerNode()", ctx)
-                        .apply(getCursor(), b.getCoordinates().replace(), node)
-                        .withPrefix(b.getPrefix());
+                        .apply(getCursor(), b.getCoordinates().replace(), node);
             }
 
             @Override
@@ -96,8 +95,7 @@ public class MigrateGetValueAsTextNullChecks extends Recipe {
                                                  "variable won't catch that case anymore.");
                 }
                 return template("#{any(" + JSON_NODE + ")}.isContainerNode() ? null : #{any(" + JSON_NODE + ")}.asText()", ctx)
-                        .apply(getCursor(), m.getCoordinates().replace(), m.getSelect(), m.getSelect())
-                        .withPrefix(m.getPrefix());
+                        .apply(getCursor(), m.getCoordinates().replace(), m.getSelect(), m.getSelect());
             }
 
             /**
