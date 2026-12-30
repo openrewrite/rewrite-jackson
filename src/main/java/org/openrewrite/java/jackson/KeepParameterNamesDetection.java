@@ -31,6 +31,7 @@ import static org.openrewrite.java.jackson.JacksonMappers.*;
 public class KeepParameterNamesDetection extends Recipe {
 
     private static final String MAPPER_FEATURE = "com.fasterxml.jackson.databind.MapperFeature";
+    private static final String DETECT_PARAMETER_NAMES = "DETECT_PARAMETER_NAMES";
 
     @Getter
     final String displayName = "Keep detecting constructor parameter names with the Jackson 2 defaults";
@@ -58,7 +59,8 @@ public class KeepParameterNamesDetection extends Recipe {
                 J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
                 if (!REGISTER_MODULE.matches(method) && !ADD_MODULE.matches(method) ||
                     method.getSelect() == null || !isCreatedHere(rootOf(method.getSelect()), getCursor()) ||
-                    method.getArguments().stream().noneMatch(arg -> TypeUtils.isOfClassType(arg.getType(), PARAMETER_NAMES_MODULE))) {
+                    method.getArguments().stream().noneMatch(arg -> TypeUtils.isOfClassType(arg.getType(), PARAMETER_NAMES_MODULE)) ||
+                    isFollowedByEnable()) {
                     return m;
                 }
                 String receiver = ADD_MODULE.matches(method) ? MAPPER_BUILDER : OBJECT_MAPPER;
@@ -72,14 +74,22 @@ public class KeepParameterNamesDetection extends Recipe {
                 enabled = enabled.withArguments(ListUtils.map(enabled.getArguments(), arg -> {
                     J.FieldAccess feature = (J.FieldAccess) arg;
                     J.Identifier name = feature.getName();
-                    return feature.withName(name.withSimpleName("DETECT_PARAMETER_NAMES")
-                            .withFieldType(name.getFieldType() == null ? null : name.getFieldType().withName("DETECT_PARAMETER_NAMES")));
+                    return feature.withName(name.withSimpleName(DETECT_PARAMETER_NAMES)
+                            .withFieldType(name.getFieldType() == null ? null : name.getFieldType().withName(DETECT_PARAMETER_NAMES)));
                 }));
                 // Keep the registration as it was, and in a chain spread over several lines put `enable` on a line of its own
                 JRightPadded<Expression> select = enabled.getPadding().getSelect();
                 return enabled.getPadding().withSelect(select
                         .withElement(m.withPrefix(select.getElement().getPrefix()))
                         .withAfter(m.getPadding().getSelect().getAfter()));
+            }
+
+            private boolean isFollowedByEnable() {
+                Object parent = getCursor().getParentTreeCursor().getValue();
+                return parent instanceof J.MethodInvocation && "enable".equals(((J.MethodInvocation) parent).getSimpleName()) &&
+                       ((J.MethodInvocation) parent).getArguments().stream()
+                               .map(JacksonMappers::variableName)
+                               .anyMatch(feature -> feature != null && DETECT_PARAMETER_NAMES.equals(feature.getSimpleName()));
             }
         });
     }
