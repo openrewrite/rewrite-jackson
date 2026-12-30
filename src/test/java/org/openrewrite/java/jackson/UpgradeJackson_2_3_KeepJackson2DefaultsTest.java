@@ -33,7 +33,8 @@ class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
             "jackson-annotations",
             "jackson-core",
             "jackson-databind",
-            "jackson-datatype-jsr310"))
+            "jackson-datatype-jsr310",
+            "jackson-module-parameter-names"))
           .recipeFromResources("org.openrewrite.java.jackson.UpgradeJackson_2_3_KeepJackson2Defaults");
     }
 
@@ -187,6 +188,49 @@ class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
               class Test {
                   XmlMapper created = XmlMapper.builderWithJackson2Defaults().build();
                   XmlMapper built = XmlMapper.builderWithJackson2Defaults().build();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepDetectingParameterNames() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+              import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
+
+              class Test {
+                  JsonMapper built = JsonMapper.builder()
+                          .addModule(new ParameterNamesModule())
+                          .build();
+
+                  ObjectMapper create() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.registerModule(new ParameterNamesModule());
+                      return mapper;
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.MapperFeature;
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  JsonMapper built = JsonMapper.builderWithJackson2Defaults()
+                          .enable(MapperFeature.DETECT_PARAMETER_NAMES)
+                          .build();
+
+                  ObjectMapper create() {
+                      return JsonMapper.builderWithJackson2Defaults()
+                              .enable(MapperFeature.DETECT_PARAMETER_NAMES)
+                              .build();
+                  }
               }
               """
           )
