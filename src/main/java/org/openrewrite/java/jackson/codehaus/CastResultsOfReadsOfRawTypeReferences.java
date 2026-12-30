@@ -100,8 +100,7 @@ public class CastResultsOfReadsOfRawTypeReferences extends Recipe {
                                 .contextSensitive()
                                 .imports(imports.toArray(new String[0]))
                                 .build()
-                                .apply(getCursor(), m.getCoordinates().replace(), read)
-                                .withPrefix(m.getPrefix());
+                                .apply(getCursor(), m.getCoordinates().replace(), read);
                     }
                 });
     }
