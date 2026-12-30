@@ -150,7 +150,7 @@ public class MigrateMapperFeatureSettings extends Recipe {
                                 .imports("org.codehaus.jackson.map.annotate.JsonSerialize")
                                 .javaParser(jackson1(ctx))
                                 .build()
-                                .apply(getCursor(), m.getCoordinates().replaceMethod(), arguments.toArray());
+                                .apply(updateCursor(m), m.getCoordinates().replaceMethod(), arguments.toArray());
                     }
 
                     private J.MethodInvocation onOneConfig(J.MethodInvocation m, String config, List<Expression> features,
