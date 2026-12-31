@@ -1081,4 +1081,48 @@ class UpgradeJackson_2_3Test implements RewriteTest {
             );
         }
     }
+
+    @Test
+    void catchOfIOExceptionAfterJsonProcessingException() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.core.JsonProcessingException;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              import java.io.IOException;
+
+              class Test {
+                  String read(ObjectMapper mapper, byte[] json) {
+                      try {
+                          return mapper.readValue(json, String.class);
+                      } catch (JsonProcessingException e) {
+                          return "malformed";
+                      } catch (IOException e) {
+                          return "unreadable";
+                      }
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.core.JacksonException;
+              import tools.jackson.core.exc.JacksonIOException;
+
+              class Test {
+                  String read(ObjectMapper mapper, byte[] json) {
+                      try {
+                          return mapper.readValue(json, String.class);
+                      } catch (JacksonIOException e) {
+                          return "unreadable";
+                      } catch (JacksonException e) {
+                          return "malformed";
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
 }

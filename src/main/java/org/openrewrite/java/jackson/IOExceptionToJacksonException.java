@@ -27,6 +27,7 @@ import org.openrewrite.marker.Markers;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 
 import static java.util.Collections.emptySet;
 import static java.util.Collections.singleton;
@@ -37,6 +38,12 @@ public class IOExceptionToJacksonException extends Recipe {
 
     private static final String IO_EXCEPTION = "java.io.IOException";
     private static final String JACKSON_EXCEPTION = "tools.jackson.core.JacksonException";
+    private static final String JACKSON_IO_EXCEPTION = "tools.jackson.core.exc.JacksonIOException";
+    private static final String RUNTIME_EXCEPTION = "java.lang.RuntimeException";
+
+    // Both become `JacksonException` later in the migration
+    private static final List<String> JACKSON_2_EXCEPTIONS = Arrays.asList(
+            "com.fasterxml.jackson.core.JsonProcessingException", "com.fasterxml.jackson.core.JacksonException");
 
     private static final String OBJECT_MAPPER_PATTERN = "com.fasterxml.jackson.databind.ObjectMapper *(..)";
     private static final String OBJECT_READER_PATTERN = "com.fasterxml.jackson.databind.ObjectReader *(..)";
@@ -80,11 +87,12 @@ public class IOExceptionToJacksonException extends Recipe {
                         if (hasNonJacksonIOExceptionSource(try_)) {
                             return addJacksonExceptionCatch(try_, ctx);
                         }
-                        return try_.withCatches(ListUtils.map(try_.getCatches(), catch_ -> {
+                        return moveAheadOfCoveringCatch(try_, try_.withCatches(ListUtils.map(try_.getCatches(), catch_ -> {
                             if (catchesIOException(catch_)) {
                                 Set<UUID> usesRequiringIOException = usesRequiringIOException(catch_);
-                                maybeAddImport(JACKSON_EXCEPTION);
-                                J.Try.Catch changed = (J.Try.Catch) new ChangeType(IO_EXCEPTION, JACKSON_EXCEPTION, true)
+                                String replacement = replacementFor(catch_, try_);
+                                maybeAddImport(replacement);
+                                J.Try.Catch changed = (J.Try.Catch) new ChangeType(IO_EXCEPTION, replacement, true)
                                         .getVisitor().visitNonNull(catch_, ctx, getCursor().getParentOrThrow());
                                 if (usesRequiringIOException.isEmpty()) {
                                     maybeRemoveImport(IO_EXCEPTION);
@@ -93,7 +101,7 @@ public class IOExceptionToJacksonException extends Recipe {
                                 return wrapInIOException(changed, usesRequiringIOException, ctx);
                             }
                             return catch_;
-                        }));
+                        })));
                     }
 
                     @Override
@@ -158,11 +166,13 @@ public class IOExceptionToJacksonException extends Recipe {
                         if (catches.stream().anyMatch(IOExceptionToJacksonException::catchesJacksonException)) {
                             return try_;
                         }
-                        return try_.withCatches(ListUtils.map(catches, catch_ -> {
-                            if (!catchesIOException(catch_) || !usesRequiringIOException(catch_).isEmpty()) {
+                        return moveAheadOfCoveringCatch(try_, try_.withCatches(ListUtils.map(catches, catch_ -> {
+                            if (!catchesIOException(catch_) || !usesRequiringIOException(catch_).isEmpty() ||
+                                    catchesIOExceptionSubtypeAfterCoveringCatch(catch_, try_)) {
                                 return catch_;
                             }
-                            J.Try.Catch jacksonCatch = (J.Try.Catch) new ChangeType(IO_EXCEPTION, JACKSON_EXCEPTION, true)
+                            String replacement = replacementFor(catch_, try_);
+                            J.Try.Catch jacksonCatch = (J.Try.Catch) new ChangeType(IO_EXCEPTION, replacement, true)
                                     .getVisitor().visitNonNull(catch_, ctx, getCursor().getParentOrThrow());
                             J.VariableDeclarations ioParam = catch_.getParameter().getTree();
 
@@ -172,7 +182,7 @@ public class IOExceptionToJacksonException extends Recipe {
                                 J.MultiCatch changedMultiCatch = (J.MultiCatch) jacksonCatch.getParameter().getTree().getTypeExpression();
                                 NameTree jacksonAlt = null;
                                 for (JRightPadded<NameTree> rp : changedMultiCatch.getPadding().getAlternatives()) {
-                                    if (TypeUtils.isOfClassType(rp.getElement().getType(), JACKSON_EXCEPTION)) {
+                                    if (TypeUtils.isOfClassType(rp.getElement().getType(), replacement)) {
                                         jacksonAlt = rp.getElement();
                                         break;
                                     }
@@ -188,7 +198,7 @@ public class IOExceptionToJacksonException extends Recipe {
                                     }
                                     newAlts.add(rp);
                                 }
-                                maybeAddImport(JACKSON_EXCEPTION);
+                                maybeAddImport(replacement);
                                 return catch_.withParameter(catch_.getParameter().withTree(
                                         ioParam.withTypeExpression(origMultiCatch.getPadding().withAlternatives(newAlts))));
                             }
@@ -204,9 +214,9 @@ public class IOExceptionToJacksonException extends Recipe {
                                             JRightPadded.build(ioParam.getTypeExpression().withPrefix(Space.SINGLE_SPACE))
                                     )
                             );
-                            maybeAddImport(JACKSON_EXCEPTION);
+                            maybeAddImport(replacement);
                             return catch_.withParameter(catch_.getParameter().withTree(ioParam.withTypeExpression(multiCatch)));
-                        }));
+                        })));
                     }
                 }
         );
@@ -304,12 +314,70 @@ public class IOExceptionToJacksonException extends Recipe {
     }
 
     private static boolean catchesJacksonException(J.Try.Catch catch_) {
+        return catches(catch_, type -> TypeUtils.isAssignableTo(JACKSON_EXCEPTION, type) ||
+                TypeUtils.isOfClassType(type, JACKSON_IO_EXCEPTION));
+    }
+
+    private static boolean catchesJackson2Exception(J.Try.Catch catch_) {
+        return catches(catch_, type -> JACKSON_2_EXCEPTIONS.stream().anyMatch(e -> TypeUtils.isOfClassType(type, e)));
+    }
+
+    private static boolean catches(J.Try.Catch catch_, Predicate<@Nullable JavaType> matches) {
         J.VariableDeclarations param = catch_.getParameter().getTree();
         if (param.getTypeExpression() instanceof J.MultiCatch) {
             return ((J.MultiCatch) param.getTypeExpression()).getAlternatives().stream()
-                    .anyMatch(alt -> TypeUtils.isAssignableTo(JACKSON_EXCEPTION, alt.getType()));
+                    .anyMatch(alt -> matches.test(alt.getType()));
         }
-        return TypeUtils.isAssignableTo(JACKSON_EXCEPTION, catch_.getParameter().getType());
+        return matches.test(catch_.getParameter().getType());
+    }
+
+    /**
+     * Where an earlier catch handles the exceptions of Jackson itself, this one is left with those of the underlying
+     * stream, which Jackson 3 wraps in a {@code JacksonIOException}.
+     */
+    private static String replacementFor(J.Try.Catch catch_, J.Try try_) {
+        return try_.getCatches().subList(0, try_.getCatches().indexOf(catch_)).stream()
+                .anyMatch(IOExceptionToJacksonException::catchesJackson2Exception) ? JACKSON_IO_EXCEPTION : JACKSON_EXCEPTION;
+    }
+
+    /**
+     * The first of the catches that will also catch a {@code JacksonException}, or -1. {@code JacksonException} is a
+     * {@code RuntimeException}, which {@code IOException} was not.
+     */
+    private static int coveringCatch(List<J.Try.Catch> catches) {
+        for (int i = 0; i < catches.size(); i++) {
+            if (catchesJackson2Exception(catches.get(i)) ||
+                    catches(catches.get(i), type -> TypeUtils.isOfClassType(type, RUNTIME_EXCEPTION))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Whether a catch that has to move ahead of an earlier one would then cover a catch between the two.
+     */
+    private static boolean catchesIOExceptionSubtypeAfterCoveringCatch(J.Try.Catch catch_, J.Try try_) {
+        List<J.Try.Catch> earlier = try_.getCatches().subList(0, try_.getCatches().indexOf(catch_));
+        int covering = coveringCatch(earlier);
+        return covering >= 0 && earlier.subList(covering, earlier.size()).stream()
+                .anyMatch(c -> !catchesJackson2Exception(c) && catches(c, type -> TypeUtils.isAssignableTo(IO_EXCEPTION, type)));
+    }
+
+    /**
+     * A catch after one that covers it does not compile, so the changed catch goes ahead of that one.
+     */
+    private static J.Try moveAheadOfCoveringCatch(J.Try before, J.Try after) {
+        for (int i = 0; i < after.getCatches().size(); i++) {
+            int covering = after.getCatches().get(i) == before.getCatches().get(i) ? -1 :
+                    coveringCatch(before.getCatches().subList(0, i));
+            if (covering >= 0) {
+                List<J.Try.Catch> catches = new ArrayList<>(after.getCatches());
+                catches.add(covering, catches.remove(i));
+                return after.withCatches(catches);
+            }
+        }
+        return after;
     }
 
     private static JavaIsoVisitor<AtomicBoolean> nonJacksonIOExceptionSourceFinder() {

@@ -738,4 +738,230 @@ class IOExceptionToJacksonExceptionTest implements RewriteTest {
             );
         }
     }
+
+    @Test
+    void streamFailuresKeepTheirHandlerAfterJacksonCatch() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.core.JsonProcessingException;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              import java.io.IOException;
+              import java.io.InputStream;
+
+              class Test {
+                  void read(ObjectMapper mapper, InputStream in) {
+                      try {
+                          mapper.readValue(in, String.class);
+                      } catch (JsonProcessingException e) {
+                          throw new IllegalArgumentException(e);
+                      } catch (IOException e) {
+                          throw new IllegalStateException(e);
+                      }
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.core.JsonProcessingException;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import tools.jackson.core.exc.JacksonIOException;
+
+              import java.io.InputStream;
+
+              class Test {
+                  void read(ObjectMapper mapper, InputStream in) {
+                      try {
+                          mapper.readValue(in, String.class);
+                      } catch (JacksonIOException e) {
+                          throw new IllegalStateException(e);
+                      } catch (JsonProcessingException e) {
+                          throw new IllegalArgumentException(e);
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void streamFailuresKeepTheirHandlerAfterJacksonCatchWithOtherIO() {
+        rewriteRun(
+          // the multi-catch parameter keeps the `IOException` type, where javac gives it the alternatives' common supertype
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.core.JsonProcessingException;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              import java.io.IOException;
+              import java.io.InputStream;
+
+              class Test {
+                  void read(ObjectMapper mapper, InputStream in) {
+                      try {
+                          mapper.readValue(in, String.class);
+                          in.close();
+                      } catch (JsonProcessingException e) {
+                          throw new IllegalArgumentException(e);
+                      } catch (IOException e) {
+                          throw new IllegalStateException(e);
+                      }
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.core.JsonProcessingException;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import tools.jackson.core.exc.JacksonIOException;
+
+              import java.io.IOException;
+              import java.io.InputStream;
+
+              class Test {
+                  void read(ObjectMapper mapper, InputStream in) {
+                      try {
+                          mapper.readValue(in, String.class);
+                          in.close();
+                      } catch (JacksonIOException | IOException e) {
+                          throw new IllegalStateException(e);
+                      } catch (JsonProcessingException e) {
+                          throw new IllegalArgumentException(e);
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void goesAheadOfRuntimeException() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              import java.io.IOException;
+              import java.io.InputStream;
+
+              class Test {
+                  void read(ObjectMapper mapper, InputStream in) {
+                      try {
+                          mapper.readValue(in, String.class);
+                      } catch (RuntimeException e) {
+                          throw new IllegalArgumentException(e);
+                      } catch (IOException e) {
+                          throw new IllegalStateException(e);
+                      }
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import tools.jackson.core.JacksonException;
+
+              import java.io.InputStream;
+
+              class Test {
+                  void read(ObjectMapper mapper, InputStream in) {
+                      try {
+                          mapper.readValue(in, String.class);
+                      } catch (JacksonException e) {
+                          throw new IllegalStateException(e);
+                      } catch (RuntimeException e) {
+                          throw new IllegalArgumentException(e);
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void goesAheadOfRuntimeExceptionWithOtherIO() {
+        rewriteRun(
+          // the multi-catch parameter keeps the `IOException` type, where javac gives it the alternatives' common supertype
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              import java.io.IOException;
+              import java.io.InputStream;
+
+              class Test {
+                  void read(ObjectMapper mapper, InputStream in) {
+                      try {
+                          mapper.readValue(in, String.class);
+                          in.close();
+                      } catch (RuntimeException e) {
+                          throw new IllegalArgumentException(e);
+                      } catch (IOException e) {
+                          throw new IllegalStateException(e);
+                      }
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import tools.jackson.core.JacksonException;
+
+              import java.io.IOException;
+              import java.io.InputStream;
+
+              class Test {
+                  void read(ObjectMapper mapper, InputStream in) {
+                      try {
+                          mapper.readValue(in, String.class);
+                          in.close();
+                      } catch (JacksonException | IOException e) {
+                          throw new IllegalStateException(e);
+                      } catch (RuntimeException e) {
+                          throw new IllegalArgumentException(e);
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void staysBehindTheCatchOfAnIOExceptionSubtype() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.core.JsonProcessingException;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              import java.io.FileNotFoundException;
+              import java.io.IOException;
+              import java.io.InputStream;
+
+              class Test {
+                  void read(ObjectMapper mapper, InputStream in) {
+                      try {
+                          mapper.readValue(in, String.class);
+                          in.close();
+                      } catch (JsonProcessingException e) {
+                          throw new IllegalArgumentException(e);
+                      } catch (FileNotFoundException e) {
+                          throw new IllegalStateException("absent", e);
+                      } catch (IOException e) {
+                          throw new IllegalStateException(e);
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
 }
