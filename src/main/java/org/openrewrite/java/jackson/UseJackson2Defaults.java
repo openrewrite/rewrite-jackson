@@ -51,9 +51,10 @@ public class UseJackson2Defaults extends Recipe {
             "the source, such as `CBORMapper.builder()`. Features the code configures explicitly still take precedence. " +
             "A mapper created with `new ObjectMapper()` or `new JsonMapper()`, or another mapper's no-argument " +
             "constructor, is built with such a builder instead. Mappers created with " +
-            "arguments, by a method reference such as `ObjectMapper::new` or by the Kotlin module's `jacksonObjectMapper()`, " +
+            "arguments, by a method reference such as `ObjectMapper::new` or by the Kotlin module's functions, " +
             "subclasses of mappers, `rebuild()`, and builders received from elsewhere, such as the one Spring " +
-            "Boot customizes, are left alone.";
+            "Boot customizes, are left alone. Jackson does not restore every default: `MapperFeature.DEFAULT_VIEW_INCLUSION` " +
+            "and the CBOR encoding of large negative integers stay as in Jackson 3.";
 
     @Getter
     final Set<String> tags = singleton("jackson-3");

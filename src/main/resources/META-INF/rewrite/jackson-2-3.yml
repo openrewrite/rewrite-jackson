@@ -41,7 +41,7 @@ name: org.openrewrite.java.jackson.UpgradeJackson_2_3_KeepJackson2Defaults
 displayName: Migrates from Jackson 2.x to Jackson 3.x, keeping the Jackson 2 defaults
 description: >-
   Migrate applications to the latest Jackson 3.x release, but keep the Jackson 2 defaults on the mappers the code
-  creates, so they read and write the same JSON. Features the code configures explicitly still take precedence.
+  creates, as far as Jackson 3 can restore them. Features the code configures explicitly still take precedence.
 tags:
   - jackson-3
 recipeList:
