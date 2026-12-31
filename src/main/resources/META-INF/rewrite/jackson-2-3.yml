@@ -50,7 +50,8 @@ recipeList:
   # keep dates as timestamps, and reset those flags to their Jackson 2 values unless the code still configures them
   - org.openrewrite.java.jackson.KeepParameterNamesDetection  # Before the module registrations it looks for are removed
   - org.openrewrite.java.jackson.UpgradeJackson_2_3_ApiAndDependencies
-  - org.openrewrite.java.jackson.UseJackson2Defaults  # Last, on the Jackson 3 builders the steps above create
+  - org.openrewrite.java.jackson.UseJackson2Defaults:  # Last, on the Jackson 3 builders the steps above create
+      onlyMigratedFiles: true
 
 ---
 type: specs.openrewrite.org/v1beta/recipe

@@ -31,7 +31,7 @@ class UseJackson2DefaultsTest implements RewriteTest {
 
     @Override
     public void defaults(RecipeSpec spec) {
-        spec.recipe(new UseJackson2Defaults())
+        spec.recipe(new UseJackson2Defaults(null))
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
             "jackson-annotations-2",
             "jackson-core-3",
@@ -330,6 +330,76 @@ class UseJackson2DefaultsTest implements RewriteTest {
     }
 
     @Test
+    void buildMapperWithFactory() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import tools.jackson.core.json.JsonFactory;
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.dataformat.cbor.CBORFactory;
+              import tools.jackson.dataformat.cbor.CBORMapper;
+
+              class Test {
+                  CBORMapper cbor = new CBORMapper(new CBORFactory());
+
+                  ObjectMapper create(JsonFactory factory) {
+                      return new ObjectMapper(factory);
+                  }
+              }
+              """,
+            """
+              import tools.jackson.core.json.JsonFactory;
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+              import tools.jackson.dataformat.cbor.CBORFactory;
+              import tools.jackson.dataformat.cbor.CBORMapper;
+
+              class Test {
+                  CBORMapper cbor = CBORMapper.builder(new CBORFactory()).configureForJackson2().build();
+
+                  ObjectMapper create(JsonFactory factory) {
+                      return JsonMapper.builder(factory).configureForJackson2().build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void buildMapperOfConstructorReference() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.dataformat.cbor.CBORMapper;
+
+              import java.util.function.Supplier;
+
+              class Test {
+                  ThreadLocal<ObjectMapper> json = ThreadLocal.withInitial(ObjectMapper::new);
+                  Supplier<CBORMapper> cbor = CBORMapper::new;
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+              import tools.jackson.dataformat.cbor.CBORMapper;
+
+              import java.util.function.Supplier;
+
+              class Test {
+                  ThreadLocal<ObjectMapper> json = ThreadLocal.withInitial(() -> JsonMapper.builderWithJackson2Defaults().build());
+                  Supplier<CBORMapper> cbor = () -> CBORMapper.builder().configureForJackson2().build();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void configureKotlinMappers() {
         rewriteRun(
           spec -> spec.parser(KotlinParser.builder().classpathFromResources(new InMemoryExecutionContext(),
@@ -406,17 +476,32 @@ class UseJackson2DefaultsTest implements RewriteTest {
         }
 
         @Test
+        void keepMapperWrittenForJackson3() {
+            rewriteRun(
+              spec -> spec.recipe(new UseJackson2Defaults(true)),
+              //language=java
+              java(
+                """
+                  import tools.jackson.databind.json.JsonMapper;
+
+                  class Test {
+                      JsonMapper mapper = JsonMapper.builder().build();
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
         void keepMappersNotCreatedFromScratch() {
             rewriteRun(
               //language=java
               java(
                 """
-                  import tools.jackson.core.json.JsonFactory;
                   import tools.jackson.databind.ObjectMapper;
                   import tools.jackson.databind.json.JsonMapper;
 
                   class Test {
-                      ObjectMapper withFactory = new ObjectMapper(new JsonFactory());
                       ObjectMapper anonymous = new ObjectMapper() {
                       };
 

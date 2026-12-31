@@ -345,6 +345,93 @@ class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
     }
 
     @Test
+    void commentWhereXmlFactoryFeaturesAreReset() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+            "jackson-annotations-2",
+            "jackson-core-2",
+            "jackson-databind-2",
+            "jackson-dataformat-xml-2")),
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.dataformat.xml.XmlFactory;
+              import com.fasterxml.jackson.dataformat.xml.XmlMapper;
+
+              class Test {
+                  XmlMapper unconfigured = XmlMapper.builder(new XmlFactory()).build();
+
+                  XmlMapper create(XmlFactory factory) {
+                      return new XmlMapper(factory);
+                  }
+              }
+              """,
+            """
+              import tools.jackson.dataformat.xml.XmlFactory;
+              import tools.jackson.dataformat.xml.XmlMapper;
+
+              class Test {
+                  XmlMapper unconfigured = XmlMapper.builder(new XmlFactory()).configureForJackson2().build();
+
+                  XmlMapper create(XmlFactory factory) {
+                      // TODO configureForJackson2() also resets the XML features set on the factory. Set those on this builder instead, after that call.
+                      return XmlMapper.builder(factory).configureForJackson2().build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepMapperWrittenForJackson3() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+            "jackson-annotations-2", "jackson-core-3", "jackson-databind-3")),
+          //language=java
+          java(
+            """
+              import tools.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  JsonMapper mapper = JsonMapper.builder().build();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void configureMappersOfKotlinModule() {
+        rewriteRun(
+          spec -> spec.parser(KotlinParser.builder().classpathFromResources(new InMemoryExecutionContext(),
+            "jackson-annotations-2",
+            "jackson-core-2",
+            "jackson-databind-2",
+            "jackson-module-kotlin-2")),
+          //language=kotlin
+          kotlin(
+            """
+              import com.fasterxml.jackson.module.kotlin.jacksonMapperBuilder
+              import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+
+              val mapper = jacksonObjectMapper()
+              val built = jacksonMapperBuilder()
+                  .build()
+              """,
+            """
+              import tools.jackson.module.kotlin.jacksonMapperBuilder
+
+              val mapper = jacksonMapperBuilder().configureForJackson2().build()
+              val built = jacksonMapperBuilder()
+                  .configureForJackson2()
+                  .build()
+              """
+          )
+        );
+    }
+
+    @Test
     void keepDefaultsInKotlin() {
         rewriteRun(
           spec -> spec.parser(KotlinParser.builder().classpath(
