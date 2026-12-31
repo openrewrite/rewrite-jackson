@@ -52,7 +52,7 @@ public class UseJackson2Defaults extends Recipe {
             "A mapper created with `new ObjectMapper()` or `new JsonMapper()`, or another mapper's no-argument " +
             "constructor, is built with such a builder instead. Mappers created with " +
             "arguments, subclasses of mappers, `rebuild()`, and builders received from elsewhere, such as the one Spring " +
-            "Boot customizes, are left alone. Only Java sources are changed.";
+            "Boot customizes, are left alone.";
 
     @Getter
     final Set<String> tags = singleton("jackson-3");
@@ -60,12 +60,6 @@ public class UseJackson2Defaults extends Recipe {
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return Preconditions.check(new UsesType<>("tools.jackson..*Mapper", true), new JavaVisitor<ExecutionContext>() {
-            @Override
-            public boolean isAcceptable(SourceFile sourceFile, ExecutionContext ctx) {
-                // The builder chains are written in Java syntax
-                return sourceFile instanceof J.CompilationUnit;
-            }
-
             @Override
             public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                 J j = super.visitMethodInvocation(method, ctx);

@@ -43,7 +43,7 @@ public class KeepParameterNamesDetection extends Recipe {
     final String description = "Jackson 3 builds in what `ParameterNamesModule` did, as `MapperFeature.DETECT_PARAMETER_NAMES`, but its " +
             "Jackson 2 defaults disable that feature. This recipe enables it where a mapper created in the same file, such as " +
             "`new ObjectMapper()` or `JsonMapper.builder()`, registers that module, so classes are still created through their " +
-            "constructors. The feature only exists in Jackson 3, so the code compiles once it is migrated. Only Java sources are changed.";
+            "constructors. The feature only exists in Jackson 3, so the code compiles once it is migrated.";
 
     @Getter
     final Set<String> tags = singleton("jackson-3");
@@ -51,12 +51,6 @@ public class KeepParameterNamesDetection extends Recipe {
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return Preconditions.check(Preconditions.or(new UsesMethod<>(REGISTER_MODULE), new UsesMethod<>(ADD_MODULE)), new JavaIsoVisitor<ExecutionContext>() {
-            @Override
-            public boolean isAcceptable(SourceFile sourceFile, ExecutionContext ctx) {
-                // `UseJackson2Defaults` only disables the feature in Java sources
-                return sourceFile instanceof J.CompilationUnit;
-            }
-
             @Override
             public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                 J.MethodInvocation m = super.visitMethodInvocation(method, ctx);

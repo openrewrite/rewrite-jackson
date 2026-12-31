@@ -20,10 +20,12 @@ import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.kotlin.KotlinParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
 import static org.openrewrite.java.Assertions.java;
+import static org.openrewrite.kotlin.Assertions.kotlin;
 
 class UseJackson2DefaultsTest implements RewriteTest {
 
@@ -319,6 +321,42 @@ class UseJackson2DefaultsTest implements RewriteTest {
                       return JsonMapper.builder(factory).configureForJackson2().build();
                   }
               }
+              """
+          )
+        );
+    }
+
+    @Test
+    void configureKotlinMappers() {
+        rewriteRun(
+          spec -> spec.parser(KotlinParser.builder().classpathFromResources(new InMemoryExecutionContext(),
+            "jackson-annotations-2", "jackson-core-3", "jackson-databind-3", "jackson-dataformat-cbor-3")),
+          //language=kotlin
+          kotlin(
+            """
+              import tools.jackson.databind.ObjectMapper
+              import tools.jackson.databind.json.JsonMapper
+              import tools.jackson.dataformat.cbor.CBORMapper
+
+              val created: ObjectMapper = ObjectMapper()
+              val built = JsonMapper.builder()
+                  .build()
+              val cbor = CBORMapper()
+              val cborBuilt = CBORMapper.builder()
+                  .build()
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper
+              import tools.jackson.databind.json.JsonMapper
+              import tools.jackson.dataformat.cbor.CBORMapper
+
+              val created: ObjectMapper = JsonMapper.builderWithJackson2Defaults().build()
+              val built = JsonMapper.builderWithJackson2Defaults()
+                  .build()
+              val cbor = CBORMapper.builder().configureForJackson2().build()
+              val cborBuilt = CBORMapper.builder()
+                  .configureForJackson2()
+                  .build()
               """
           )
         );

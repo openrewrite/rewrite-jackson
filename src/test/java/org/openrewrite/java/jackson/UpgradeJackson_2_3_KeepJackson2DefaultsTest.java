@@ -19,10 +19,12 @@ import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.kotlin.KotlinParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
 import static org.openrewrite.java.Assertions.java;
+import static org.openrewrite.kotlin.Assertions.kotlin;
 
 class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
 
@@ -257,6 +259,43 @@ class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
                               .enable(MapperFeature.DETECT_PARAMETER_NAMES)
                               .build();
                   }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepDefaultsInKotlin() {
+        rewriteRun(
+          spec -> spec.parser(KotlinParser.builder().classpath(
+            "jackson-annotations",
+            "jackson-core",
+            "jackson-databind",
+            "jackson-datatype-jsr310",
+            "jackson-module-parameter-names")),
+          //language=kotlin
+          kotlin(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+              import com.fasterxml.jackson.module.paramnames.ParameterNamesModule
+
+              class Test {
+                  val mapper: ObjectMapper = ObjectMapper()
+                      .registerModule(ParameterNamesModule())
+                      .registerModule(JavaTimeModule())
+              }
+              """,
+            """
+              import tools.jackson.databind.MapperFeature
+              import tools.jackson.databind.ObjectMapper
+              import tools.jackson.databind.json.JsonMapper
+
+              class Test {
+                  val mapper: ObjectMapper = JsonMapper.builderWithJackson2Defaults()
+                      .enable(MapperFeature.DETECT_PARAMETER_NAMES)
+                      .build()
               }
               """
           )

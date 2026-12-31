@@ -136,6 +136,33 @@ class KeepParameterNamesDetectionTest implements RewriteTest {
         );
     }
 
+    @Test
+    void enableInKotlin() {
+        rewriteRun(
+          spec -> spec.parser(KotlinParser.builder().classpath(
+            "jackson-annotations",
+            "jackson-core",
+            "jackson-databind",
+            "jackson-module-parameter-names")),
+          //language=kotlin
+          kotlin(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper
+              import com.fasterxml.jackson.module.paramnames.ParameterNamesModule
+
+              val mapper: ObjectMapper = ObjectMapper().registerModule(ParameterNamesModule())
+              """,
+            """
+              import com.fasterxml.jackson.databind.MapperFeature
+              import com.fasterxml.jackson.databind.ObjectMapper
+              import com.fasterxml.jackson.module.paramnames.ParameterNamesModule
+
+              val mapper: ObjectMapper = ObjectMapper().registerModule(ParameterNamesModule()).enable(MapperFeature.DETECT_PARAMETER_NAMES)
+              """
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 
@@ -170,26 +197,6 @@ class KeepParameterNamesDetectionTest implements RewriteTest {
                           mapper.registerModule(new ParameterNamesModule());
                       }
                   }
-                  """
-              )
-            );
-        }
-
-        @Test
-        void kotlinSource() {
-            rewriteRun(
-              spec -> spec.parser(KotlinParser.builder().classpath(
-                "jackson-annotations",
-                "jackson-core",
-                "jackson-databind",
-                "jackson-module-parameter-names")),
-              //language=kotlin
-              kotlin(
-                """
-                  import com.fasterxml.jackson.databind.ObjectMapper
-                  import com.fasterxml.jackson.module.paramnames.ParameterNamesModule
-
-                  val mapper: ObjectMapper = ObjectMapper().registerModule(ParameterNamesModule())
                   """
               )
             );
