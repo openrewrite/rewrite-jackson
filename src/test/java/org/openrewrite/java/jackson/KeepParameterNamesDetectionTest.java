@@ -18,12 +18,19 @@ package org.openrewrite.java.jackson;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
+import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.java.marker.JavaSourceSet;
+import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.kotlin.KotlinParser;
 import org.openrewrite.test.RecipeQualityValidation;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
+import java.util.List;
+import java.util.Map;
+
+import static org.openrewrite.Tree.randomId;
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.kotlin.Assertions.kotlin;
 
@@ -137,6 +144,74 @@ class KeepParameterNamesDetectionTest implements RewriteTest {
     }
 
     @Test
+    void enableWhereModuleIsFoundOnClasspath() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+                  JsonMapper built = JsonMapper.builder().findAndAddModules().build();
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.MapperFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  ObjectMapper mapper = new ObjectMapper().findAndRegisterModules().enable(MapperFeature.DETECT_PARAMETER_NAMES);
+                  JsonMapper built = JsonMapper.builder().findAndAddModules().enable(MapperFeature.DETECT_PARAMETER_NAMES).build();
+              }
+              """,
+            spec -> spec.markers(classpathWith("com.fasterxml.jackson.module.paramnames.ParameterNamesModule"))
+          )
+        );
+    }
+
+    private static JavaSourceSet classpathWith(String type) {
+        return new JavaSourceSet(randomId(), "main", List.of(JavaType.ShallowClass.build(type)), Map.of());
+    }
+
+    @Test
+    void enableOnMapperOfKotlinModule() {
+        rewriteRun(
+          spec -> spec.parser(KotlinParser.builder().classpathFromResources(new InMemoryExecutionContext(),
+            "jackson-annotations-2",
+            "jackson-core-2",
+            "jackson-databind-2",
+            "jackson-module-kotlin-2")),
+          //language=kotlin
+          kotlin(
+            """
+              package com.fasterxml.jackson.module.paramnames
+
+              class ParameterNamesModule : com.fasterxml.jackson.databind.module.SimpleModule()
+              """
+          ),
+          //language=kotlin
+          kotlin(
+            """
+              import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+              import com.fasterxml.jackson.module.paramnames.ParameterNamesModule
+
+              val mapper = jacksonObjectMapper().registerModule(ParameterNamesModule())
+              """,
+            """
+              import com.fasterxml.jackson.databind.MapperFeature
+              import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+              import com.fasterxml.jackson.module.paramnames.ParameterNamesModule
+
+              val mapper = jacksonObjectMapper().registerModule(ParameterNamesModule()).enable(MapperFeature.DETECT_PARAMETER_NAMES)
+              """
+          )
+        );
+    }
+
+    @Test
     void enableInKotlin() {
         rewriteRun(
           spec -> spec.parser(KotlinParser.builder().classpath(
@@ -179,6 +254,23 @@ class KeepParameterNamesDetectionTest implements RewriteTest {
                       ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
                   }
                   """
+              )
+            );
+        }
+
+        @Test
+        void moduleNotOnClasspath() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.databind.ObjectMapper;
+
+                  class Test {
+                      ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+                  }
+                  """,
+                spec -> spec.markers(classpathWith("com.fasterxml.jackson.datatype.jsr310.JavaTimeModule"))
               )
             );
         }
