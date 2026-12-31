@@ -74,7 +74,10 @@ class FindJackson1TypesWithoutJackson2EquivalentTest implements RewriteTest {
     void domDeserializerGetsAdviceForReading() {
         rewriteRun(
           spec -> spec.parser(JavaParser.fromJavaVersion()
-            .classpathFromResources(new InMemoryExecutionContext(), "jackson-core-asl", "jackson-mapper-asl", "jackson-xc")),
+            .classpathFromResources(new InMemoryExecutionContext(),
+              "jackson-core-asl",
+              "jackson-mapper-asl",
+              "jackson-xc")),
           //language=java
           java(
             """
