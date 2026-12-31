@@ -69,6 +69,33 @@ class UseJackson2DefaultsTest implements RewriteTest {
     }
 
     @Test
+    void replaceStaticImportOfBuilder() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import tools.jackson.databind.ObjectMapper;
+
+              import static tools.jackson.databind.json.JsonMapper.builder;
+
+              class Test {
+                  ObjectMapper mapper = builder().build();
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+
+              import static tools.jackson.databind.json.JsonMapper.builderWithJackson2Defaults;
+
+              class Test {
+                  ObjectMapper mapper = builderWithJackson2Defaults().build();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void configureBuilderHeldInVariable() {
         rewriteRun(
           //language=java

@@ -80,6 +80,11 @@ public class UseJackson2Defaults extends Recipe {
                 JavaType.Method factory = m.getMethodType();
                 if (factory != null && "builder".equals(factory.getName()) && factory.getParameterTypes().isEmpty() &&
                     hasBuilderWithJackson2Defaults(factory.getDeclaringType())) {
+                    if (m.getSelect() == null) {
+                        String mapper = factory.getDeclaringType().getFullyQualifiedName();
+                        maybeRemoveImport(mapper + ".builder");
+                        maybeAddImport(mapper, BUILDER_WITH_JACKSON_2_DEFAULTS);
+                    }
                     JavaType.Method withDefaults = factory.withName(BUILDER_WITH_JACKSON_2_DEFAULTS);
                     return m.withName(m.getName().withSimpleName(BUILDER_WITH_JACKSON_2_DEFAULTS).withType(withDefaults))
                             .withMethodType(withDefaults);
