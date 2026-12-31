@@ -201,5 +201,24 @@ class KeepParameterNamesDetectionTest implements RewriteTest {
               )
             );
         }
+
+        @Test
+        void builderReceivedAsParameter() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import com.fasterxml.jackson.databind.json.JsonMapper;
+                  import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
+
+                  class Test {
+                      void configure(JsonMapper.Builder builder) {
+                          builder.addModule(new ParameterNamesModule());
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }

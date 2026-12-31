@@ -276,6 +276,75 @@ class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
     }
 
     @Test
+    void keepDetectingParameterNamesOnBuilderWithFactory() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.core.JsonFactory;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+              import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
+
+              class Test {
+                  JsonMapper create(JsonFactory factory) {
+                      return JsonMapper.builder(factory)
+                              .addModule(new ParameterNamesModule())
+                              .build();
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.MapperFeature;
+              import tools.jackson.databind.json.JsonMapper;
+              import tools.jackson.core.json.JsonFactory;
+
+              class Test {
+                  JsonMapper create(JsonFactory factory) {
+                      return JsonMapper.builder(factory)
+                              .configureForJackson2()
+                              .enable(MapperFeature.DETECT_PARAMETER_NAMES)
+                              .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepDetectingParameterNamesOnBuilderHeldInVariable() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+              import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
+
+              class Test {
+                  JsonMapper create() {
+                      JsonMapper.Builder builder = JsonMapper.builder();
+                      builder.addModule(new ParameterNamesModule());
+                      return builder.build();
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.MapperFeature;
+              import tools.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  JsonMapper create() {
+                      JsonMapper.Builder builder = JsonMapper.builderWithJackson2Defaults();
+                      builder.enable(MapperFeature.DETECT_PARAMETER_NAMES);
+                      return builder.build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void keepDefaultsInKotlin() {
         rewriteRun(
           spec -> spec.parser(KotlinParser.builder().classpath(

@@ -43,8 +43,9 @@ public class KeepParameterNamesDetection extends Recipe {
     @Getter
     final String description = "Jackson 3 builds in what `ParameterNamesModule` did, as `MapperFeature.DETECT_PARAMETER_NAMES`, but its " +
             "Jackson 2 defaults disable that feature. This recipe enables it where a mapper created in the same file, such as " +
-            "`new ObjectMapper()` or `JsonMapper.builder()`, registers that module, so classes are still created through their " +
-            "constructors. The feature only exists in Jackson 3, so the code compiles once it is migrated.";
+            "`new ObjectMapper()` or `JsonMapper.builder()`, registers that module, or a builder that " +
+            "is not received as a parameter adds it, so classes are still created through their constructors. The feature " +
+            "only exists in Jackson 3, so the code compiles once it is migrated.";
 
     @Getter
     final Set<String> tags = singleton("jackson-3");
@@ -58,7 +59,7 @@ public class KeepParameterNamesDetection extends Recipe {
                 if (!REGISTER_MODULE.matches(method) && !ADD_MODULE.matches(method) ||
                     method.getArguments().stream().noneMatch(arg -> TypeUtils.isOfClassType(arg.getType(), PARAMETER_NAMES_MODULE)) ||
                     isFollowedByEnable() ||
-                    method.getSelect() == null || !isCreatedHere(rootOf(method.getSelect()), getCursor())) {
+                    method.getSelect() == null || !isConfiguredHere(method)) {
                     return m;
                 }
                 String receiver = ADD_MODULE.matches(method) ? MAPPER_BUILDER : OBJECT_MAPPER;
@@ -70,6 +71,12 @@ public class KeepParameterNamesDetection extends Recipe {
                         .apply(getCursor(), m.getCoordinates().replace(), m);
                 // In a chain spread over several lines, put `enable` on a line of its own
                 return withOriginalSelect(enabled, m, m.getPadding().getSelect().getAfter());
+            }
+
+            private boolean isConfiguredHere(J.MethodInvocation method) {
+                return ADD_MODULE.matches(method) ?
+                        !isCalledOnParameter(method, getCursor()) :
+                        isCreatedHere(rootOf(method.getSelect()), getCursor());
             }
 
             private boolean isFollowedByEnable() {
