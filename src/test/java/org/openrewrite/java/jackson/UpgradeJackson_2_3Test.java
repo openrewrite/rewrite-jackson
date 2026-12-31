@@ -991,6 +991,40 @@ class UpgradeJackson_2_3Test implements RewriteTest {
         );
     }
 
+    @Test
+    void redundantFeatureFlagOfJackson1Mapper() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+            "jackson-core-asl", "jackson-mapper-asl", "jackson-annotations-2", "jackson-core-2", "jackson-databind-2")),
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.DeserializationConfig;
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              class Test {
+                  ObjectMapper create() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.configure(DeserializationConfig.Feature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                      return mapper;
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  ObjectMapper create() {
+                      ObjectMapper mapper = new JsonMapper();
+                      return mapper;
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 
