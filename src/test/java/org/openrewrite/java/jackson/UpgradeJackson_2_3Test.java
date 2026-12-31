@@ -995,7 +995,11 @@ class UpgradeJackson_2_3Test implements RewriteTest {
     void redundantFeatureFlagOfJackson1Mapper() {
         rewriteRun(
           spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-core-asl", "jackson-mapper-asl", "jackson-annotations-2", "jackson-core-2", "jackson-databind-2")),
+            "jackson-core-asl",
+            "jackson-mapper-asl",
+            "jackson-annotations-2",
+            "jackson-core-2",
+            "jackson-databind-2")),
           //language=java
           java(
             """

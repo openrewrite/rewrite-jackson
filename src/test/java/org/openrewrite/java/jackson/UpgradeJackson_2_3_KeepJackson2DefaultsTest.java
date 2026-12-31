@@ -148,7 +148,10 @@ class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
     void buildMapperOfOtherFormat() {
         rewriteRun(
           spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-annotations-2", "jackson-core-2", "jackson-databind-2", "jackson-dataformat-cbor-2")),
+            "jackson-annotations-2",
+            "jackson-core-2",
+            "jackson-databind-2",
+            "jackson-dataformat-cbor-2")),
           //language=java
           java(
             """
@@ -173,7 +176,10 @@ class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
     void buildXmlMapper() {
         rewriteRun(
           spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-annotations-2", "jackson-core-2", "jackson-databind-2", "jackson-dataformat-xml-2")),
+            "jackson-annotations-2",
+            "jackson-core-2",
+            "jackson-databind-2",
+            "jackson-dataformat-xml-2")),
           //language=java
           java(
             """
@@ -200,7 +206,11 @@ class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
     void buildJackson1Mapper() {
         rewriteRun(
           spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-core-asl", "jackson-mapper-asl", "jackson-annotations-2", "jackson-core-2", "jackson-databind-2")),
+            "jackson-core-asl",
+            "jackson-mapper-asl",
+            "jackson-annotations-2",
+            "jackson-core-2",
+            "jackson-databind-2")),
           //language=java
           java(
             """

@@ -33,7 +33,10 @@ class UseJackson2DefaultsTest implements RewriteTest {
     public void defaults(RecipeSpec spec) {
         spec.recipe(new UseJackson2Defaults())
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-annotations-2", "jackson-core-3", "jackson-databind-3", "jackson-dataformat-cbor-3"));
+            "jackson-annotations-2",
+            "jackson-core-3",
+            "jackson-databind-3",
+            "jackson-dataformat-cbor-3"));
     }
 
     @DocumentExample
