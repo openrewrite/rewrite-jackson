@@ -18,20 +18,18 @@ package org.openrewrite.java.jackson;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
-import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.*;
-import org.openrewrite.marker.Markers;
 
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singleton;
-import static java.util.Collections.singletonList;
+import static org.openrewrite.java.jackson.JacksonMappers.isBareConstruction;
+import static org.openrewrite.java.jackson.JacksonMappers.withOriginalSelect;
 
 public class UseJackson2Defaults extends Recipe {
 
@@ -61,10 +59,7 @@ public class UseJackson2Defaults extends Recipe {
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
-        return Preconditions.check(new UsesType<>("tools.jackson..*", false), new JavaVisitor<ExecutionContext>() {
-
-            private JavaType.@Nullable Method configureForJackson2;
-
+        return Preconditions.check(new UsesType<>("tools.jackson..*Mapper", true), new JavaVisitor<ExecutionContext>() {
             @Override
             public boolean isAcceptable(SourceFile sourceFile, ExecutionContext ctx) {
                 // The builder chains are written in Java syntax
@@ -91,10 +86,10 @@ public class UseJackson2Defaults extends Recipe {
                 }
                 // In a chain spread over several lines, put the new call on a line of its own
                 Object parent = getCursor().getParentTreeCursor().getValue();
-                Space after = parent instanceof J.MethodInvocation && ((J.MethodInvocation) parent).getSelect() == method ?
+                Space beforeCall = parent instanceof J.MethodInvocation && ((J.MethodInvocation) parent).getSelect() == method ?
                         Space.build(((J.MethodInvocation) parent).getPadding().getSelect().getAfter().getLastWhitespace(), emptyList()) :
                         Space.EMPTY;
-                return configureForJackson2(m, after, builder, ctx);
+                return configureForJackson2(m, beforeCall, builder, ctx);
             }
 
             @Override
@@ -105,8 +100,7 @@ public class UseJackson2Defaults extends Recipe {
                 }
                 J.NewClass nc = (J.NewClass) j;
                 JavaType.FullyQualified mapper = TypeUtils.asFullyQualified(nc.getType());
-                if (mapper == null || nc.getBody() != null || nc.getEnclosing() != null || !isMapper(mapper) ||
-                    nc.getArguments().stream().anyMatch(arg -> !(arg instanceof J.Empty))) {
+                if (mapper == null || nc.getEnclosing() != null || !isMapper(mapper) || !isBareConstruction(nc)) {
                     return nc;
                 }
                 String fqn = mapper.getFullyQualifiedName();
@@ -115,56 +109,49 @@ public class UseJackson2Defaults extends Recipe {
                     maybeAddImport(JSON_MAPPER);
                     return JavaTemplate.builder("JsonMapper." + BUILDER_WITH_JACKSON_2_DEFAULTS + "().build()")
                             .imports(JSON_MAPPER)
-                            .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "jackson-core-3", "jackson-databind-3"))
+                            .javaParser(jackson3Parser(ctx))
                             .build()
                             .apply(getCursor(), nc.getCoordinates().replace());
                 }
-                // The template parser has no Jackson 3 jars of other formats, so build the chain from the mapper's own types
-                if (!(nc.getClazz() instanceof J.Identifier || nc.getClazz() instanceof J.FieldAccess)) {
-                    return nc;
-                }
-                boolean withDefaults = hasBuilderWithJackson2Defaults(mapper);
-                JavaType.Method factory = builderFactory(withDefaults ? BUILDER_WITH_JACKSON_2_DEFAULTS : "builder", mapper);
-                JavaType.FullyQualified builder = (JavaType.FullyQualified) factory.getReturnType();
-                J.MethodInvocation create = invocation(Space.EMPTY, ((Expression) nc.getClazz()).withPrefix(Space.EMPTY),
-                        Space.EMPTY, factory);
-                return invocation(nc.getPrefix(), withDefaults ? create : configureForJackson2(create, Space.EMPTY, builder, ctx),
-                        Space.EMPTY, builderMethod("build", builder, mapper, ctx));
+                String builder = hasBuilderWithJackson2Defaults(mapper) ?
+                        BUILDER_WITH_JACKSON_2_DEFAULTS + "()" :
+                        "builder()." + CONFIGURE_FOR_JACKSON_2 + "()";
+                return JavaTemplate.builder(nc.getClazz().printTrimmed(getCursor()) + "." + builder + ".build()")
+                        .imports(fqn)
+                        .javaParser(jackson3Parser(ctx).dependsOn(formatMapperStub(mapper)))
+                        .build()
+                        .apply(getCursor(), nc.getCoordinates().replace());
             }
 
-            private J.MethodInvocation configureForJackson2(J.MethodInvocation create, Space after,
+            private J.MethodInvocation configureForJackson2(J.MethodInvocation create, Space beforeCall,
                                                             JavaType.FullyQualified builder, ExecutionContext ctx) {
-                return invocation(create.getPrefix(), create.withPrefix(Space.EMPTY), after,
-                        builderMethod(CONFIGURE_FOR_JACKSON_2, builder, builder, ctx));
-            }
-
-            // A no-argument method of the builder as the parser types it: as the builder's own class declares it, such
-            // as `build()`, or else, for `configureForJackson2()`, as `MapperBuilder` declares it, which differs only in
-            // its return type from one builder to another. Builders whose types are those of Jackson 2, renamed by the
-            // migration, have no `configureForJackson2()`, so that type comes from Jackson 3 itself.
-            private JavaType.Method builderMethod(String name, JavaType.FullyQualified builder, JavaType returnType,
-                                                  ExecutionContext ctx) {
-                for (JavaType.FullyQualified type = builder;
-                     type != null && !MAPPER_BUILDER.equals(type.getFullyQualifiedName());
-                     type = type.getSupertype()) {
-                    for (JavaType.Method m : type.getMethods()) {
-                        if (name.equals(m.getName()) && m.getParameterTypes().isEmpty() && !m.hasFlags(Flag.Static)) {
-                            return m.withReturnType(returnType);
-                        }
-                    }
-                }
-                if (CONFIGURE_FOR_JACKSON_2.equals(name)) {
-                    if (configureForJackson2 == null) {
-                        configureForJackson2 = parseConfigureForJackson2(ctx);
-                    }
-                    if (configureForJackson2 != null) {
-                        return configureForJackson2.withReturnType(returnType);
-                    }
-                }
-                return new JavaType.Method(null, Flag.Public.getBitMask(), builder, name, returnType,
-                        emptyList(), emptyList(), emptyList(), emptyList(), null, null);
+                J.MethodInvocation configured = JavaTemplate.builder("#{any(" + JSON_MAPPER + ".Builder)}." + CONFIGURE_FOR_JACKSON_2 + "()")
+                        .javaParser(jackson3Parser(ctx))
+                        .build()
+                        .apply(getCursor(), create.getCoordinates().replace(), create);
+                JavaType.Method type = configured.getMethodType();
+                return withOriginalSelect(configured, create, beforeCall)
+                        .withMethodType(type == null ? null : type.withReturnType(builder));
             }
         });
+    }
+
+    private static JavaParser.Builder<?, ?> jackson3Parser(ExecutionContext ctx) {
+        return JavaParser.fromJavaVersion().classpathFromResources(ctx, "jackson-core-3", "jackson-databind-3");
+    }
+
+    // The template parser has no Jackson 3 jars of other formats, whose mappers all have the same factories
+    private static String formatMapperStub(JavaType.FullyQualified mapper) {
+        return String.format(
+                "package %1$s;" +
+                "public class %2$s extends " + OBJECT_MAPPER + " {" +
+                "  public static Builder builder() { return null; }" +
+                "  public static Builder " + BUILDER_WITH_JACKSON_2_DEFAULTS + "() { return null; }" +
+                "  public static abstract class Builder extends " + MAPPER_BUILDER + "<%2$s, Builder> {" +
+                "    protected Builder() { super((tools.jackson.databind.cfg.MapperBuilderState) null); }" +
+                "    public %2$s build() { return null; }" +
+                "  }" +
+                "}", mapper.getPackageName(), mapper.getClassName());
     }
 
     // The builder a static factory of a Jackson 3 mapper, such as `JsonMapper.builder()`, creates
@@ -181,14 +168,12 @@ public class UseJackson2Defaults extends Recipe {
     // The types the migration renames from Jackson 2 have no supertypes, so their names tell what they are
     private static boolean isMapper(JavaType.FullyQualified type) {
         String fqn = type.getFullyQualifiedName();
-        return fqn.startsWith("tools.jackson.") &&
-               (TypeUtils.isAssignableTo(OBJECT_MAPPER, type) || JSON_MAPPER.equals(fqn) ||
-                fqn.startsWith("tools.jackson.dataformat.") && fqn.endsWith("Mapper"));
+        return OBJECT_MAPPER.equals(fqn) || JSON_MAPPER.equals(fqn) ||
+               fqn.startsWith("tools.jackson.dataformat.") && fqn.endsWith("Mapper");
     }
 
     private static boolean isBuilderOf(JavaType.FullyQualified builder, JavaType.FullyQualified mapper) {
-        return TypeUtils.isAssignableTo(MAPPER_BUILDER, builder) ||
-               builder.getFullyQualifiedName().replace('$', '.').equals(mapper.getFullyQualifiedName().replace('$', '.') + ".Builder");
+        return builder.getFullyQualifiedName().replace('$', '.').equals(mapper.getFullyQualifiedName() + ".Builder");
     }
 
     // Only `JsonMapper` and `XmlMapper` have this factory, which also resets the defaults of the stream they write
@@ -208,47 +193,5 @@ public class UseJackson2Defaults extends Recipe {
             parent = call.getParentTreeCursor();
         }
         return false;
-    }
-
-    // The types the migration renames from Jackson 2 have no methods either, but every mapper has this factory
-    private static JavaType.Method builderFactory(String name, JavaType.FullyQualified mapper) {
-        for (JavaType.Method m : mapper.getMethods()) {
-            JavaType.FullyQualified builder = TypeUtils.asFullyQualified(m.getReturnType());
-            if (name.equals(m.getName()) && m.hasFlags(Flag.Static) && m.getParameterTypes().isEmpty() &&
-                builder != null && isBuilderOf(builder, mapper)) {
-                return m;
-            }
-        }
-        return new JavaType.Method(null, Flag.Public.getBitMask() | Flag.Static.getBitMask(), mapper, name,
-                JavaType.ShallowClass.build(mapper.getFullyQualifiedName() + "$Builder"),
-                emptyList(), emptyList(), emptyList(), emptyList(), null, null);
-    }
-
-    private static J.MethodInvocation invocation(Space prefix, Expression select, Space after, JavaType.Method type) {
-        return new J.MethodInvocation(
-                Tree.randomId(),
-                prefix,
-                Markers.EMPTY,
-                JRightPadded.build(select).withAfter(after),
-                null,
-                new J.Identifier(Tree.randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), type.getName(), type, null),
-                JContainer.build(singletonList(JRightPadded.build(new J.Empty(Tree.randomId(), Space.EMPTY, Markers.EMPTY)))),
-                type);
-    }
-
-    private static JavaType.@Nullable Method parseConfigureForJackson2(ExecutionContext ctx) {
-        AtomicReference<JavaType.Method> found = new AtomicReference<>();
-        JavaParser.fromJavaVersion().classpathFromResources(ctx, "jackson-core-3", "jackson-databind-3").build()
-                .parse(ctx, "class A { Object o = " + JSON_MAPPER + ".builder()." + CONFIGURE_FOR_JACKSON_2 + "(); }")
-                .forEach(cu -> new JavaIsoVisitor<AtomicReference<JavaType.Method>>() {
-                    @Override
-                    public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, AtomicReference<JavaType.Method> ref) {
-                        if (CONFIGURE_FOR_JACKSON_2.equals(method.getSimpleName())) {
-                            ref.set(method.getMethodType());
-                        }
-                        return super.visitMethodInvocation(method, ref);
-                    }
-                }.visit(cu, found));
-        return found.get();
     }
 }

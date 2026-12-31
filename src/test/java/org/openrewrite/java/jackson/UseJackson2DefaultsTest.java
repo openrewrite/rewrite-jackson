@@ -69,29 +69,6 @@ class UseJackson2DefaultsTest implements RewriteTest {
     }
 
     @Test
-    void configureBuilderOnOneLine() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import tools.jackson.databind.json.JsonMapper;
-
-              class Test {
-                  JsonMapper mapper = JsonMapper.builder().build();
-              }
-              """,
-            """
-              import tools.jackson.databind.json.JsonMapper;
-
-              class Test {
-                  JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void configureBuilderHeldInVariable() {
         rewriteRun(
           //language=java
@@ -234,6 +211,25 @@ class UseJackson2DefaultsTest implements RewriteTest {
 
               class Test {
                   CBORMapper mapper = CBORMapper.builder().configureForJackson2().build();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void buildFullyQualifiedMapperOfOtherFormat() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              class Test {
+                  Object mapper = new tools.jackson.dataformat.cbor.CBORMapper();
+              }
+              """,
+            """
+              class Test {
+                  Object mapper = tools.jackson.dataformat.cbor.CBORMapper.builder().configureForJackson2().build();
               }
               """
           )

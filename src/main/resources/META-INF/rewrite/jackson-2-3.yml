@@ -49,6 +49,7 @@ description: >-
 tags:
   - jackson-3
 recipeList:
+  - org.openrewrite.java.jackson.CodehausToFasterXML  # First, so any codehaus stragglers are on the fasterxml side
   # Neither `KeepDatesAsTimestamps` nor removing the flags that match the Jackson 3 defaults: the Jackson 2 defaults
   # keep dates as timestamps, and reset those flags to their Jackson 2 values unless the code still configures them
   - org.openrewrite.java.jackson.KeepParameterNamesDetection  # Before the module registrations it looks for are removed
@@ -66,7 +67,6 @@ description: >-
 tags:
   - jackson-3
 recipeList:
-  - org.openrewrite.java.jackson.CodehausToFasterXML  # First, so any codehaus stragglers are on the fasterxml side
   - org.openrewrite.java.jackson.IOExceptionToJacksonException  # Before any type changes, to ensure we update catches
   - org.openrewrite.java.jackson.ReplaceIOExceptionThrowInJacksonOverrides  # Also removes `throws IOException` from the serde overrides
   - org.openrewrite.java.jackson.StdDeserializerNullConstructor

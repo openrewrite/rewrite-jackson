@@ -195,6 +195,32 @@ class UpgradeJackson_2_3_KeepJackson2DefaultsTest implements RewriteTest {
     }
 
     @Test
+    void buildJackson1Mapper() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+            "jackson-core-asl", "jackson-mapper-asl", "jackson-annotations-2", "jackson-core-2", "jackson-databind-2")),
+          //language=java
+          java(
+            """
+              import org.codehaus.jackson.map.ObjectMapper;
+
+              class Test {
+                  ObjectMapper mapper = new ObjectMapper();
+              }
+              """,
+            """
+              import tools.jackson.databind.ObjectMapper;
+              import tools.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void keepDetectingParameterNames() {
         rewriteRun(
           //language=java

@@ -101,11 +101,8 @@ public class KeepDatesAsTimestamps extends Recipe {
                                 .javaParser(templateParser(receiver, false, ctx))
                                 .build()
                                 .apply(getCursor(), m.getCoordinates().replace(), m);
-                        // Keep the registration as it was, and in a chain spread over several lines put `enable` on a line of its own
-                        JRightPadded<Expression> select = enabled.getPadding().getSelect();
-                        return enabled.getPadding().withSelect(select
-                                .withElement(m.withPrefix(select.getElement().getPrefix()))
-                                .withAfter(m.getPadding().getSelect().getAfter()));
+                        // In a chain spread over several lines, put `enable` on a line of its own
+                        return withOriginalSelect(enabled, m, m.getPadding().getSelect().getAfter());
                     }
                 });
     }

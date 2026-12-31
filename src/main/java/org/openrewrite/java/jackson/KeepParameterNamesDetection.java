@@ -17,7 +17,6 @@ package org.openrewrite.java.jackson;
 
 import lombok.Getter;
 import org.openrewrite.*;
-import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.search.UsesMethod;
@@ -32,6 +31,10 @@ public class KeepParameterNamesDetection extends Recipe {
 
     private static final String MAPPER_FEATURE = "com.fasterxml.jackson.databind.MapperFeature";
     private static final String DETECT_PARAMETER_NAMES = "DETECT_PARAMETER_NAMES";
+
+    // Jackson 2 lacks the feature
+    private static final String MAPPER_FEATURE_STUB =
+            "package com.fasterxml.jackson.databind; public enum MapperFeature { " + DETECT_PARAMETER_NAMES + " }";
 
     @Getter
     final String displayName = "Keep detecting constructor parameter names with the Jackson 2 defaults";
@@ -58,30 +61,20 @@ public class KeepParameterNamesDetection extends Recipe {
             public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                 J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
                 if (!REGISTER_MODULE.matches(method) && !ADD_MODULE.matches(method) ||
-                    method.getSelect() == null || !isCreatedHere(rootOf(method.getSelect()), getCursor()) ||
                     method.getArguments().stream().noneMatch(arg -> TypeUtils.isOfClassType(arg.getType(), PARAMETER_NAMES_MODULE)) ||
-                    isFollowedByEnable()) {
+                    isFollowedByEnable() ||
+                    method.getSelect() == null || !isCreatedHere(rootOf(method.getSelect()), getCursor())) {
                     return m;
                 }
                 String receiver = ADD_MODULE.matches(method) ? MAPPER_BUILDER : OBJECT_MAPPER;
                 maybeAddImport(MAPPER_FEATURE);
-                // Jackson 2 lacks the feature, so the template enables another one that is then renamed
-                J.MethodInvocation enabled = JavaTemplate.builder("#{any(" + receiver + ")}.enable(MapperFeature.USE_ANNOTATIONS)")
+                J.MethodInvocation enabled = JavaTemplate.builder("#{any(" + receiver + ")}.enable(MapperFeature." + DETECT_PARAMETER_NAMES + ")")
                         .imports(MAPPER_FEATURE)
-                        .javaParser(templateParser(receiver, false, ctx))
+                        .javaParser(templateParser(receiver, false, ctx).dependsOn(MAPPER_FEATURE_STUB))
                         .build()
                         .apply(getCursor(), m.getCoordinates().replace(), m);
-                enabled = enabled.withArguments(ListUtils.map(enabled.getArguments(), arg -> {
-                    J.FieldAccess feature = (J.FieldAccess) arg;
-                    J.Identifier name = feature.getName();
-                    return feature.withName(name.withSimpleName(DETECT_PARAMETER_NAMES)
-                            .withFieldType(name.getFieldType() == null ? null : name.getFieldType().withName(DETECT_PARAMETER_NAMES)));
-                }));
-                // Keep the registration as it was, and in a chain spread over several lines put `enable` on a line of its own
-                JRightPadded<Expression> select = enabled.getPadding().getSelect();
-                return enabled.getPadding().withSelect(select
-                        .withElement(m.withPrefix(select.getElement().getPrefix()))
-                        .withAfter(m.getPadding().getSelect().getAfter()));
+                // In a chain spread over several lines, put `enable` on a line of its own
+                return withOriginalSelect(enabled, m, m.getPadding().getSelect().getAfter());
             }
 
             private boolean isFollowedByEnable() {
