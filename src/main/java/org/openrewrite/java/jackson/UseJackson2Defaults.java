@@ -51,7 +51,8 @@ public class UseJackson2Defaults extends Recipe {
             "the source, such as `CBORMapper.builder()`. Features the code configures explicitly still take precedence. " +
             "A mapper created with `new ObjectMapper()` or `new JsonMapper()`, or another mapper's no-argument " +
             "constructor, is built with such a builder instead. Mappers created with " +
-            "arguments, subclasses of mappers, `rebuild()`, and builders received from elsewhere, such as the one Spring " +
+            "arguments, by a method reference such as `ObjectMapper::new` or by the Kotlin module's `jacksonObjectMapper()`, " +
+            "subclasses of mappers, `rebuild()`, and builders received from elsewhere, such as the one Spring " +
             "Boot customizes, are left alone.";
 
     @Getter

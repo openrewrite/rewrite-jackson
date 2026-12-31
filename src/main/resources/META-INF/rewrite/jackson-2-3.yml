@@ -40,12 +40,8 @@ type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.java.jackson.UpgradeJackson_2_3_KeepJackson2Defaults
 displayName: Migrates from Jackson 2.x to Jackson 3.x, keeping the Jackson 2 defaults
 description: >-
-  Migrate applications to the latest Jackson 3.x release like `UpgradeJackson_2_3`, but keep the defaults that Jackson 3
-  changed, such as sorting properties alphabetically, writing enums with `toString()`, writing dates as timestamps and
-  failing on unknown properties, at their Jackson 2 values. Mappers the code creates are built with
-  `builderWithJackson2Defaults()` or `configureForJackson2()`, and features the code configures explicitly are kept, even
-  where they match the Jackson 3 defaults, so they still take precedence. Use this when the JSON a mapper reads or writes
-  must not change; adopt the Jackson 3 defaults later by removing those calls.
+  Migrate applications to the latest Jackson 3.x release, but keep the Jackson 2 defaults on the mappers the code
+  creates, so they read and write the same JSON. Features the code configures explicitly still take precedence.
 tags:
   - jackson-3
 recipeList:
