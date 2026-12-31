@@ -31,6 +31,8 @@ import org.openrewrite.java.tree.J;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.openrewrite.java.jackson.JacksonMappers.isBareConstruction;
+
 public class UseFormatAlignedObjectMappers extends Recipe {
 
     private static final String OBJECT_MAPPER = "com.fasterxml.jackson.databind.ObjectMapper";
@@ -96,17 +98,5 @@ public class UseFormatAlignedObjectMappers extends Recipe {
                         template.apply(getCursor(), nc.getCoordinates().replace(), factory);
             }
         });
-    }
-
-    /**
-     * A factory constructed without arguments carries no settings for the mapper to keep.
-     */
-    private static boolean isBareConstruction(Expression factory) {
-        if (!(factory instanceof J.NewClass)) {
-            return false;
-        }
-        J.NewClass construction = (J.NewClass) factory;
-        return construction.getBody() == null &&
-               construction.getArguments().stream().allMatch(J.Empty.class::isInstance);
     }
 }

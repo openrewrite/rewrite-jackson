@@ -111,6 +111,12 @@ final class JacksonMappers {
                 ALL_MAPPERS.stream().anyMatch(m -> TypeUtils.isOfClassType(value.getType(), m)));
     }
 
+    // A mapper or factory constructed without arguments carries no settings to keep
+    static boolean isBareConstruction(Expression value) {
+        return value instanceof J.NewClass && ((J.NewClass) value).getBody() == null &&
+               ((J.NewClass) value).getArguments().stream().allMatch(J.Empty.class::isInstance);
+    }
+
     // Whether every assignment in this file gives the variable a Jackson mapper it creates or its own rebuild
     static boolean holdsJacksonMapper(Expression select, Cursor cursor) {
         J.Identifier name = variableName(select);
@@ -225,6 +231,13 @@ final class JacksonMappers {
             classpath.add("jackson-module-kotlin-2");
         }
         return JavaParser.fromJavaVersion().classpathFromResources(ctx, classpath.toArray(new String[0]));
+    }
+
+    // Keep the select a template appended a call to as it was, with the given space before the appended call
+    static J.MethodInvocation withOriginalSelect(J.MethodInvocation appended, J.MethodInvocation select, Space beforeCall) {
+        return appended.getPadding().withSelect(appended.getPadding().getSelect()
+                .withElement(select.withPrefix(Space.EMPTY))
+                .withAfter(beforeCall));
     }
 
     // The template parser only bundles the jars of these formats, and fails for others such as `JavaPropsMapper`
