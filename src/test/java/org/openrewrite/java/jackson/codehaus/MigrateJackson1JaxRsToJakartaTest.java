@@ -25,8 +25,8 @@ import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
 import java.util.List;
+import java.util.Map;
 
-import static java.util.Collections.emptyMap;
 import static org.openrewrite.Tree.randomId;
 import static org.openrewrite.java.Assertions.java;
 
@@ -37,7 +37,9 @@ class MigrateJackson1JaxRsToJakartaTest implements RewriteTest {
         spec
           .recipe(new MigrateJackson1JaxRsToJakarta())
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "jackson-core-asl-1", "jackson-mapper-asl-1", "jackson-jaxrs-1"));
+            "jackson-core-asl-1",
+            "jackson-mapper-asl-1",
+            "jackson-jaxrs-1"));
     }
 
     @DocumentExample
@@ -81,6 +83,6 @@ class MigrateJackson1JaxRsToJakartaTest implements RewriteTest {
     }
 
     private static JavaSourceSet classpathWith(String type) {
-        return new JavaSourceSet(randomId(), "main", List.of(JavaType.ShallowClass.build(type)), emptyMap());
+        return new JavaSourceSet(randomId(), "main", List.of(JavaType.ShallowClass.build(type)), Map.of());
     }
 }
