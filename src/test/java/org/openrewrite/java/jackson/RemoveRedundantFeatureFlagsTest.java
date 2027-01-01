@@ -369,6 +369,41 @@ class RemoveRedundantFeatureFlagsTest implements RewriteTest {
     }
 
     @Test
+    void keepOtherFlagsOfSameCall() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  ObjectMapper configure() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, DeserializationFeature.ACCEPT_FLOAT_AS_INT);
+                      mapper.disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT, DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                      return mapper;
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  ObjectMapper configure() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT);
+                      mapper.disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT);
+                      return mapper;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void removeEnableWithStaticImport() {
         rewriteRun(
           //language=java

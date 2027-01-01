@@ -19,11 +19,15 @@ import lombok.EqualsAndHashCode;
 import lombok.Value;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
+import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.JavaType.FullyQualified;
+import org.openrewrite.java.tree.Space;
+import org.openrewrite.java.tree.TypeUtils;
 import org.openrewrite.properties.ChangePropertyValue;
 import org.openrewrite.properties.DeleteProperty;
 
@@ -106,6 +110,17 @@ public class RemoveRedundantFeatureFlags extends Recipe {
                 new JavaVisitor<ExecutionContext>() {
                     @Override
                     public @Nullable J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
+                        if (setsSeveralFlags(method) && !isCalledOnParameter(method, getCursor())) {
+                            J.MethodInvocation m = (J.MethodInvocation) super.visitMethodInvocation(method, ctx);
+                            Space prefix = m.getArguments().get(0).getPrefix();
+                            return withOverloadForArguments(m.withArguments(ListUtils.mapFirst(ListUtils.filter(m.getArguments(), arg -> {
+                                if (featureName.equals(getFeatureNameFromArg(arg))) {
+                                    maybeRemoveFeatureImport(arg);
+                                    return false;
+                                }
+                                return true;
+                            }), first -> first.withPrefix(prefix))));
+                        }
                         if (shouldRemove(method) && !isCalledOnParameter(method, getCursor())) {
                             maybeRemoveFeatureImport(method.getArguments().get(0));
                             // If it's part of a chain (method call or new X(), possibly parenthesized),
@@ -129,6 +144,33 @@ public class RemoveRedundantFeatureFlags extends Recipe {
                                 maybeRemoveImport((FullyQualified) identifier.getFieldType().getOwner());
                             }
                         }
+                    }
+
+                    /**
+                     * Whether `enable(..)` or `disable(..)` sets the feature together with others, which have to stay.
+                     */
+                    private boolean setsSeveralFlags(J.MethodInvocation mi) {
+                        return (newDefaultValue ?
+                                ENABLE.matches(mi) || BUILDER_ENABLE.matches(mi) :
+                                DISABLE.matches(mi) || BUILDER_DISABLE.matches(mi)) &&
+                               mi.getArguments().stream().anyMatch(arg -> !featureName.equals(getFeatureNameFromArg(arg)));
+                    }
+
+                    /**
+                     * `enable(first, others..)` with a single feature left is the overload that takes one.
+                     */
+                    private J.MethodInvocation withOverloadForArguments(J.MethodInvocation mi) {
+                        JavaType.Method type = mi.getMethodType();
+                        if (type == null || mi.getArguments().size() != 1 || type.getParameterTypes().size() != 2) {
+                            return mi;
+                        }
+                        for (JavaType.Method overload : type.getDeclaringType().getMethods()) {
+                            if (overload.getName().equals(type.getName()) && overload.getParameterTypes().size() == 1 &&
+                                TypeUtils.isOfType(overload.getParameterTypes().get(0), type.getParameterTypes().get(0))) {
+                                return mi.withMethodType(overload).withName(mi.getName().withType(overload));
+                            }
+                        }
+                        return mi;
                     }
 
                     private boolean shouldRemove(J.MethodInvocation mi) {
