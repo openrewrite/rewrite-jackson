@@ -167,9 +167,9 @@ public class MigrateFactorySettersToBuilder extends Recipe {
                         J.Identifier varIdent;
                         J.VariableDeclarations.NamedVariable namedVar = getCursor().firstEnclosing(J.VariableDeclarations.NamedVariable.class);
                         J.Assignment assignment = getCursor().firstEnclosing(J.Assignment.class);
-                        if (namedVar != null) {
+                        if (namedVar != null && namedVar.getInitializer() == newClass) {
                             varIdent = namedVar.getName();
-                        } else if (assignment != null && assignment.getVariable() instanceof J.Identifier) {
+                        } else if (assignment != null && assignment.getAssignment() == newClass && assignment.getVariable() instanceof J.Identifier) {
                             varIdent = (J.Identifier) assignment.getVariable();
                         } else {
                             // Bare `new JsonFactory()` with no surrounding setters still needs builder() form

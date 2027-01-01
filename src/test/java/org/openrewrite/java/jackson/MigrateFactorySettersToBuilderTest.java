@@ -143,6 +143,41 @@ class MigrateFactorySettersToBuilderTest implements RewriteTest {
         );
     }
 
+    @Test
+    void keepSettersOfMapperThatTakesFactory() {
+        rewriteRun(
+          java(
+            """
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+              import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+
+              class A {
+                  YAMLMapper create() {
+                      YAMLMapper mapper = new YAMLMapper(new YAMLFactory());
+                      mapper.enable(SerializationFeature.INDENT_OUTPUT);
+                      return mapper;
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+              import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+
+              class A {
+                  YAMLMapper create() {
+                      YAMLMapper mapper = new YAMLMapper(YAMLFactory.builder()
+                              .build());
+                      mapper.enable(SerializationFeature.INDENT_OUTPUT);
+                      return mapper;
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Nested
     class FluentChain {
 
