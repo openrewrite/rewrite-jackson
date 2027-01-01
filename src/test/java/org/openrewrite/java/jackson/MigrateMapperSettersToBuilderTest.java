@@ -667,6 +667,46 @@ class MigrateMapperSettersToBuilderTest implements RewriteTest {
         }
     }
 
+    @Test
+    void mapperAssignedTwiceKeepsSettersApart() {
+        rewriteRun(
+          java(
+            """
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class A {
+                  String write(Object value) throws Exception {
+                      JsonMapper mapper = new JsonMapper();
+                      mapper.enable(SerializationFeature.INDENT_OUTPUT);
+                      String indented = mapper.writeValueAsString(value);
+                      mapper = new JsonMapper();
+                      mapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
+                      return indented + mapper.writeValueAsString(value);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.SerializationFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class A {
+                  String write(Object value) throws Exception {
+                      JsonMapper mapper = JsonMapper.builder()
+                              .enable(SerializationFeature.INDENT_OUTPUT)
+                              .build();
+                      String indented = mapper.writeValueAsString(value);
+                      mapper = JsonMapper.builder()
+                              .disable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
+                              .build();
+                      return indented + mapper.writeValueAsString(value);
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Nested
     class CommentPreservation {
 
