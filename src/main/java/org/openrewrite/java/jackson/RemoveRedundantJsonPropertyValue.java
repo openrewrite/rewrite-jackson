@@ -28,6 +28,8 @@ import org.openrewrite.java.RemoveAnnotationVisitor;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JavaType;
+import org.openrewrite.java.tree.TypeUtils;
 
 import java.util.List;
 import java.util.Set;
@@ -38,6 +40,8 @@ import static java.util.Objects.requireNonNull;
 public class RemoveRedundantJsonPropertyValue extends Recipe {
 
     private static final String JACKSON_JSON_PROPERTY = "com.fasterxml.jackson.annotation.JsonProperty";
+    private static final String JSON_NAMING = "com.fasterxml.jackson.databind.annotation.JsonNaming";
+    private static final String JACKSON_3_JSON_NAMING = "tools.jackson.databind.annotation.JsonNaming";
     private static final AnnotationMatcher JSON_PROPERTY_MATCHER = new AnnotationMatcher("@" + JACKSON_JSON_PROPERTY, true);
 
     @Getter
@@ -57,7 +61,7 @@ public class RemoveRedundantJsonPropertyValue extends Recipe {
                     @Override
                     public J.Annotation visitAnnotation(J.Annotation annotation, ExecutionContext ctx) {
                         final J.Annotation a = super.visitAnnotation(annotation, ctx);
-                        if (JSON_PROPERTY_MATCHER.matches(a)) {
+                        if (JSON_PROPERTY_MATCHER.matches(a) && !isInClassWithNamingStrategy()) {
                             // Get the parent variable declaration
                             J parent = getCursor().getParentTreeCursor().getValue();
                             if (parent instanceof J.VariableDeclarations) {
@@ -79,6 +83,21 @@ public class RemoveRedundantJsonPropertyValue extends Recipe {
                         }
 
                         return a;
+                    }
+
+                    /**
+                     * With a naming strategy, a name that matches the field still keeps the strategy from changing it.
+                     */
+                    private boolean isInClassWithNamingStrategy() {
+                        J.ClassDeclaration cd = getCursor().firstEnclosing(J.ClassDeclaration.class);
+                        for (JavaType.FullyQualified type = cd == null ? null : cd.getType(); type != null; type = type.getSupertype()) {
+                            for (JavaType.FullyQualified annotation : type.getAnnotations()) {
+                                if (TypeUtils.isOfClassType(annotation, JSON_NAMING) || TypeUtils.isOfClassType(annotation, JACKSON_3_JSON_NAMING)) {
+                                    return true;
+                                }
+                            }
+                        }
+                        return false;
                     }
 
                     private J.@Nullable Annotation processAnnotation(J.Annotation annotation, String parameterName) {
