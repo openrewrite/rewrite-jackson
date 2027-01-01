@@ -223,6 +223,38 @@ class RemoveRedundantJsonPropertyValueTest implements RewriteTest {
     }
 
     @Test
+    void keepNamesThatNamingStrategyWouldChange() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion().classpath("jackson-annotations", "jackson-databind")),
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.annotation.JsonProperty;
+              import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+              import com.fasterxml.jackson.databind.annotation.JsonNaming;
+
+              @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+              class Person {
+                  @JsonProperty("firstName")
+                  public String firstName;
+              }
+              """
+          ),
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.annotation.JsonProperty;
+
+              class Employee extends Person {
+                  @JsonProperty("staffNumber")
+                  public String staffNumber;
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void removeConstructorParameterAnnotations() {
         rewriteRun(
           //language=java
