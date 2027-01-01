@@ -16,6 +16,7 @@
 package org.openrewrite.java.jackson;
 
 import lombok.Getter;
+import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
 import org.openrewrite.java.AnnotationMatcher;
 import org.openrewrite.java.JavaIsoVisitor;
@@ -26,9 +27,11 @@ import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.Statement;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static java.util.Collections.singleton;
 
@@ -73,7 +76,9 @@ public class AddJsonCreatorToPrivateConstructors extends ScanningRecipe<ModuleSt
                 new JavaIsoVisitor<ExecutionContext>() {
                     @Override
                     public J.ClassDeclaration visitClassDeclaration(J.ClassDeclaration classDecl, ExecutionContext ctx) {
-                        getCursor().putMessage("HAS_JACKSON", hasJacksonAnnotation(classDecl) && !declaresJsonCreator(classDecl));
+                        if (hasJacksonAnnotation(classDecl) && !declaresJsonCreator(classDecl)) {
+                            getCursor().putMessage("CREATOR", constructorJacksonUses(classDecl));
+                        }
                         return super.visitClassDeclaration(classDecl, ctx);
                     }
 
@@ -104,8 +109,8 @@ public class AddJsonCreatorToPrivateConstructors extends ScanningRecipe<ModuleSt
                             }
                         }
 
-                        // Enclosing class must have at least one Jackson annotation
-                        if (!Boolean.TRUE.equals(getCursor().getNearestMessage("HAS_JACKSON"))) {
+                        // Enclosing class must have at least one Jackson annotation, and a single constructor to annotate
+                        if (!method.getId().equals(getCursor().getNearestMessage("CREATOR"))) {
                             return md;
                         }
 
@@ -150,6 +155,30 @@ public class AddJsonCreatorToPrivateConstructors extends ScanningRecipe<ModuleSt
             }
         }
         return false;
+    }
+
+    /**
+     * Jackson refuses a class with several creators. Of several constructors it can use the one that names its parameters.
+     */
+    private static @Nullable UUID constructorJacksonUses(J.ClassDeclaration classDecl) {
+        List<J.MethodDeclaration> withParameters = new ArrayList<>();
+        List<J.MethodDeclaration> withNamedParameters = new ArrayList<>();
+        for (Statement stmt : classDecl.getBody().getStatements()) {
+            if (!(stmt instanceof J.MethodDeclaration) || !((J.MethodDeclaration) stmt).isConstructor()) {
+                continue;
+            }
+            J.MethodDeclaration constructor = (J.MethodDeclaration) stmt;
+            if (constructor.getParameters().stream().noneMatch(J.VariableDeclarations.class::isInstance)) {
+                continue;
+            }
+            withParameters.add(constructor);
+            if (constructor.getParameters().stream().allMatch(param -> param instanceof J.VariableDeclarations &&
+                                                                       hasJacksonAmong(((J.VariableDeclarations) param).getLeadingAnnotations()))) {
+                withNamedParameters.add(constructor);
+            }
+        }
+        List<J.MethodDeclaration> usable = withNamedParameters.isEmpty() ? withParameters : withNamedParameters;
+        return usable.size() == 1 ? usable.get(0).getId() : null;
     }
 
     private static boolean declaresJsonCreator(J.ClassDeclaration classDecl) {

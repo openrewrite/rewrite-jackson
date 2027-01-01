@@ -175,6 +175,81 @@ class AddJsonCreatorToPrivateConstructorsTest implements RewriteTest {
     }
 
     @Test
+    void addJsonCreatorOnlyToConstructorWithNamedParameters() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.annotation.JsonProperty;
+
+              class Model {
+                  private String name;
+                  private int age;
+
+                  Model(String name) {
+                      this(name, 0);
+                  }
+
+                  Model(@JsonProperty("name") String name, @JsonProperty("age") int age) {
+                      this.name = name;
+                      this.age = age;
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.annotation.JsonCreator;
+              import com.fasterxml.jackson.annotation.JsonProperty;
+
+              class Model {
+                  private String name;
+                  private int age;
+
+                  Model(String name) {
+                      this(name, 0);
+                  }
+
+                  @JsonCreator
+                  Model(@JsonProperty("name") String name, @JsonProperty("age") int age) {
+                      this.name = name;
+                      this.age = age;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void doNotAddSeveralCreators() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.annotation.JsonInclude;
+
+              @JsonInclude(JsonInclude.Include.NON_NULL)
+              class Model {
+                  public String name;
+                  public int age;
+
+                  public Model() {
+                  }
+
+                  Model(String name) {
+                      this(name, 0);
+                  }
+
+                  Model(String name, int age) {
+                      this.name = name;
+                      this.age = age;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void addJsonCreatorWhenClassHasJsonIgnore() {
         rewriteRun(
           //language=java
