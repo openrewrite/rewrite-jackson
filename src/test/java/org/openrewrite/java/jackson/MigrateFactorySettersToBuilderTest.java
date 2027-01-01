@@ -214,6 +214,51 @@ class MigrateFactorySettersToBuilderTest implements RewriteTest {
         }
     }
 
+    @Test
+    void factoryAssignedTwiceKeepsSettersApart() {
+        rewriteRun(
+          java(
+            """
+              import com.fasterxml.jackson.core.JsonFactory;
+
+              class A {
+                  void create() {
+                      JsonFactory factory = new JsonFactory();
+                      factory.setRootValueSeparator(",");
+                      use(factory);
+                      factory = new JsonFactory();
+                      factory.setRootValueSeparator(";");
+                      use(factory);
+                  }
+
+                  void use(JsonFactory factory) {
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.core.JsonFactory;
+              import com.fasterxml.jackson.core.JsonFactoryBuilder;
+
+              class A {
+                  void create() {
+                      JsonFactory factory = new JsonFactoryBuilder()
+                              .rootValueSeparator(",")
+                              .build();
+                      use(factory);
+                      factory = new JsonFactoryBuilder()
+                              .rootValueSeparator(";")
+                              .build();
+                      use(factory);
+                  }
+
+                  void use(JsonFactory factory) {
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Nested
     class CommentFallback {
 
