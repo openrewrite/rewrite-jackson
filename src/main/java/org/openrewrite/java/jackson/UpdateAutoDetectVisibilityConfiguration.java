@@ -28,7 +28,9 @@ import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.*;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -100,17 +102,25 @@ public class UpdateAutoDetectVisibilityConfiguration extends Recipe {
                         if (!MAPPER_BUILDER_DISABLE_MATCHER.matches(mi)) {
                             return mi;
                         }
-                        Expression arg = mi.getArguments().get(0);
-                        if (arg instanceof J.Empty) {
+                        // A single call can disable several features
+                        StringBuilder visibilityCalls = new StringBuilder();
+                        List<Expression> otherFeatures = new ArrayList<>();
+                        for (Expression arg : mi.getArguments()) {
+                            String visibilityMethod = getVisibilityMethod(arg);
+                            if (visibilityMethod == null) {
+                                otherFeatures.add(arg);
+                            } else {
+                                visibilityCalls.append('.').append(visibilityMethod)
+                                        .append("(com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE)");
+                            }
+                        }
+                        if (visibilityCalls.length() == 0) {
                             return mi;
                         }
-                        String visibilityMethod = getVisibilityMethod(arg);
-                        if (visibilityMethod == null) {
-                            return mi;
-                        }
+
                         J.MethodInvocation result = JavaTemplate
-                                .builder("#{any(tools.jackson.databind.json.JsonMapper$Builder)}.changeDefaultVisibility(vc -> vc." +
-                                        visibilityMethod + "(com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE))")
+                                .builder("#{any(tools.jackson.databind.json.JsonMapper$Builder)}.changeDefaultVisibility(vc -> vc" +
+                                        visibilityCalls + ")")
                                 .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx,
                                         "jackson-annotations-2",
                                         "jackson-core-3",
@@ -121,6 +131,10 @@ public class UpdateAutoDetectVisibilityConfiguration extends Recipe {
                                         mi.getCoordinates().replace(),
                                         mi.getSelect());
                         result = result.getPadding().withSelect(JRightPadded.build(result.getSelect()).withAfter(mi.getPadding().getSelect().getAfter()));
+                        if (!otherFeatures.isEmpty()) {
+                            otherFeatures.set(0, otherFeatures.get(0).withPrefix(mi.getArguments().get(0).getPrefix()));
+                            result = result.withSelect(mi.withArguments(otherFeatures));
+                        }
                         maybeRemoveImport("com.fasterxml.jackson.databind.MapperFeature");
                         maybeAddImport("com.fasterxml.jackson.annotation.JsonAutoDetect");
                         return fixKotlinLambdaParameterTypeAndBodySpacing(result);

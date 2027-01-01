@@ -70,6 +70,74 @@ class UpdateAutoDetectVisibilityConfigurationTest implements RewriteTest {
     }
 
     @Test
+    void disableSeveralAutoDetectFeatures() {
+        rewriteRun(
+          // language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.MapperFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  void configure() {
+                      JsonMapper.builder()
+                        .disable(MapperFeature.AUTO_DETECT_FIELDS, MapperFeature.AUTO_DETECT_GETTERS)
+                        .build();
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.annotation.JsonAutoDetect;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  void configure() {
+                      JsonMapper.builder()
+                        .changeDefaultVisibility(vc -> vc.withFieldVisibility(JsonAutoDetect.Visibility.NONE).withGetterVisibility(JsonAutoDetect.Visibility.NONE))
+                        .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void disableOtherFeatureInSameCall() {
+        rewriteRun(
+          // language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.MapperFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  void configure() {
+                      JsonMapper.builder()
+                        .disable(MapperFeature.AUTO_DETECT_FIELDS, MapperFeature.DEFAULT_VIEW_INCLUSION)
+                        .build();
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.annotation.JsonAutoDetect;
+              import com.fasterxml.jackson.databind.MapperFeature;
+              import com.fasterxml.jackson.databind.json.JsonMapper;
+
+              class Test {
+                  void configure() {
+                      JsonMapper.builder()
+                        .disable(MapperFeature.DEFAULT_VIEW_INCLUSION)
+                        .changeDefaultVisibility(vc -> vc.withFieldVisibility(JsonAutoDetect.Visibility.NONE))
+                        .build();
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void disableNonAutoDetectFeatureUnchanged() {
         rewriteRun(
           // language=java
