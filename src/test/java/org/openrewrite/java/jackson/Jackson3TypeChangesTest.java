@@ -592,4 +592,94 @@ class Jackson3TypeChangesTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void contextualSerializer() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.core.JsonGenerator;
+              import com.fasterxml.jackson.databind.BeanProperty;
+              import com.fasterxml.jackson.databind.JsonSerializer;
+              import com.fasterxml.jackson.databind.SerializerProvider;
+              import com.fasterxml.jackson.databind.ser.ContextualSerializer;
+
+              class NameSerializer extends JsonSerializer<String> implements ContextualSerializer {
+                  @Override
+                  public JsonSerializer<?> createContextual(SerializerProvider provider, BeanProperty property) {
+                      return this;
+                  }
+
+                  @Override
+                  public void serialize(String value, JsonGenerator gen, SerializerProvider provider) {
+                  }
+              }
+              """,
+            """
+              import tools.jackson.core.JsonGenerator;
+              import tools.jackson.databind.BeanProperty;
+              import tools.jackson.databind.SerializationContext;
+              import tools.jackson.databind.ValueSerializer;
+
+              class NameSerializer extends ValueSerializer<String> {
+                  public ValueSerializer<?> createContextual(SerializationContext provider, BeanProperty property) {
+                      return this;
+                  }
+
+                  @Override
+                  public void serialize(String value, JsonGenerator gen, SerializationContext provider) {
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void resolvableDeserializer() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.core.JsonParser;
+              import com.fasterxml.jackson.databind.DeserializationContext;
+              import com.fasterxml.jackson.databind.JsonDeserializer;
+              import com.fasterxml.jackson.databind.deser.ResolvableDeserializer;
+
+              class NameDeserializer extends JsonDeserializer<String> implements ResolvableDeserializer {
+                  private boolean resolved;
+
+                  @Override
+                  public void resolve(DeserializationContext ctxt) {
+                      resolved = true;
+                  }
+
+                  @Override
+                  public String deserialize(JsonParser p, DeserializationContext ctxt) {
+                      return resolved ? "resolved" : null;
+                  }
+              }
+              """,
+            """
+              import tools.jackson.core.JsonParser;
+              import tools.jackson.databind.DeserializationContext;
+              import tools.jackson.databind.ValueDeserializer;
+
+              class NameDeserializer extends ValueDeserializer<String> {
+                  private boolean resolved;
+
+                  public void resolve(DeserializationContext ctxt) {
+                      resolved = true;
+                  }
+
+                  @Override
+                  public String deserialize(JsonParser p, DeserializationContext ctxt) {
+                      return resolved ? "resolved" : null;
+                  }
+              }
+              """
+          )
+        );
+    }
 }
