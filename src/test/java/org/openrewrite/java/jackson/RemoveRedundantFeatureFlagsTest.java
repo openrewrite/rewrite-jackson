@@ -459,6 +459,71 @@ class RemoveRedundantFeatureFlagsTest implements RewriteTest {
     }
 
     @Test
+    void keepMapperWhenReturned() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  ObjectMapper configure() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      return mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class Test {
+                  ObjectMapper configure() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      return mapper;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepMapperWhenChained() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.DeserializationFeature;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.module.SimpleModule;
+
+              class Test {
+                  ObjectMapper configure() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).registerModule(new SimpleModule());
+                      mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                      return mapper;
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.module.SimpleModule;
+
+              class Test {
+                  ObjectMapper configure() {
+                      ObjectMapper mapper = new ObjectMapper();
+                      mapper.registerModule(new SimpleModule());
+                      return mapper;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void removeConfigureChainedOnNewObjectMapper() {
         rewriteRun(
           //language=java

@@ -115,9 +115,20 @@ public class RemoveRedundantFeatureFlags extends Recipe {
                                 J visited = visit(select, ctx);
                                 return visited != null ? visited.withPrefix(method.getPrefix()) : null;
                             }
-                            return null;
+                            return isStatement(getCursor()) ? null : method.getSelect().withPrefix(method.getPrefix());
                         }
                         return super.visitMethodInvocation(method, ctx);
+                    }
+
+                    /**
+                     * Whether nothing uses the mapper that the call returns, or that the removed calls after it return.
+                     */
+                    private boolean isStatement(Cursor call) {
+                        Cursor parent = call.getParentTreeCursor();
+                        while (parent.getValue() instanceof J.MethodInvocation && shouldRemove(parent.getValue())) {
+                            parent = parent.getParentTreeCursor();
+                        }
+                        return parent.getValue() instanceof J.Block || parent.getValue() instanceof J.Case;
                     }
 
                     private void maybeRemoveFeatureImport(Expression arg) {
