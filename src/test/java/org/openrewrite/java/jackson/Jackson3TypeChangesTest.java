@@ -63,6 +63,159 @@ class Jackson3TypeChangesTest implements RewriteTest {
         );
     }
 
+    @Test
+    void convertingDeserializer() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.deser.std.StdDelegatingDeserializer;
+              import com.fasterxml.jackson.databind.util.StdConverter;
+
+              class Trimmed extends StdDelegatingDeserializer<String> {
+                  Trimmed() {
+                      super(new StdConverter<Object, String>() {
+                          @Override
+                          public String convert(Object value) {
+                              return value.toString().trim();
+                          }
+                      });
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.util.StdConverter;
+              import tools.jackson.databind.deser.std.StdConvertingDeserializer;
+
+              class Trimmed extends StdConvertingDeserializer<String> {
+                  Trimmed() {
+                      super(new StdConverter<Object, String>() {
+                          @Override
+                          public String convert(Object value) {
+                              return value.toString().trim();
+                          }
+                      });
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void dateSerializers() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.deser.std.DateDeserializers;
+              import com.fasterxml.jackson.databind.deser.std.DateDeserializers.CalendarDeserializer;
+              import com.fasterxml.jackson.databind.module.SimpleModule;
+              import com.fasterxml.jackson.databind.ser.std.DateSerializer;
+
+              import java.util.Calendar;
+              import java.util.Date;
+
+              class Modules {
+                  SimpleModule module() {
+                      return new SimpleModule()
+                              .addSerializer(Date.class, DateSerializer.instance)
+                              .addDeserializer(Calendar.class, new CalendarDeserializer())
+                              .addDeserializer(Date.class, new DateDeserializers.DateDeserializer());
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.module.SimpleModule;
+              import tools.jackson.databind.deser.jdk.JavaUtilCalendarDeserializer;
+              import tools.jackson.databind.deser.jdk.JavaUtilDateDeserializer;
+              import tools.jackson.databind.ser.jdk.JavaUtilDateSerializer;
+
+              import java.util.Calendar;
+              import java.util.Date;
+
+              class Modules {
+                  SimpleModule module() {
+                      return new SimpleModule()
+                              .addSerializer(Date.class, JavaUtilDateSerializer.instance)
+                              .addDeserializer(Calendar.class, new JavaUtilCalendarDeserializer())
+                              .addDeserializer(Date.class, new JavaUtilDateDeserializer());
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void formatVisitorContext() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.SerializerProvider;
+              import com.fasterxml.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWithSerializerProvider;
+              import com.fasterxml.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
+
+              class Visitors {
+                  void share(JsonFormatVisitorWithSerializerProvider from, JsonFormatVisitorWrapper to) {
+                      SerializerProvider provider = from.getProvider();
+                      to.setProvider(provider);
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
+              import tools.jackson.databind.SerializationContext;
+              import tools.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWithSerializationContext;
+
+              class Visitors {
+                  void share(JsonFormatVisitorWithSerializationContext from, JsonFormatVisitorWrapper to) {
+                      SerializationContext provider = from.getContext();
+                      to.setContext(provider);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void runtimeJsonMappingException() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.MappingIterator;
+              import com.fasterxml.jackson.databind.RuntimeJsonMappingException;
+
+              class Reader {
+                  String next(MappingIterator<String> values) {
+                      try {
+                          return values.next();
+                      } catch (RuntimeJsonMappingException e) {
+                          return null;
+                      }
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.MappingIterator;
+              import tools.jackson.databind.DatabindException;
+
+              class Reader {
+                  String next(MappingIterator<String> values) {
+                      try {
+                          return values.next();
+                      } catch (DatabindException e) {
+                          return null;
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
 
     @Test
     void jsonDeserializer() {

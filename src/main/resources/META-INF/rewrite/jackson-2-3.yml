@@ -648,6 +648,64 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.Module
       newFullyQualifiedTypeName: tools.jackson.databind.JacksonModule
+  # Classes that got a new name
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.RuntimeJsonMappingException
+      newFullyQualifiedTypeName: tools.jackson.databind.DatabindException
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.deser.std.DateDeserializers$CalendarDeserializer
+      newFullyQualifiedTypeName: tools.jackson.databind.deser.jdk.JavaUtilCalendarDeserializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.deser.std.DateDeserializers$DateDeserializer
+      newFullyQualifiedTypeName: tools.jackson.databind.deser.jdk.JavaUtilDateDeserializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.deser.std.DateDeserializers$SqlDateDeserializer
+      newFullyQualifiedTypeName: tools.jackson.databind.ext.sql.JavaSqlDateDeserializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.deser.std.DateDeserializers$TimestampDeserializer
+      newFullyQualifiedTypeName: tools.jackson.databind.ext.sql.JavaSqlTimestampDeserializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.deser.std.DateDeserializers
+      newFullyQualifiedTypeName: tools.jackson.databind.deser.jdk.JDKDateDeserializers
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.deser.std.JdkDeserializers
+      newFullyQualifiedTypeName: tools.jackson.databind.deser.jdk.JDKMiscDeserializers
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.deser.std.StdDelegatingDeserializer
+      newFullyQualifiedTypeName: tools.jackson.databind.deser.std.StdConvertingDeserializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.deser.std.StdKeyDeserializer
+      newFullyQualifiedTypeName: tools.jackson.databind.deser.jdk.JDKKeyDeserializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.deser.std.StdKeyDeserializers
+      newFullyQualifiedTypeName: tools.jackson.databind.deser.jdk.JDKKeyDeserializers
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWithSerializerProvider
+      newFullyQualifiedTypeName: tools.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWithSerializationContext
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.std.CalendarSerializer
+      newFullyQualifiedTypeName: tools.jackson.databind.ser.jdk.JavaUtilCalendarSerializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.std.DateSerializer
+      newFullyQualifiedTypeName: tools.jackson.databind.ser.jdk.JavaUtilDateSerializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.std.SqlDateSerializer
+      newFullyQualifiedTypeName: tools.jackson.databind.ext.sql.JavaSqlDateSerializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.std.SqlTimeSerializer
+      newFullyQualifiedTypeName: tools.jackson.databind.ext.sql.JavaSqlTimeSerializer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.std.StdArraySerializers
+      newFullyQualifiedTypeName: tools.jackson.databind.ser.jdk.JDKArraySerializers
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.std.StdJdkSerializers
+      newFullyQualifiedTypeName: tools.jackson.databind.ser.jdk.JDKMiscSerializers
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.std.StdKeySerializers
+      newFullyQualifiedTypeName: tools.jackson.databind.ser.jdk.JDKKeySerializers
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.dataformat.xml.JacksonXmlModule
+      newFullyQualifiedTypeName: tools.jackson.dataformat.xml.XmlModule
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.impl.SimpleFilterProvider
       newFullyQualifiedTypeName: tools.jackson.databind.ser.std.SimpleFilterProvider
@@ -691,6 +749,14 @@ description: Rename Jackson methods that were renamed in 3.x (e.g., `writeObject
 tags:
   - jackson-3
 recipeList:
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.fasterxml.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWithSerializerProvider getProvider(..)
+      newMethodName: getContext
+      matchOverrides: true
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.fasterxml.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWithSerializerProvider setProvider(..)
+      newMethodName: setContext
+      matchOverrides: true
   - org.openrewrite.java.jackson.UpgradeJackson_2_3_JsonGeneratorMethodRenames
   - org.openrewrite.java.jackson.UpgradeJackson_2_3_JsonParserMethodRenames
   - org.openrewrite.java.jackson.UpgradeJackson_2_3_JsonNodeMethodRenames
