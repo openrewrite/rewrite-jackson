@@ -387,6 +387,61 @@ class RemoveThrowsIOExceptionFromJacksonOverridesTest implements RewriteTest {
     }
 
     @Test
+    void replaceThrowNewIOExceptionWithoutMessage() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.core.JsonParser;
+              import com.fasterxml.jackson.databind.DeserializationContext;
+              import com.fasterxml.jackson.databind.JsonDeserializer;
+              import java.io.IOException;
+
+              class MyDeserializer extends JsonDeserializer<Integer> {
+                  @Override
+                  public Integer deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+                      String value = p.getValueAsString();
+                      if (value == null) {
+                          throw new IOException();
+                      }
+                      try {
+                          return Integer.parseInt(value);
+                      } catch (IllegalStateException e) {
+                          throw new IOException(e.getCause());
+                      } catch (NumberFormatException e) {
+                          throw new IOException(e);
+                      }
+                  }
+              }
+              """,
+            """
+              import tools.jackson.core.JsonParser;
+              import tools.jackson.databind.DeserializationContext;
+              import tools.jackson.databind.DatabindException;
+              import tools.jackson.databind.ValueDeserializer;
+
+              class MyDeserializer extends ValueDeserializer<Integer> {
+                  @Override
+                  public Integer deserialize(JsonParser p, DeserializationContext ctxt) {
+                      String value = p.getValueAsString();
+                      if (value == null) {
+                          throw DatabindException.from(p, null);
+                      }
+                      try {
+                          return Integer.parseInt(value);
+                      } catch (IllegalStateException e) {
+                          throw DatabindException.from(p, null, e.getCause());
+                      } catch (NumberFormatException e) {
+                          throw DatabindException.from(p, e.toString(), e);
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void keepOnOtherMethods() {
         rewriteRun(
           //language=java
