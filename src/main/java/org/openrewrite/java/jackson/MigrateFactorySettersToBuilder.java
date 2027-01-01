@@ -187,6 +187,8 @@ public class MigrateFactorySettersToBuilder extends Recipe {
                         List<J.MethodInvocation> builderSetters = new ArrayList<>();
                         List<SetterToBuilderMapping> builderMappings = new ArrayList<>();
                         Set<J.Identifier> intermediateVars = new HashSet<>();
+                        Statement constructing = statementOfBlock(getCursor());
+                        boolean constructed = false;
                         boolean collecting = true;
 
                         for (Statement stmt : block.getStatements()) {
@@ -194,25 +196,19 @@ public class MigrateFactorySettersToBuilder extends Recipe {
                                 break;
                             }
 
-                            // Skip the declaration or assignment that contains the constructor
+                            // Skip to the declaration or assignment that contains the constructor
+                            if (!constructed) {
+                                constructed = stmt.getId().equals(constructing.getId());
+                                collecting = !constructed || stmt instanceof J.VariableDeclarations || stmt instanceof J.Assignment;
+                                continue;
+                            }
                             if (stmt instanceof J.VariableDeclarations) {
                                 J.VariableDeclarations vd = (J.VariableDeclarations) stmt;
-                                if (vd.getVariables().stream().anyMatch(v -> SemanticallyEqual.areEqual(v.getName(), varIdent))) {
-                                    continue;
-                                }
                                 // Track variables declared between constructor and setters
                                 for (J.VariableDeclarations.NamedVariable v : vd.getVariables()) {
                                     intermediateVars.add(v.getName());
                                 }
                             }
-                            if (stmt instanceof J.Assignment) {
-                                J.Assignment a = (J.Assignment) stmt;
-                                if (a.getVariable() instanceof J.Identifier &&
-                                        SemanticallyEqual.areEqual(a.getVariable(), varIdent)) {
-                                    continue;
-                                }
-                            }
-
                             if (stmt instanceof J.MethodInvocation) {
                                 J.MethodInvocation mi = (J.MethodInvocation) stmt;
                                 if (isCallOnVariable(mi, varIdent)) {
@@ -315,6 +311,14 @@ public class MigrateFactorySettersToBuilder extends Recipe {
                                 return ident;
                             }
                         }.reduce(mi.getArguments(), new HashSet<>()).isEmpty();
+                    }
+
+                    private Statement statementOfBlock(Cursor cursor) {
+                        Cursor statement = cursor;
+                        while (!(statement.getParentTreeCursor().getValue() instanceof J.Block)) {
+                            statement = statement.getParentTreeCursor();
+                        }
+                        return statement.getValue();
                     }
 
                     private boolean isCallOnVariable(J.MethodInvocation mi, J.Identifier varIdent) {
