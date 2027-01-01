@@ -339,6 +339,14 @@ public class MigrateMapperSettersToBuilder extends Recipe {
                         }.reduce(mi.getArguments(), new HashSet<>()).isEmpty();
                     }
 
+                    private Statement statementOfBlock(Cursor cursor) {
+                        Cursor statement = cursor;
+                        while (!(statement.getParentTreeCursor().getValue() instanceof J.Block)) {
+                            statement = statement.getParentTreeCursor();
+                        }
+                        return statement.getValue();
+                    }
+
                     private boolean isCallOnVariable(J.MethodInvocation mi, J.Identifier varIdent) {
                         if (!(mi.getSelect() instanceof J.Identifier)) {
                             return false;
@@ -524,6 +532,7 @@ public class MigrateMapperSettersToBuilder extends Recipe {
                             Set<J.Identifier> intermediateVars,
                             List<Statement> movableStmtsOut, boolean[] setterUsesIntermediateOut) {
                         List<J.MethodInvocation> setters = new ArrayList<>();
+                        Statement constructing = statementOfBlock(getCursor());
                         boolean pastDeclaration = false;
                         boolean collecting = true;
 
@@ -534,6 +543,9 @@ public class MigrateMapperSettersToBuilder extends Recipe {
 
                             // Skip until we're past the declaration/assignment
                             if (!pastDeclaration) {
+                                if (!stmt.getId().equals(constructing.getId())) {
+                                    continue;
+                                }
                                 J.VariableDeclarations vd = extractVariableDeclarations(stmt);
                                 if (vd != null && vd.getVariables().stream()
                                         .anyMatch(v -> SemanticallyEqual.areEqual(v.getName(), varIdent))) {
