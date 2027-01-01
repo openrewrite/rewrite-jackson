@@ -839,6 +839,7 @@ class Jackson3MethodRenamesTest implements RewriteTest {
     @Test
     void objectNodePutJsonNode() {
         rewriteRun(
+          // `put` returns the value it replaced, as `replace` does, where `set` returns the node itself
           //language=java
           java(
             """
@@ -846,8 +847,9 @@ class Jackson3MethodRenamesTest implements RewriteTest {
               import com.fasterxml.jackson.databind.node.ObjectNode;
 
               class Test {
-                  void test(ObjectNode node, JsonNode value) {
+                  JsonNode test(ObjectNode node, JsonNode value) {
                       node.put("key", value);
+                      return node.put("key", value);
                   }
               }
               """,
@@ -856,8 +858,9 @@ class Jackson3MethodRenamesTest implements RewriteTest {
               import tools.jackson.databind.node.ObjectNode;
 
               class Test {
-                  void test(ObjectNode node, JsonNode value) {
-                      node.set("key", value);
+                  JsonNode test(ObjectNode node, JsonNode value) {
+                      node.replace("key", value);
+                      return node.replace("key", value);
                   }
               }
               """

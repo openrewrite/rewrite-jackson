@@ -899,13 +899,13 @@ recipeList:
 type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.java.jackson.UpgradeJackson_2_3_ObjectNodeMethodRenames
 displayName: Rename Jackson 2.x methods to 3.x equivalents for ObjectNode
-description: Rename ObjectNode methods deprecated in Jackson 2 and removed in 3.x (`put(String, JsonNode)` to `set`, `putAll` to `setAll`).
+description: Rename ObjectNode methods deprecated in Jackson 2 and removed in 3.x (`put(String, JsonNode)` to `replace`, `putAll` to `setAll`).
 tags:
   - jackson-3
 recipeList:
   - org.openrewrite.java.ChangeMethodName:
-      methodPattern: com.fasterxml.jackson.databind.node.ObjectNode put(String, com.fasterxml.jackson.databind.JsonNode)
-      newMethodName: set
+      methodPattern: com.fasterxml.jackson.databind.node.ObjectNode put(String, com.fasterxml.jackson.databind.JsonNode)  # Returns the replaced value, which `set` does not
+      newMethodName: replace
   - org.openrewrite.java.ChangeMethodName:
       methodPattern: com.fasterxml.jackson.databind.node.ObjectNode putAll(..)
       newMethodName: setAll
