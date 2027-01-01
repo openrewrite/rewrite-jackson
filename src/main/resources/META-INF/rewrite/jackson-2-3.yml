@@ -645,18 +645,6 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.node.TextNode
       newFullyQualifiedTypeName: tools.jackson.databind.node.StringNode
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.Module
-      newFullyQualifiedTypeName: tools.jackson.databind.JacksonModule
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.impl.SimpleFilterProvider
-      newFullyQualifiedTypeName: tools.jackson.databind.ser.std.SimpleFilterProvider
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.impl.SimpleBeanPropertyFilter
-      newFullyQualifiedTypeName: tools.jackson.databind.ser.std.SimpleBeanPropertyFilter
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.ContainerSerializer
-      newFullyQualifiedTypeName: tools.jackson.databind.ser.std.StdContainerSerializer
   # Classes that moved to another package, which the package changes would send to a name that does not exist
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.core.JsonpCharacterEscapes
@@ -898,6 +886,18 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: com.fasterxml.jackson.datatype.jsr310.DecimalUtils
       newFullyQualifiedTypeName: tools.jackson.databind.ext.javatime.util.DecimalUtils
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.Module
+      newFullyQualifiedTypeName: tools.jackson.databind.JacksonModule
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.impl.SimpleFilterProvider
+      newFullyQualifiedTypeName: tools.jackson.databind.ser.std.SimpleFilterProvider
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.impl.SimpleBeanPropertyFilter
+      newFullyQualifiedTypeName: tools.jackson.databind.ser.std.SimpleBeanPropertyFilter
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: com.fasterxml.jackson.databind.ser.ContainerSerializer
+      newFullyQualifiedTypeName: tools.jackson.databind.ser.std.StdContainerSerializer
   - org.openrewrite.java.RemoveImplements:
       interfaceType: com.fasterxml.jackson.databind.deser.ContextualDeserializer
   - org.openrewrite.java.RemoveImplements:
