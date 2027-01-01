@@ -136,4 +136,61 @@ class StdDeserializerNullConstructorTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void constructorThatTakesNoClass() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.core.JsonParser;
+              import com.fasterxml.jackson.databind.DeserializationContext;
+              import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+
+              import java.io.IOException;
+
+              class MyDeserializer extends StdDeserializer<String> {
+                  private final Runnable callback;
+
+                  public MyDeserializer() {
+                      this(null);
+                  }
+
+                  public MyDeserializer(Runnable callback) {
+                      super(String.class);
+                      this.callback = callback;
+                  }
+
+                  @Override
+                  public String deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+                      return p.getValueAsString();
+                  }
+              }
+              """,
+            """
+              import tools.jackson.core.JsonParser;
+              import tools.jackson.databind.DeserializationContext;
+              import tools.jackson.databind.deser.std.StdDeserializer;
+
+              class MyDeserializer extends StdDeserializer<String> {
+                  private final Runnable callback;
+
+                  public MyDeserializer() {
+                      this(null);
+                  }
+
+                  public MyDeserializer(Runnable callback) {
+                      super(String.class);
+                      this.callback = callback;
+                  }
+
+                  @Override
+                  public String deserialize(JsonParser p, DeserializationContext ctxt) {
+                      return p.getValueAsString();
+                  }
+              }
+              """
+          )
+        );
+    }
 }

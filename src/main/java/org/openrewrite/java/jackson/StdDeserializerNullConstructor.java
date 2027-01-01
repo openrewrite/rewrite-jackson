@@ -64,6 +64,9 @@ public class StdDeserializerNullConstructor extends Recipe {
                                         isInStdDeserializerSubclass())) {
                             return mi;
                         }
+                        if (!takesHandledType(mi.getMethodType())) {
+                            return mi;
+                        }
 
                         List<Expression> args = mi.getArguments();
                         if (args.size() != 1 || !isNullLiteral(args.get(0))) {
@@ -79,6 +82,16 @@ public class StdDeserializerNullConstructor extends Recipe {
 
                         String className = ((JavaType.FullyQualified) typeParam).getClassName();
                         return JavaTemplate.apply(className + ".class", getCursor(), mi.getCoordinates().replaceArguments());
+                    }
+
+                    /**
+                     * A constructor of a subclass may take something else, for which no class can stand in.
+                     */
+                    private boolean takesHandledType(JavaType.@Nullable Method constructor) {
+                        return constructor != null &&
+                               (TypeUtils.isOfClassType(constructor.getDeclaringType(), STD_DESERIALIZER) ||
+                                constructor.getParameterTypes().size() == 1 &&
+                                TypeUtils.isOfClassType(constructor.getParameterTypes().get(0), "java.lang.Class"));
                     }
 
                     private boolean isInStdDeserializerSubclass() {
