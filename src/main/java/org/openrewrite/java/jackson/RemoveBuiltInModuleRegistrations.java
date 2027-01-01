@@ -19,6 +19,7 @@ import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
 import org.openrewrite.internal.ListUtils;
+import org.openrewrite.java.ChangeType;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.JavaVisitor;
@@ -27,6 +28,7 @@ import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.*;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static java.util.Collections.singleton;
 import static org.openrewrite.java.jackson.JacksonMappers.*;
@@ -37,6 +39,10 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
     private static final String JSON_CREATOR_MODE = JSON_CREATOR + "$Mode";
     private static final String REMOVE_STATEMENT = "REMOVE_STATEMENT";
     private static final String CONSTRUCTOR_DETECTOR = "com.fasterxml.jackson.databind.cfg.ConstructorDetector";
+    private static final String SIMPLE_MODULE = "com.fasterxml.jackson.databind.module.SimpleModule";
+    private static final List<String> TIME_MODULES = Arrays.asList(
+            "com.fasterxml.jackson.datatype.jsr310.JavaTimeModule",
+            "com.fasterxml.jackson.datatype.jsr310.JSR310Module");
     private static final Map<String, String> CONSTRUCTOR_DETECTORS = new HashMap<>();
 
     static {
@@ -52,7 +58,8 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
             "and no longer need to be registered manually. This recipe removes `ObjectMapper.registerModule()` and `MapperBuilder.addModule()` calls " +
             "for these modules. A `ParameterNamesModule` created with `JsonCreator.Mode.PROPERTIES` or `DELEGATING` is replaced " +
             "with the matching `ConstructorDetector` instead, as that mode is not the Jackson 3 default. An initializer block that " +
-            "held only such registrations is removed with them.";
+            "held only such registrations is removed with them. A `JavaTimeModule` that the code adds its own serializers or " +
+            "deserializers to becomes a `SimpleModule` instead, so that they stay registered.";
 
     @Getter
     final Set<String> tags = singleton( "jackson-3" );
@@ -60,6 +67,48 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return Preconditions.check(Preconditions.or(new UsesMethod<>(REGISTER_MODULE), new UsesMethod<>(ADD_MODULE)), new JavaVisitor<ExecutionContext>() {
+                    // Variables with a time module that the code adds something to, such as a serializer with a date format
+                    private Set<String> customizedModules = new HashSet<>();
+
+                    @Override
+                    public @Nullable J preVisit(J tree, ExecutionContext ctx) {
+                        if (tree instanceof JavaSourceFile) {
+                            customizedModules = new HashSet<>();
+                            AtomicBoolean customizes = new AtomicBoolean();
+                            new JavaIsoVisitor<Integer>() {
+                                @Override
+                                public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, Integer p) {
+                                    if (isCustomization(method)) {
+                                        customizes.set(true);
+                                        String variable = variableName(method.getSelect());
+                                        if (variable != null) {
+                                            customizedModules.add(variable);
+                                        }
+                                    }
+                                    return super.visitMethodInvocation(method, p);
+                                }
+                            }.visit(tree, 0);
+                            if (customizes.get()) {
+                                // What the code adds still has to be registered, which takes a module that Jackson 3 has
+                                for (String module : TIME_MODULES) {
+                                    doAfterVisit(new ChangeType(module, SIMPLE_MODULE, true).getVisitor());
+                                }
+                            }
+                        }
+                        return super.preVisit(tree, ctx);
+                    }
+
+                    private boolean isCustomization(J.MethodInvocation method) {
+                        return method.getSelect() != null && method.getMethodType() != null &&
+                               TypeUtils.isOfClassType(method.getMethodType().getDeclaringType(), SIMPLE_MODULE) &&
+                               TIME_MODULES.stream().anyMatch(module -> TypeUtils.isOfClassType(method.getSelect().getType(), module));
+                    }
+
+                    private @Nullable String variableName(@Nullable Expression expression) {
+                        return expression instanceof J.Identifier ? ((J.Identifier) expression).getSimpleName() :
+                                expression instanceof J.FieldAccess ? ((J.FieldAccess) expression).getSimpleName() : null;
+                    }
+
                     @Override
                     public @Nullable J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                         if ((REGISTER_MODULE.matches(method) || ADD_MODULE.matches(method)) &&
@@ -93,7 +142,7 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
                         }
 
                         // Remove methods called on built-in module instances
-                        if (method.getSelect() != null) {
+                        if (method.getSelect() != null && !isCustomization(method)) {
                             for (String module : BUILT_IN_MODULES) {
                                 if (TypeUtils.isAssignableTo(module, method.getSelect().getType())) {
                                     // Remove any imports associated with the method arguments
@@ -107,6 +156,10 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
                                         }
                                     }.reduce(method, new HashSet<>())) {
                                         maybeRemoveImport(TypeUtils.toString(type));
+                                    }
+                                    if (getCursor().getParentTreeCursor().getValue() instanceof J.MethodInvocation &&
+                                        isCustomization(getCursor().getParentTreeCursor().getValue())) {
+                                        return visit(method.getSelect(), ctx);
                                     }
                                     // Remove the entire method invocation
                                     return null;
@@ -152,7 +205,8 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
                     public @Nullable J visitVariableDeclarations(J.VariableDeclarations multiVariable, ExecutionContext ctx) {
                         J.VariableDeclarations mv = (J.VariableDeclarations) super.visitVariableDeclarations(multiVariable, ctx);
                         JavaType type = mv.getType();
-                        if (type != null && BUILT_IN_MODULES.contains(TypeUtils.toString(type))) {
+                        if (type != null && BUILT_IN_MODULES.contains(TypeUtils.toString(type)) &&
+                                mv.getVariables().stream().noneMatch(v -> customizedModules.contains(v.getSimpleName()))) {
                             return null;
                         }
                         return mv;
@@ -218,6 +272,9 @@ public class RemoveBuiltInModuleRegistrations extends Recipe {
                     }
 
                     private boolean isBuiltInModuleInstantiation(Expression expr) {
+                        if (customizedModules.contains(variableName(expr))) {
+                            return false;
+                        }
                         if (expr instanceof J.NewClass) {
                             J.NewClass newClass = (J.NewClass) expr;
                             if (newClass.getClazz() != null) {

@@ -673,7 +673,7 @@ class RemoveBuiltInModuleRegistrationsTest implements RewriteTest {
     }
 
     @Test
-    void removeMethodCallsOnRemovedModule() {
+    void keepSerializersSetOnTimeModule() {
         rewriteRun(
           java(
             """
@@ -692,10 +692,69 @@ class RemoveBuiltInModuleRegistrationsTest implements RewriteTest {
               """,
             """
               import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.module.SimpleModule;
+              import com.fasterxml.jackson.databind.module.SimpleSerializers;
 
               class Test {
                   void configure() {
                       ObjectMapper mapper = new ObjectMapper();
+                      SimpleModule module = new SimpleModule();
+                      module.setSerializers(new SimpleSerializers());
+                      mapper.registerModule(module);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepSerializersAddedToTimeModule() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+              import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateSerializer;
+
+              import java.time.LocalDate;
+              import java.time.format.DateTimeFormatter;
+
+              class Test {
+                  private final LocalDateSerializer serializer = new LocalDateSerializer(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+
+                  void variable(ObjectMapper mapper) {
+                      JavaTimeModule module = new JavaTimeModule();
+                      module.addSerializer(LocalDate.class, serializer);
+                      mapper.registerModule(new JavaTimeModule());
+                      mapper.registerModule(module);
+                  }
+
+                  void chained(ObjectMapper mapper) {
+                      mapper.registerModule(new JavaTimeModule().addSerializer(LocalDate.class, serializer));
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.databind.ObjectMapper;
+              import com.fasterxml.jackson.databind.module.SimpleModule;
+              import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateSerializer;
+
+              import java.time.LocalDate;
+              import java.time.format.DateTimeFormatter;
+
+              class Test {
+                  private final LocalDateSerializer serializer = new LocalDateSerializer(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+
+                  void variable(ObjectMapper mapper) {
+                      SimpleModule module = new SimpleModule();
+                      module.addSerializer(LocalDate.class, serializer);
+                      mapper.registerModule(module);
+                  }
+
+                  void chained(ObjectMapper mapper) {
+                      mapper.registerModule(new SimpleModule().addSerializer(LocalDate.class, serializer));
                   }
               }
               """
