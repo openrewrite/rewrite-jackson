@@ -128,6 +128,68 @@ class Jackson3TypeChangesTest implements RewriteTest {
     }
 
     @Test
+    void beanModifiers() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.deser.BeanDeserializerModifier;
+              import com.fasterxml.jackson.databind.module.SimpleModule;
+              import com.fasterxml.jackson.databind.ser.BeanSerializerModifier;
+
+              class Modules {
+                  SimpleModule module(BeanDeserializerModifier deserializers, BeanSerializerModifier serializers) {
+                      return new SimpleModule()
+                              .setDeserializerModifier(deserializers)
+                              .setSerializerModifier(serializers);
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.module.SimpleModule;
+              import tools.jackson.databind.deser.ValueDeserializerModifier;
+              import tools.jackson.databind.ser.ValueSerializerModifier;
+
+              class Modules {
+                  SimpleModule module(ValueDeserializerModifier deserializers, ValueSerializerModifier serializers) {
+                      return new SimpleModule()
+                              .setDeserializerModifier(deserializers)
+                              .setSerializerModifier(serializers);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void jsonEofException() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.core.io.JsonEOFException;
+
+              class Errors {
+                  boolean truncated(Exception e) {
+                      return e instanceof JsonEOFException;
+                  }
+              }
+              """,
+            """
+              import tools.jackson.core.exc.UnexpectedEndOfInputException;
+
+              class Errors {
+                  boolean truncated(Exception e) {
+                      return e instanceof UnexpectedEndOfInputException;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void jsonSerializable() {
         rewriteRun(
           //language=java
