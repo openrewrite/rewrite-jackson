@@ -96,6 +96,70 @@ class Jackson3TypeChangesTest implements RewriteTest {
     }
 
     @Test
+    void relocatedDeserializers() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.deser.std.NumberDeserializers;
+              import com.fasterxml.jackson.databind.deser.std.StringDeserializer;
+              import com.fasterxml.jackson.databind.module.SimpleModule;
+
+              class Modules {
+                  SimpleModule module() {
+                      return new SimpleModule()
+                              .addDeserializer(String.class, StringDeserializer.instance)
+                              .addDeserializer(Integer.class, new NumberDeserializers.IntegerDeserializer(Integer.class, null));
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.module.SimpleModule;
+              import tools.jackson.databind.deser.jdk.NumberDeserializers;
+              import tools.jackson.databind.deser.jdk.StringDeserializer;
+
+              class Modules {
+                  SimpleModule module() {
+                      return new SimpleModule()
+                              .addDeserializer(String.class, StringDeserializer.instance)
+                              .addDeserializer(Integer.class, new NumberDeserializers.IntegerDeserializer(Integer.class, null));
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void relocatedBeanSerializerBase() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.databind.JsonSerializer;
+              import com.fasterxml.jackson.databind.ser.std.BeanSerializerBase;
+
+              class Serializers {
+                  boolean isBean(JsonSerializer<?> serializer) {
+                      return serializer instanceof BeanSerializerBase;
+                  }
+              }
+              """,
+            """
+              import tools.jackson.databind.ValueSerializer;
+              import tools.jackson.databind.ser.bean.BeanSerializerBase;
+
+              class Serializers {
+                  boolean isBean(ValueSerializer<?> serializer) {
+                      return serializer instanceof BeanSerializerBase;
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void jsonSerializer() {
         rewriteRun(
           //language=java
