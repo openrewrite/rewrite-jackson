@@ -106,6 +106,36 @@ class CommentMutatorsInObjectMapperSubclassesTest implements RewriteTest {
         );
     }
 
+    @Test
+    void commentMutatorCalledInSubclassMethod() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import com.fasterxml.jackson.annotation.JsonInclude;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class TestMapper extends ObjectMapper {
+                  void skipNulls() {
+                      setSerializationInclusion(JsonInclude.Include.NON_NULL);
+                  }
+              }
+              """,
+            """
+              import com.fasterxml.jackson.annotation.JsonInclude;
+              import com.fasterxml.jackson.databind.ObjectMapper;
+
+              class TestMapper extends ObjectMapper {
+                  void skipNulls() {
+                      // TODO Jackson 3's ObjectMapper is immutable, so a subclass can no longer configure itself. Build a configured `JsonMapper.builder()` and pass it to the `super(..)` constructor, see https://github.com/FasterXML/jackson/blob/main/jackson3/MIGRATING_TO_JACKSON_3.md#6-immutability-of-objectmapper-jsonfactory
+                      setSerializationInclusion(JsonInclude.Include.NON_NULL);
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 
